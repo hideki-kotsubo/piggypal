@@ -8,7 +8,8 @@ import type { Account, Category, CategoryKeyword, Transaction, TransactionSplit 
 // their own store with no way to tell it apart. Those stay removed — no
 // transactions, no budgets, no guessed-at institutions or cards.
 
-// docs/14: a full starter taxonomy — 7 expense groups with 4-9 children
+// docs/14: a full starter taxonomy — 9 expense groups (Taxes & Government
+// and Financial added 2026-11-25; was 7) with 2-9 children
 // each. Names are stored in English and shown in the UI language at display
 // time (docs/73 D266, starterLabels.ts, superseding the 2026-08-12 call to
 // keep them English-only); these names must equal en.json's seedCategory
@@ -67,14 +68,35 @@ export const seedCategories: Omit<Category, 'updatedAt'>[] = [
   { id: 'cat-shopping-clothing', name: 'Clothing', kind: 'expense', parentId: 'cat-shopping', archived: false },
   { id: 'cat-shopping-electronics', name: 'Electronics', kind: 'expense', parentId: 'cat-shopping', archived: false },
   { id: 'cat-shopping-household', name: 'Household Items', kind: 'expense', parentId: 'cat-shopping', archived: false },
+  { id: 'cat-shopping-furniture', name: 'Furniture & Appliances', kind: 'expense', parentId: 'cat-shopping', archived: false },
 
   { id: 'cat-personal', name: 'Personal & Family', kind: 'expense', parentId: null, archived: false },
   { id: 'cat-personal-subscriptions', name: 'Subscriptions', kind: 'expense', parentId: 'cat-personal', archived: false },
   { id: 'cat-personal-gifts', name: 'Gifts & Donations', kind: 'expense', parentId: 'cat-personal', archived: false },
   { id: 'cat-personal-education', name: 'Education', kind: 'expense', parentId: 'cat-personal', archived: false },
   { id: 'cat-personal-childcare', name: 'Childcare', kind: 'expense', parentId: 'cat-personal', archived: false },
+  { id: 'cat-personal-pets', name: 'Pets', kind: 'expense', parentId: 'cat-personal', archived: false },
+
+  // 2026-11-25, from a real 3-year import: taxes, government fees
+  // (immigration, embassy, notary), bank fees, insurance beyond the home
+  // and accountants had nowhere to go. Property Tax and Home Insurance stay
+  // under Housing.
+  { id: 'cat-taxes', name: 'Taxes & Government', kind: 'expense', parentId: null, archived: false },
+  { id: 'cat-taxes-income', name: 'Taxes', kind: 'expense', parentId: 'cat-taxes', archived: false },
+  { id: 'cat-taxes-fees', name: 'Government Fees', kind: 'expense', parentId: 'cat-taxes', archived: false },
+
+  { id: 'cat-financial', name: 'Financial', kind: 'expense', parentId: null, archived: false },
+  { id: 'cat-financial-bankfees', name: 'Bank Fees', kind: 'expense', parentId: 'cat-financial', archived: false },
+  { id: 'cat-financial-insurance', name: 'Insurance', kind: 'expense', parentId: 'cat-financial', archived: false },
+  { id: 'cat-financial-professional', name: 'Professional Services', kind: 'expense', parentId: 'cat-financial', archived: false },
 
   { id: 'cat-salary', name: 'Salary', kind: 'income', parentId: null, archived: false },
+  // Same import: Salary alone left freelancers, interest, refunds and card
+  // rewards with no income category.
+  { id: 'cat-freelance', name: 'Freelance', kind: 'income', parentId: null, archived: false },
+  { id: 'cat-interest', name: 'Interest & Dividends', kind: 'income', parentId: null, archived: false },
+  { id: 'cat-refunds', name: 'Refunds', kind: 'income', parentId: null, archived: false },
+  { id: 'cat-rewards', name: 'Cashback & Rewards', kind: 'income', parentId: null, archived: false },
 ];
 
 // docs/16: a small bilingual starter vocabulary for the Tier 1 rule-based
@@ -95,6 +117,15 @@ export const seedCategoryKeywords: CategoryKeyword[] = [
   ...['uber', 'corrida', 'taxi', '99'].map((k) => kw('cat-transport-rideshare', k)),
   ...['gasolina', 'gas', 'combustível', 'combustivel'].map((k) => kw('cat-transport-fuel', k)),
   ...['salário', 'salario', 'salary', 'recebi', 'pagamento', 'paycheck'].map((k) => kw('cat-salary', k)),
+  // 2026-11-25 categories. Keywords match inside words (parser.ts), so no
+  // short stems: "tax" is in "taxi", "pet" in "carpet", "ração" in "geração".
+  ...['veterinário', 'veterinario', 'veterinarian', 'petshop', 'pet shop'].map((k) => kw('cat-personal-pets', k)),
+  ...['imposto', 'income tax'].map((k) => kw('cat-taxes-income', k)),
+  ...['tarifa bancária', 'tarifa bancaria', 'bank fee', 'anuidade'].map((k) => kw('cat-financial-bankfees', k)),
+  ...['reembolso', 'estorno', 'refund'].map((k) => kw('cat-refunds', k)),
+  ...['dividendos', 'dividend', 'rendimento'].map((k) => kw('cat-interest', k)),
+  ...['freela', 'freelance'].map((k) => kw('cat-freelance', k)),
+  ...['cashback'].map((k) => kw('cat-rewards', k)),
 ];
 
 // Starter accounts (2026-09-29) — the two payment methods nearly everyone

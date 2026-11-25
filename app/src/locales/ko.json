@@ -651,7 +651,20 @@
     "cat-personal-gifts": "선물·기부",
     "cat-personal-education": "교육",
     "cat-personal-childcare": "육아·돌봄",
-    "cat-salary": "월급"
+    "cat-salary": "월급",
+    "cat-personal-pets": "반려동물",
+    "cat-shopping-furniture": "가구·가전",
+    "cat-taxes": "세금·행정",
+    "cat-taxes-income": "세금",
+    "cat-taxes-fees": "행정 수수료",
+    "cat-financial": "금융",
+    "cat-financial-bankfees": "은행 수수료",
+    "cat-financial-insurance": "보험",
+    "cat-financial-professional": "전문 서비스",
+    "cat-freelance": "프리랜스",
+    "cat-interest": "이자·배당",
+    "cat-refunds": "환불",
+    "cat-rewards": "캐시백·리워드"
   },
   "device": {
     "android": "Android 기기",

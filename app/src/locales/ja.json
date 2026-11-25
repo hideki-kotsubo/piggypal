@@ -651,7 +651,20 @@
     "cat-personal-gifts": "贈り物・寄付",
     "cat-personal-education": "教育",
     "cat-personal-childcare": "保育・ベビーシッター",
-    "cat-salary": "給料"
+    "cat-salary": "給料",
+    "cat-personal-pets": "ペット",
+    "cat-shopping-furniture": "家具・家電",
+    "cat-taxes": "税金・行政",
+    "cat-taxes-income": "税金",
+    "cat-taxes-fees": "行政手数料",
+    "cat-financial": "金融",
+    "cat-financial-bankfees": "銀行手数料",
+    "cat-financial-insurance": "保険",
+    "cat-financial-professional": "専門サービス",
+    "cat-freelance": "フリーランス",
+    "cat-interest": "利息・配当",
+    "cat-refunds": "返金",
+    "cat-rewards": "キャッシュバック・ポイント"
   },
   "device": {
     "android": "Androidデバイス",

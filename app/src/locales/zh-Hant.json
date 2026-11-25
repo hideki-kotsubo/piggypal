@@ -651,7 +651,20 @@
     "cat-personal-gifts": "禮物與捐贈",
     "cat-personal-education": "教育",
     "cat-personal-childcare": "育兒看護",
-    "cat-salary": "工資"
+    "cat-salary": "工資",
+    "cat-personal-pets": "寵物",
+    "cat-shopping-furniture": "家具與家電",
+    "cat-taxes": "稅務與政府",
+    "cat-taxes-income": "稅費",
+    "cat-taxes-fees": "政府規費",
+    "cat-financial": "金融",
+    "cat-financial-bankfees": "銀行手續費",
+    "cat-financial-insurance": "保險",
+    "cat-financial-professional": "專業服務",
+    "cat-freelance": "自由業",
+    "cat-interest": "利息與股息",
+    "cat-refunds": "退款",
+    "cat-rewards": "現金回饋與獎勵"
   },
   "device": {
     "android": "Android 裝置",
