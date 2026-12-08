@@ -30,4 +30,10 @@ describe('chunkOps', () => {
     expect(flat.slice(0, -1)).toEqual(patches);
     expect(chunks[0].some((o) => o.op === 'DELETE')).toBe(false);
   });
+  it('drops a DELETE that a later PUT of the same row re-inserts, keeps a DELETE after a PUT', () => {
+    const put = (id: string): SyncOp => ({ table: 'categories', op: 'PUT', id, data: { name: id } });
+    const del = (id: string): SyncOp => ({ table: 'categories', op: 'DELETE', id });
+    const flat = chunkOps([del('a'), put('a'), put('b'), del('b')]).flat();
+    expect(flat).toEqual([put('a'), put('b'), del('b')]);
+  });
 });

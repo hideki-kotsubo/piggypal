@@ -11,8 +11,17 @@ const MAX_CHUNK_OPS = 200;
 // a 2,900-row account merge so the DELETE went out with the first chunk
 // while most transactions still pointed at it: transactions_account_id_fkey.
 // Same order over the whole local transaction, before chunking.
+//
+// A DELETE followed later by a PUT of the same row is a re-insert (the
+// category repair re-uploads a row that way): it's dropped, or moving it
+// last would delete the row the PUT just wrote.
 export function chunkOps(ops: SyncOp[]): SyncOp[][] {
-  const ordered = [...ops.filter((op) => op.op !== 'DELETE'), ...ops.filter((op) => op.op === 'DELETE')];
+  const lastPut = new Map<string, number>();
+  ops.forEach((op, i) => {
+    if (op.op === 'PUT') lastPut.set(`${op.table}:${op.id}`, i);
+  });
+  const kept = ops.filter((op, i) => op.op !== 'DELETE' || !((lastPut.get(`${op.table}:${op.id}`) ?? -1) > i));
+  const ordered = [...kept.filter((op) => op.op !== 'DELETE'), ...kept.filter((op) => op.op === 'DELETE')];
   const chunks: SyncOp[][] = [];
   let current: SyncOp[] = [];
   let bytes = 0;
