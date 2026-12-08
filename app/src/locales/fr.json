@@ -539,7 +539,14 @@
     "entries_many": "{{count}} opérations",
     "entries_other": "{{count}} opérations",
     "monthStatNone": "Rien ce mois-ci pour l’instant.",
-    "seeThem": "Voir →"
+    "seeThem": "Voir →",
+    "starters": {
+      "open": "Ajouter les catégories suggérées ({{count}})",
+      "title": "Catégories suggérées",
+      "hint": "Les catégories que Flowtab suggère et que vous n’avez pas encore. Celles que vous avez déjà sous le même nom sont exclues. Décochez celles que vous ne voulez pas.",
+      "under": "dans {{name}}",
+      "add": "Ajouter {{count}}"
+    }
   },
   "merge": {
     "alreadyKeeper": "C’est déjà l’original.",

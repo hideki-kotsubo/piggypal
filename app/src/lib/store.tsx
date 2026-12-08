@@ -24,6 +24,7 @@ import {
 import type { Occurrence } from './schedules';
 import { AppSkeleton } from '../components/AppSkeleton';
 import { isUntouchedSeedAccount, referencedAccountIds, seedAccounts, seedCategories, seedCategoryKeywords } from './seed';
+import { starterKeywordsFor, type StarterOffer } from './starterCategories';
 import { centsFromRow } from './cents';
 
 // Real local data layer — docs/01 D1 (on-device SQLite via wa-sqlite/
@@ -789,6 +790,10 @@ interface StoreApi extends StoreState {
   // illegal combination (self-merge, cross-kind, depth-cap violation via
   // manualMerge.ts) — these methods trust their input.
   mergeCategories: (survivorId: string, loserIds: string[]) => Promise<void>;
+  // "Add starter categories" (starterCategories.ts) — inserts the chosen
+  // offers and their parser keywords in one write, skipping any id that
+  // appeared meanwhile (another device, a double tap).
+  addStarterCategories: (offers: StarterOffer[]) => Promise<void>;
   mergeAccounts: (survivorId: string, loserIds: string[]) => Promise<void>;
   // docs/48 D175/D177 — creates a brand-new household member's profile
   // ("Someone new" in the sign-in picker). Does NOT adopt it as this
@@ -1505,6 +1510,30 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           // identity staying distinct is the entire point.
           if (plan.identity) {
             await rewriteOwnerIdentity(tx, getLocalUserId(), plan.identity.newId);
+          }
+        });
+      },
+
+      async addStarterCategories(offers) {
+        const now = nowUtc();
+        await db.writeTransaction(async (tx) => {
+          for (const o of offers) {
+            const there = await tx.getAll<{ id: string }>('SELECT id FROM categories WHERE id = ?', [o.id]);
+            if (there.length > 0) continue;
+            await tx.execute(
+              `INSERT INTO categories (id, name, kind, parent_id, archived, updated_at) VALUES (?, ?, ?, ?, ?, ?)`,
+              [o.id, o.name, o.kind, o.parentId, 0, now],
+            );
+          }
+          for (const k of starterKeywordsFor(offers.map((o) => o.id))) {
+            const there = await tx.getAll<{ id: string }>('SELECT id FROM category_keywords WHERE id = ?', [k.id]);
+            if (there.length > 0) continue;
+            await tx.execute(`INSERT INTO category_keywords (id, category_id, keyword, hits) VALUES (?, ?, ?, ?)`, [
+              k.id,
+              k.categoryId,
+              k.keyword,
+              k.hits,
+            ]);
           }
         });
       },

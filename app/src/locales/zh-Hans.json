@@ -482,7 +482,14 @@
     "monthStat": "本月：{{amount}} · {{entries}}",
     "entries_other": "{{count}}条",
     "monthStatNone": "本月还没有记录。",
-    "seeThem": "查看 →"
+    "seeThem": "查看 →",
+    "starters": {
+      "open": "添加推荐分类（{{count}}）",
+      "title": "推荐分类",
+      "hint": "这些是你还没有的 Flowtab 推荐分类。已有同名分类的已排除。不需要的可以取消勾选。",
+      "under": "位于{{name}}",
+      "add": "添加{{count}}项"
+    }
   },
   "merge": {
     "alreadyKeeper": "已经是保留项。",

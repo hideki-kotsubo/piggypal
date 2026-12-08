@@ -538,7 +538,14 @@
     "entries_many": "{{count}} movimientos",
     "entries_other": "{{count}} movimientos",
     "monthStatNone": "Nada este mes todavía.",
-    "seeThem": "Ver →"
+    "seeThem": "Ver →",
+    "starters": {
+      "open": "Agregar categorías sugeridas ({{count}})",
+      "title": "Categorías sugeridas",
+      "hint": "Categorías que Flowtab sugiere y que todavía no tienes. Las que ya tienes con el mismo nombre quedan fuera. Desmarca las que no quieras.",
+      "under": "en {{name}}",
+      "add": "Agregar {{count}}"
+    }
   },
   "merge": {
     "alreadyKeeper": "Ya es la original.",

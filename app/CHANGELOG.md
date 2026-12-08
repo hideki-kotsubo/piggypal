@@ -16,6 +16,15 @@ How to write an entry (docs/59):
   and Play Store release notes.
 -->
 
+## Unreleased
+
+- **New starter categories:** Pets, Furniture & Appliances, Taxes &
+  Government, Financial (bank fees, insurance, professional services),
+  and income besides Salary: Freelance, Interest & Dividends, Refunds,
+  Cashback & Rewards.
+- **Add starter categories** in Categories brings in the ones you don't
+  have yet, leaving out any you already have under the same name.
+
 ## 0.15.8 — 2026-11-25
 
 - **Faster transaction list** with years of history: it loads more as

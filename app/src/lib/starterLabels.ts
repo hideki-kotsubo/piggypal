@@ -26,6 +26,12 @@ function isStarterName(key: string, name: string): boolean {
   return i18n.exists(key, { lng: 'en' }) && labelsInEveryLanguage(key).has(normalize(name));
 }
 
+// Every UI language's name for one starter category, normalized — what
+// starterCategories.ts compares the person's own names against.
+export function starterCategoryNames(id: string): Set<string> {
+  return labelsInEveryLanguage(`seedCategory.${id}`);
+}
+
 export function categoryLabel(category: { id: string; name: string }): string {
   const key = `seedCategory.${category.id}`;
   return isStarterName(key, category.name) ? i18n.t(key) : category.name;

@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { uiLocale } from '../lib/i18n';
-import { categoryLabel } from '../lib/starterLabels';
+import { categoryLabel, starterCategoryNames } from '../lib/starterLabels';
+import { planStarterCategories, toggleOffer, type StarterOffer } from '../lib/starterCategories';
 import { formatAmount, nowUtc } from '../lib/format';
 import { canMergeCategoryIntoSurvivor, categoryMergeBlockedReason } from '../lib/manualMerge';
 import { categoryMonthTotals, currentMonthKey, type CategoryMonth } from '../lib/activity';
@@ -17,7 +18,7 @@ import { BottomSheet } from './BottomSheet';
 const _now = new Date();
 const currentMonth = `${_now.getFullYear()}-${String(_now.getMonth() + 1).padStart(2, '0')}-01`;
 
-type Sheet = { type: 'edit'; id: string } | { type: 'create'; parentId: string | null } | null;
+type Sheet = { type: 'edit'; id: string } | { type: 'create'; parentId: string | null } | { type: 'starters' } | null;
 
 // Backlog 2026-08-23's manual merge-duplicates tool — same shape as
 // AccountsScreen's own MergeState.
@@ -213,6 +214,8 @@ export function CategoriesScreen() {
     );
   }
 
+  const starterOffers = useMemo(() => planStarterCategories(store.categories, starterCategoryNames), [store.categories]);
+
   const sheetCategory = sheet?.type === 'edit' ? store.categories.find((c) => c.id === sheet.id) : undefined;
   const sheetParent = sheet?.type === 'create' && sheet.parentId ? store.categories.find((c) => c.id === sheet.parentId) : undefined;
 
@@ -387,6 +390,20 @@ export function CategoriesScreen() {
           )}
           {archivedOpen && <p className="category-month-note">{t('categories.archivedHint')}</p>}
         </div>
+      )}
+
+      {mergeState.step === 'off' && starterOffers.length > 0 && (
+        <div className="import-actions">
+          <button className="chip ghost" onClick={() => setSheet({ type: 'starters' })} data-testid="add-starters">
+            {t('categories.starters.open', { count: starterOffers.length })}
+          </button>
+        </div>
+      )}
+
+      {sheet?.type === 'starters' && (
+        <BottomSheet title={t('categories.starters.title')} onClose={() => setSheet(null)}>
+          <StarterSheet offers={starterOffers} categories={store.categories} onDone={() => setSheet(null)} />
+        </BottomSheet>
       )}
 
       {sheet?.type === 'edit' && sheetCategory && (
@@ -693,5 +710,62 @@ function BudgetsForCategory({ categoryId }: { categoryId: string }) {
         </div>
       )}
     </div>
+  );
+}
+
+// "Add starter categories" — every offer ticked to start; a subcategory
+// that joins one of the person's own categories says which.
+function StarterSheet({ offers, categories, onDone }: { offers: StarterOffer[]; categories: Category[]; onDone: () => void }) {
+  const { t } = useTranslation();
+  const store = useStore();
+  const [selected, setSelected] = useState(() => new Set(offers.map((o) => o.id)));
+  const [busy, setBusy] = useState(false);
+  const newIds = new Set(offers.map((o) => o.id));
+  const ownParent = (o: StarterOffer) => (o.parentId && !newIds.has(o.parentId) ? categories.find((c) => c.id === o.parentId) : undefined);
+
+  async function add() {
+    setBusy(true);
+    try {
+      await store.addStarterCategories(offers.filter((o) => selected.has(o.id)));
+      onDone();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <p className="import-text import-hint">{t('categories.starters.hint')}</p>
+      {(['expense', 'income'] as const).map((kind) => {
+        const list = offers.filter((o) => o.kind === kind);
+        if (list.length === 0) return null;
+        return (
+          <div key={kind}>
+            <div className="section-label">{kind === 'expense' ? t('categories.expense') : t('categories.income')}</div>
+            <div className="settings-group">
+              {list.map((o) => {
+                const parent = ownParent(o);
+                const nested = o.parentId !== null && newIds.has(o.parentId);
+                return (
+                  <label key={o.id} className={`import-row import-row-pickable${nested ? ' starter-child' : ''}`}>
+                    <input type="checkbox" checked={selected.has(o.id)} onChange={() => setSelected((sel) => toggleOffer(sel, offers, o.id))} />
+                    <span className="import-row-main">
+                      <span className="import-row-title">{categoryLabel(o)}</span>
+                      {parent && <span className="import-row-meta">{t('categories.starters.under', { name: categoryLabel(parent) })}</span>}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+      <div className="form-actions sheet-actions">
+        <button className="chip ghost" onClick={onDone}>{t('common.cancelLower')}</button>
+        <button className="save-btn" onClick={() => void add()} disabled={busy || selected.size === 0}>
+          {t('categories.starters.add', { count: selected.size })}
+        </button>
+      </div>
+    </>
   );
 }
