@@ -9,7 +9,8 @@ import { PowerSyncDatabase } from '@powersync/capacitor';
 import { useEffect, useState } from 'react';
 import { AppSchema } from './schema';
 import { FlowtabConnector } from './connector';
-import { onAccountDeleted } from './auth';
+import { fetchServerSnapshot, onAccountDeleted } from './auth';
+import { planCategoryRepair, type LocalCategoryRow } from './categoryRepair';
 import { waitForSync, type ForceSyncResult } from './syncNow';
 
 // Constructed without a connector — every read/write always goes straight
@@ -54,7 +55,57 @@ export const db = new PowerSyncDatabase({
 let connector: FlowtabConnector | null = null;
 export function connectSync(): Promise<void> {
   connector ??= new FlowtabConnector();
+  watchCategoryRepair();
   return db.connect(connector);
+}
+
+// categoryRepair.ts — once per app load, after sync has caught up with
+// nothing waiting to upload, re-upload categories the server never got.
+// A failed attempt (offline, snapshot error) tries again on the next
+// status change.
+let repairState: 'idle' | 'running' | 'done' = 'idle';
+let repairWatched = false;
+function watchCategoryRepair() {
+  if (repairWatched) return;
+  repairWatched = true;
+  db.registerListener({
+    statusChanged: (status) => {
+      if (repairState !== 'idle' || !status.connected || !status.hasSynced) return;
+      if (status.dataFlowStatus.uploading || status.dataFlowStatus.downloading) return;
+      repairState = 'running';
+      void repairLocalOnlyCategories().then(
+        (ok) => (repairState = ok ? 'done' : 'idle'),
+        (err) => {
+          console.error('flowtab: category repair failed', err instanceof Error ? err.message : err);
+          repairState = 'idle';
+        },
+      );
+    },
+  });
+}
+
+async function repairLocalOnlyCategories(): Promise<boolean> {
+  if ((await db.getUploadQueueStats()).count > 0) return false;
+  const snapshot = await fetchServerSnapshot();
+  if (!snapshot) return false;
+  const local = await db.getAll<LocalCategoryRow>(
+    'SELECT id, name, kind, parent_id, icon, sort_order, archived, updated_at FROM categories',
+  );
+  const missing = planCategoryRepair(local, new Set(snapshot.categories.map((c) => c.id)));
+  if (missing.length === 0) return true;
+  console.info(`flowtab: re-uploading ${missing.length} categories the server never got`);
+  await db.writeTransaction(async (tx) => {
+    // Delete + insert queues a PUT, the only op that creates the row on
+    // the server; chunkOps drops the DELETE (syncChunks.ts).
+    for (const c of missing) {
+      await tx.execute('DELETE FROM categories WHERE id = ?', [c.id]);
+      await tx.execute(
+        'INSERT INTO categories (id, name, kind, parent_id, icon, sort_order, archived, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [c.id, c.name, c.kind, c.parent_id, c.icon, c.sort_order, c.archived, c.updated_at],
+      );
+    }
+  });
+  return true;
 }
 
 export function disconnectSync(): Promise<void> {

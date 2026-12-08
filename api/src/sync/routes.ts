@@ -136,6 +136,23 @@ function coerce(column: string, value: unknown): unknown {
   return value;
 }
 
+// A write a foreign key refuses — a row pointing at one the server doesn't
+// have, or a DELETE of one others still point at — used to fail the whole
+// batch, and the device retried it forever. Rolled back to a savepoint
+// instead; null tells the caller to report it as skipped.
+async function refGuarded<T>(client: PoolClient, run: () => Promise<T>): Promise<T | null> {
+  await client.query('SAVEPOINT op');
+  try {
+    const r = await run();
+    await client.query('RELEASE SAVEPOINT op');
+    return r;
+  } catch (err) {
+    if ((err as { code?: string }).code !== '23503') throw err;
+    await client.query('ROLLBACK TO SAVEPOINT op');
+    return null;
+  }
+}
+
 function invalidColumn(columns: readonly string[], data: Record<string, unknown> | undefined): string | null {
   for (const c of columns) {
     const validator = COLUMN_VALIDATORS[c];
@@ -263,12 +280,14 @@ syncRouter.post('/upload', requireAccessToken, async (req: AuthedRequest, res) =
   // losing id with no reinsert at all.
   const orderedOps = [...ops.filter((op) => op.op !== 'DELETE'), ...ops.filter((op) => op.op === 'DELETE')];
   const result: UploadResult = { applied: [], skipped: [] };
+  let current: SyncOp | undefined;
 
   const client = await pool().connect();
   try {
     await client.query('BEGIN');
 
     for (const op of orderedOps) {
+      current = op;
       const columns = TABLE_COLUMNS[op.table];
 
       const badColumn = invalidColumn(columns, op.data);
@@ -328,18 +347,14 @@ syncRouter.post('/upload', requireAccessToken, async (req: AuthedRequest, res) =
         // changed, so without it the device that deleted the row never
         // got it back and kept rows pointing at an account it no longer
         // had (seen 2026-11-25).
-        await client.query('SAVEPOINT del');
-        try {
-          const r = await client.query(`DELETE FROM ${op.table} WHERE id = $1 AND user_id = $2`, [op.id, userId]);
-          await client.query('RELEASE SAVEPOINT del');
-          if (r.rowCount === 0) result.skipped.push({ table: op.table, id: op.id, reason: 'not-found' });
-          else result.applied.push(op.id);
-        } catch (err) {
-          if ((err as { code?: string }).code !== '23503') throw err;
-          await client.query('ROLLBACK TO SAVEPOINT del');
+        const r = await refGuarded(client, () =>
+          client.query(`DELETE FROM ${op.table} WHERE id = $1 AND user_id = $2`, [op.id, userId]),
+        );
+        if (r === null) {
           await client.query(`UPDATE ${op.table} SET updated_at = now() WHERE id = $1 AND user_id = $2`, [op.id, userId]);
           result.skipped.push({ table: op.table, id: op.id, reason: 'still-referenced' });
-        }
+        } else if (r.rowCount === 0) result.skipped.push({ table: op.table, id: op.id, reason: 'not-found' });
+        else result.applied.push(op.id);
         continue;
       }
 
@@ -430,8 +445,13 @@ syncRouter.post('/upload', requireAccessToken, async (req: AuthedRequest, res) =
              VALUES ($1, $2, ${placeholders})
              ON CONFLICT (id) DO UPDATE SET ${updateSet}, updated_at = now()
              WHERE ${op.table}.user_id = $2`;
-        const r = await client.query(query, [op.id, userId, ...values]);
-        if (r.rowCount === 0) result.skipped.push({ table: op.table, id: op.id, reason: 'owned-by-another-user' });
+        // A row pointing at one the server doesn't have (a category under a
+        // group that never reached it, 2026-12-08) is skipped, not fatal.
+        const r = await refGuarded(client, () => client.query(query, [op.id, userId, ...values]));
+        if (r === null) {
+          console.warn(`sync upload: skipped ${op.op} ${op.table} ${op.id}, missing reference`);
+          result.skipped.push({ table: op.table, id: op.id, reason: 'missing-reference' });
+        } else if (r.rowCount === 0) result.skipped.push({ table: op.table, id: op.id, reason: 'owned-by-another-user' });
         else result.applied.push(op.id);
         continue;
       }
@@ -445,11 +465,17 @@ syncRouter.post('/upload', requireAccessToken, async (req: AuthedRequest, res) =
       }
       const setClause = presentCols.map((c, i) => `${c} = $${i + 3}`).join(', ');
       const values = presentCols.map((c) => coerce(c, op.data![c]));
-      const r = await client.query(
-        `UPDATE ${op.table} SET ${setClause}, updated_at = now() WHERE id = $1 AND user_id = $2`,
-        [op.id, userId, ...values],
+      const r = await refGuarded(client, () =>
+        client.query(`UPDATE ${op.table} SET ${setClause}, updated_at = now() WHERE id = $1 AND user_id = $2`, [
+          op.id,
+          userId,
+          ...values,
+        ]),
       );
-      if (r.rowCount === 0) result.skipped.push({ table: op.table, id: op.id, reason: 'not-found' });
+      if (r === null) {
+        console.warn(`sync upload: skipped ${op.op} ${op.table} ${op.id}, missing reference`);
+        result.skipped.push({ table: op.table, id: op.id, reason: 'missing-reference' });
+      } else if (r.rowCount === 0) result.skipped.push({ table: op.table, id: op.id, reason: 'not-found' });
       else result.applied.push(op.id);
     }
 
@@ -467,6 +493,10 @@ syncRouter.post('/upload', requireAccessToken, async (req: AuthedRequest, res) =
     await client.query('COMMIT');
     res.json(result);
   } catch (err) {
+    // Which row broke the batch, and Postgres's own detail (the missing
+    // key for an FK error); the default handler prints only the message.
+    const detail = (err as { detail?: string }).detail;
+    if (current) console.error(`sync upload failed on ${current.op} ${current.table} ${current.id}${detail ? `: ${detail}` : ''}`);
     await client.query('ROLLBACK');
     throw err;
   } finally {
