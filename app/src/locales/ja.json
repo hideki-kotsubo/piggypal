@@ -482,7 +482,14 @@
     "monthStat": "今月：{{amount}} · {{entries}}",
     "entries_other": "{{count}}件",
     "monthStatNone": "今月はまだありません。",
-    "seeThem": "見る →"
+    "seeThem": "見る →",
+    "starters": {
+      "open": "おすすめカテゴリを追加（{{count}}件）",
+      "title": "おすすめカテゴリ",
+      "hint": "まだお持ちでない、Flowtabのおすすめカテゴリです。同じ名前のカテゴリがすでにあるものは除いています。不要なものはチェックを外してください。",
+      "under": "{{name}}の中",
+      "add": "{{count}}件を追加"
+    }
   },
   "merge": {
     "alreadyKeeper": "すでに残す対象です。",

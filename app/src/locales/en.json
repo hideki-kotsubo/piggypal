@@ -513,7 +513,14 @@
     "entries_one": "{{count}} entry",
     "entries_other": "{{count}} entries",
     "monthStatNone": "Nothing this month yet.",
-    "seeThem": "See them →"
+    "seeThem": "See them →",
+    "starters": {
+      "open": "Add starter categories ({{count}})",
+      "title": "Starter categories",
+      "hint": "Categories Flowtab suggests that you don’t have yet. Ones you already have under the same name are left out. Untick any you don’t want.",
+      "under": "in {{name}}",
+      "add": "Add {{count}}"
+    }
   },
   "merge": {
     "alreadyKeeper": "Already the keeper.",
