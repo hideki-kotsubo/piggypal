@@ -61,38 +61,54 @@ export function connectSync(): Promise<void> {
 
 // categoryRepair.ts — once per app load, after sync has caught up with
 // nothing waiting to upload, re-upload categories the server never got.
-// A failed attempt (offline, snapshot error) tries again on the next
-// status change.
+// Tried on every status change and every 30 s until it has run: status
+// events stop once sync is idle, and the queue can still be draining at
+// the last one.
 let repairState: 'idle' | 'running' | 'done' = 'idle';
 let repairWatched = false;
 function watchCategoryRepair() {
   if (repairWatched) return;
   repairWatched = true;
-  db.registerListener({
-    statusChanged: (status) => {
-      if (repairState !== 'idle' || !status.connected || !status.hasSynced) return;
-      if (status.dataFlowStatus.uploading || status.dataFlowStatus.downloading) return;
-      repairState = 'running';
-      void repairLocalOnlyCategories().then(
-        (ok) => (repairState = ok ? 'done' : 'idle'),
-        (err) => {
-          console.error('flowtab: category repair failed', err instanceof Error ? err.message : err);
-          repairState = 'idle';
-        },
-      );
-    },
-  });
+  const tryRepair = () => {
+    const status = db.currentStatus;
+    if (repairState !== 'idle' || !status.connected || !status.hasSynced) return;
+    if (status.dataFlowStatus.uploading || status.dataFlowStatus.downloading) return;
+    repairState = 'running';
+    void repairLocalOnlyCategories().then(
+      (ok) => (repairState = ok ? 'done' : 'idle'),
+      (err) => {
+        console.error('flowtab: category repair failed', err instanceof Error ? err.message : err);
+        repairState = 'idle';
+      },
+    );
+  };
+  db.registerListener({ statusChanged: tryRepair });
+  const timer = setInterval(() => {
+    if (repairState === 'done') clearInterval(timer);
+    else tryRepair();
+  }, 30_000);
+  tryRepair();
 }
 
 async function repairLocalOnlyCategories(): Promise<boolean> {
-  if ((await db.getUploadQueueStats()).count > 0) return false;
+  const waiting = (await db.getUploadQueueStats()).count;
+  if (waiting > 0) {
+    console.info(`flowtab: category repair waits, ${waiting} change(s) still to upload`);
+    return false;
+  }
   const snapshot = await fetchServerSnapshot();
-  if (!snapshot) return false;
+  if (!snapshot) {
+    console.info('flowtab: category repair waits, server list unavailable');
+    return false;
+  }
   const local = await db.getAll<LocalCategoryRow>(
     'SELECT id, name, kind, parent_id, icon, sort_order, archived, updated_at FROM categories',
   );
   const missing = planCategoryRepair(local, new Set(snapshot.categories.map((c) => c.id)));
-  if (missing.length === 0) return true;
+  if (missing.length === 0) {
+    console.info('flowtab: category repair: server has every category');
+    return true;
+  }
   console.info(`flowtab: re-uploading ${missing.length} categories the server never got`);
   await db.writeTransaction(async (tx) => {
     // Delete + insert queues a PUT, the only op that creates the row on
