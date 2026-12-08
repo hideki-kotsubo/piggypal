@@ -576,3 +576,20 @@ describe('categories across languages (docs/73 D270)', () => {
     expect(ride.categoryId).toBe('cat-transport-rideshare');
   });
 });
+
+describe('starter categories added 2026-11-25', () => {
+  it('finds them by keyword and by name, income ones as income', () => {
+    expect(parse('80 veterinário', 'pt-BR').categoryId).toBe('cat-personal-pets');
+    expect(parse('25 bank fee', 'en').categoryId).toBe('cat-financial-bankfees');
+    expect(parse('120 insurance', 'en').categoryId).toBe('cat-financial-insurance');
+    const refund = parse('estorno 40', 'pt-BR');
+    expect(refund.categoryId).toBe('cat-refunds');
+    expect(refund.amountCents).toBeGreaterThan(0);
+    expect(parse('received 15 cashback', 'en').categoryId).toBe('cat-rewards');
+    expect(parse('300 freela', 'pt-BR').categoryId).toBe('cat-freelance');
+  });
+  it('leaves words that contain the new names alone', () => {
+    expect(parse('18 taxi', 'en').categoryId).toBe('cat-transport-rideshare');
+    expect(parse('20 carpet cleaner', 'en').categoryId).not.toBe('cat-personal-pets');
+  });
+});

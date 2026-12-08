@@ -651,7 +651,20 @@
     "cat-personal-gifts": "礼物与捐赠",
     "cat-personal-education": "教育",
     "cat-personal-childcare": "育儿看护",
-    "cat-salary": "工资"
+    "cat-salary": "工资",
+    "cat-personal-pets": "宠物",
+    "cat-shopping-furniture": "家具与家电",
+    "cat-taxes": "税务与政府",
+    "cat-taxes-income": "税费",
+    "cat-taxes-fees": "政府规费",
+    "cat-financial": "金融",
+    "cat-financial-bankfees": "银行手续费",
+    "cat-financial-insurance": "保险",
+    "cat-financial-professional": "专业服务",
+    "cat-freelance": "自由职业",
+    "cat-interest": "利息与股息",
+    "cat-refunds": "退款",
+    "cat-rewards": "返现与奖励"
   },
   "device": {
     "android": "Android 设备",

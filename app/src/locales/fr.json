@@ -712,7 +712,20 @@
     "cat-personal-gifts": "Cadeaux et Dons",
     "cat-personal-education": "Éducation",
     "cat-personal-childcare": "Garde d’enfants",
-    "cat-salary": "Salaire"
+    "cat-salary": "Salaire",
+    "cat-personal-pets": "Animaux",
+    "cat-shopping-furniture": "Meubles et Électroménagers",
+    "cat-taxes": "Impôts et Gouvernement",
+    "cat-taxes-income": "Impôts",
+    "cat-taxes-fees": "Frais gouvernementaux",
+    "cat-financial": "Finances",
+    "cat-financial-bankfees": "Frais bancaires",
+    "cat-financial-insurance": "Assurances",
+    "cat-financial-professional": "Services professionnels",
+    "cat-freelance": "Travail autonome",
+    "cat-interest": "Intérêts et Dividendes",
+    "cat-refunds": "Remboursements",
+    "cat-rewards": "Remises et Récompenses"
   },
   "device": {
     "android": "Appareil Android",
