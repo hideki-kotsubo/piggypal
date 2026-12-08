@@ -731,7 +731,10 @@
     "cat-freelance": "Trabajo Independiente",
     "cat-interest": "Intereses y Dividendos",
     "cat-refunds": "Reembolsos",
-    "cat-rewards": "Cashback y Recompensas"
+    "cat-rewards": "Cashback y Recompensas",
+    "cat-housing-garden": "Jardín",
+    "cat-shopping-office": "Oficina y Papelería",
+    "cat-personal-software": "Software y Nube"
   },
   "device": {
     "android": "Dispositivo Android",
@@ -852,6 +855,19 @@
     "issueSignMismatch": "El signo del monto no corresponde a su tipo",
     "issueLegsDontSum": "Los pagos no suman el monto",
     "issueTransferShape": "La transferencia no es una cuenta que sale y otra que entra",
-    "issueAmountsNotEmpty": "Tiene datos en un campo desconocido (amounts)"
+    "issueAmountsNotEmpty": "Tiene datos en un campo desconocido (amounts)",
+    "sameAs": "Igual que “{{name}}”",
+    "suggested": "Sugerencia: {{name}} · {{reason}}",
+    "useSuggestion": "Usar",
+    "match": {
+      "sameName": "Mismo nombre",
+      "plural": "Mismo nombre, singular/plural",
+      "sameMeaning": "Mismo significado",
+      "partOfName": "Parte del nombre",
+      "sharedWord": "Comparte una palabra",
+      "similar": "Escritura parecida",
+      "fromTransactions": "Por lo que contiene",
+      "sameAsOther": "Se parece a otro nombre del archivo"
+    }
   }
 }

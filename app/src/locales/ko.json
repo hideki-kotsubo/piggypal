@@ -671,7 +671,10 @@
     "cat-freelance": "프리랜스",
     "cat-interest": "이자·배당",
     "cat-refunds": "환불",
-    "cat-rewards": "캐시백·리워드"
+    "cat-rewards": "캐시백·리워드",
+    "cat-housing-garden": "정원",
+    "cat-shopping-office": "사무·문구",
+    "cat-personal-software": "소프트웨어·클라우드"
   },
   "device": {
     "android": "Android 기기",
@@ -788,6 +791,19 @@
     "issueSignMismatch": "금액 부호가 유형과 맞지 않음",
     "issueLegsDontSum": "결제 합계가 금액과 맞지 않음",
     "issueTransferShape": "이체가 출금 1건, 입금 1건이 아님",
-    "issueAmountsNotEmpty": "알 수 없는 필드(amounts)에 데이터가 있음"
+    "issueAmountsNotEmpty": "알 수 없는 필드(amounts)에 데이터가 있음",
+    "sameAs": "“{{name}}”와 같게",
+    "suggested": "추천: {{name}} · {{reason}}",
+    "useSuggestion": "사용",
+    "match": {
+      "sameName": "같은 이름",
+      "plural": "같은 이름(단수·복수)",
+      "sameMeaning": "같은 의미",
+      "partOfName": "이름의 일부",
+      "sharedWord": "공통 단어",
+      "similar": "비슷한 철자",
+      "fromTransactions": "내용으로 판단",
+      "sameAsOther": "파일의 다른 이름과 비슷함"
+    }
   }
 }

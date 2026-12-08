@@ -671,7 +671,10 @@
     "cat-freelance": "自由职业",
     "cat-interest": "利息与股息",
     "cat-refunds": "退款",
-    "cat-rewards": "返现与奖励"
+    "cat-rewards": "返现与奖励",
+    "cat-housing-garden": "园艺",
+    "cat-shopping-office": "办公与文具",
+    "cat-personal-software": "软件与云服务"
   },
   "device": {
     "android": "Android 设备",
@@ -788,6 +791,19 @@
     "issueSignMismatch": "金额正负与类型不符",
     "issueLegsDontSum": "付款合计与金额不符",
     "issueTransferShape": "转账不是一出一进",
-    "issueAmountsNotEmpty": "未知字段（amounts）中有数据"
+    "issueAmountsNotEmpty": "未知字段（amounts）中有数据",
+    "sameAs": "与“{{name}}”相同",
+    "suggested": "建议：{{name}} · {{reason}}",
+    "useSuggestion": "使用",
+    "match": {
+      "sameName": "同名",
+      "plural": "同名（单复数）",
+      "sameMeaning": "同义",
+      "partOfName": "名称的一部分",
+      "sharedWord": "有共同的词",
+      "similar": "拼写相近",
+      "fromTransactions": "根据其中的内容",
+      "sameAsOther": "与文件中另一个名称相似"
+    }
   }
 }

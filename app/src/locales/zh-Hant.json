@@ -671,7 +671,10 @@
     "cat-freelance": "自由業",
     "cat-interest": "利息與股息",
     "cat-refunds": "退款",
-    "cat-rewards": "現金回饋與獎勵"
+    "cat-rewards": "現金回饋與獎勵",
+    "cat-housing-garden": "園藝",
+    "cat-shopping-office": "辦公與文具",
+    "cat-personal-software": "軟體與雲端服務"
   },
   "device": {
     "android": "Android 裝置",
@@ -788,6 +791,19 @@
     "issueSignMismatch": "金額正負與類型不符",
     "issueLegsDontSum": "付款合計與金額不符",
     "issueTransferShape": "轉帳不是一出一進",
-    "issueAmountsNotEmpty": "未知欄位（amounts）中有資料"
+    "issueAmountsNotEmpty": "未知欄位（amounts）中有資料",
+    "sameAs": "與「{{name}}」相同",
+    "suggested": "建議：{{name}} · {{reason}}",
+    "useSuggestion": "使用",
+    "match": {
+      "sameName": "同名",
+      "plural": "同名（單複數）",
+      "sameMeaning": "同義",
+      "partOfName": "名稱的一部分",
+      "sharedWord": "有共同的詞",
+      "similar": "拼寫相近",
+      "fromTransactions": "根據其中的內容",
+      "sameAsOther": "與檔案中另一個名稱相似"
+    }
   }
 }

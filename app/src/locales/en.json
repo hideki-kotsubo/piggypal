@@ -704,7 +704,10 @@
     "cat-freelance": "Freelance",
     "cat-interest": "Interest & Dividends",
     "cat-refunds": "Refunds",
-    "cat-rewards": "Cashback & Rewards"
+    "cat-rewards": "Cashback & Rewards",
+    "cat-housing-garden": "Garden",
+    "cat-shopping-office": "Office & Stationery",
+    "cat-personal-software": "Software & Cloud"
   },
   "device": {
     "android": "Android device",
@@ -823,6 +826,19 @@
     "issueSignMismatch": "Amount sign doesn't fit its type",
     "issueLegsDontSum": "Payments don't add up to the amount",
     "issueTransferShape": "Transfer isn't one account out and one in",
-    "issueAmountsNotEmpty": "Has data in an unknown field (amounts)"
+    "issueAmountsNotEmpty": "Has data in an unknown field (amounts)",
+    "sameAs": "Same as “{{name}}”",
+    "suggested": "Suggested: {{name}} · {{reason}}",
+    "useSuggestion": "Use",
+    "match": {
+      "sameName": "Same name",
+      "plural": "Same name, singular/plural",
+      "sameMeaning": "Same meaning",
+      "partOfName": "Part of the name",
+      "sharedWord": "Shares a word",
+      "similar": "Similar spelling",
+      "fromTransactions": "From what’s in it",
+      "sameAsOther": "Looks like another name in this file"
+    }
   }
 }
