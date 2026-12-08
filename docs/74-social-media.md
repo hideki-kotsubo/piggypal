@@ -232,7 +232,21 @@ empty): `2026-11-28-small-spends-add-up` (habit, carousel),
 `2026-12-10-find-your-leak` (habit, carousel), `2026-12-12-bills-you-know`
 (habit, tip). Parser gaps found while checking them: Canadian
 "paycheque" isn't an income word, "5000 JPY" doesn't set yen ("1200円"
-does), Spanish "comida" gets no category. The 0.7.0 update post was dropped (stale
+does), Spanish "comida" gets no category.
+
+Dec 15 – Jan 2, drafted 2026-12-08 in a worktree (all `approved:` empty):
+`2026-12-15-add-your-rent-once` (how-to: scheduled payments, carousel),
+`2026-12-17-holiday-category` (habit: a "Holidays" category, carousel),
+`2026-12-19-installments` (community: instalment plans, card),
+`2026-12-22-split-a-purchase` (how-to, carousel), `2026-12-24-24-hour-pause`
+(habit, card), `2026-12-26-flowtab-2026` (building in public, card),
+`2026-12-29-say-it` (how-to: voice entry, carousel),
+`2026-12-31-one-habit-for-2027` (habit, carousel) and
+`2027-01-02-happy-new-year` (community, card). New screenshot
+`11-new-schedule` (the empty New schedule form). Checked against the app:
+a category the user creates is matched by its name in an entry ("holidays
+gift 40"), accents included; number words parse wrong ("coffee four fifty"
+→ 4.00, also in pt and fr), so voice examples use digits. The 0.7.0 update post was dropped (stale
 by then); `no-bank-login` replaces it. Japanese, Korean and Chinese
 (docs/76) were first held out of posts until native reviewers checked
 them; dropped the same day after the user's tests with real users found

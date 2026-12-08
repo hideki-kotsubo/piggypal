@@ -103,6 +103,7 @@ try {
       ['07-settings', '/settings'],
       ['08-language', '/settings/language'],
       ['09-categories', '/categories'],
+      ['11-new-schedule', '/schedules/new'],
     ] as const) {
       await page.goto(new URL(route, baseUrl).href);
       await settle(page);

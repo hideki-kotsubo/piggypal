@@ -87,3 +87,12 @@ order, with a sound, and the Instagram caption.
 | Sun Dec 6 | `in-versus-out` slides | TikTok (photo post) |
 | Sun Dec 6 | `type-it` | Reels, Shorts, if not posted on Nov 15 |
 | Sun Dec 13 | `find-your-leak` slides | TikTok (photo post) |
+
+## Dec 15 – Jan 2 (drafted 2026-12-08)
+
+| Date | What | Where |
+| --- | --- | --- |
+| Sun Dec 20 | `holiday-category` slides | TikTok (photo post) |
+| Wed Dec 23 | `three-entries` | Reels, Shorts, if not posted on Nov 22 |
+| Sun Dec 27 | `split-a-purchase` slides | TikTok (photo post) |
+| Sun Jan 3 | `one-habit-for-2027` slides | TikTok (photo post) |
