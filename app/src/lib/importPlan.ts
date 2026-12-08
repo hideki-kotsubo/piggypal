@@ -6,6 +6,7 @@
 // writes it.
 
 import { CATEGORY_PATH_SEPARATOR, type ImportLine } from './importFormerApp';
+import type { CategorySuggestion } from './categoryMatch';
 import type { Account, AccountKind, Category, Transaction, TransactionSplit } from './types';
 
 // ---- mapping (I-D8) ----
@@ -17,6 +18,7 @@ export type AccountChoice =
 export type CategoryChoice =
   | { type: 'existing'; categoryId: string }
   | { type: 'create' }
+  | { type: 'sameAs'; path: string } // whatever another name in the file becomes (categoryMatch.ts)
   | { type: 'none' }; // goes to the Inbox, uncategorized
 
 export interface ImportMapping {
@@ -88,11 +90,16 @@ export function findCategoryForPath(
 // still points at a live row, else a match by name, else create (accounts)
 // / create (categories). The user reviews all of it before anything is
 // written.
+// Categories: a remembered "create" no longer wins over a match (it kept
+// "Insurance" as new after the Insurance starter arrived, 2026-12-08);
+// only a remembered existing row, "none" or "same as" does. A strong
+// suggestion from categoryMatch.ts comes next, then an identical path.
 export function suggestMapping(
   lines: ImportLine[],
   accounts: (Named & { archived?: boolean })[],
   categories: (Named & { parentId: string | null; archived?: boolean })[],
   remembered?: Partial<ImportMapping>,
+  suggestions: Record<string, CategorySuggestion> = {},
 ): ImportMapping {
   const liveAccounts = accounts.filter((a) => !a.archived);
   const mapping: ImportMapping = { accounts: {}, categories: {} };
@@ -107,12 +114,16 @@ export function suggestMapping(
   }
   for (const { path } of categoryPaths(lines)) {
     const prev = remembered?.categories?.[path];
-    if (prev && (prev.type !== 'existing' || categories.some((c) => c.id === prev.categoryId && !c.archived))) {
+    const prevLive = prev?.type === 'existing' && categories.some((c) => c.id === prev.categoryId && !c.archived);
+    if (prev && (prevLive || prev.type === 'none' || prev.type === 'sameAs')) {
       mapping.categories[path] = prev;
       continue;
     }
     const id = findCategoryForPath(path, categories);
-    mapping.categories[path] = id ? { type: 'existing', categoryId: id } : { type: 'create' };
+    const s = suggestions[path];
+    if (id) mapping.categories[path] = { type: 'existing', categoryId: id };
+    else if (s?.auto) mapping.categories[path] = s.target;
+    else mapping.categories[path] = { type: 'create' };
   }
   return mapping;
 }
@@ -321,9 +332,20 @@ export function buildImportBatch(selected: ImportLine[], mapping: ImportMapping,
     return c.id;
   };
 
-  const categoryFor = (path: string, kind: 'expense' | 'income'): string | null => {
+  const categoryFor = (path: string, kind: 'expense' | 'income', seen = new Set<string>()): string | null => {
     if (categoryIds.has(path)) return categoryIds.get(path) ?? null;
-    const choice = mapping.categories[path] ?? { type: 'create' };
+    let choice = mapping.categories[path] ?? { type: 'create' };
+    // "Same as" another name: whatever that one becomes. A loop of them
+    // (A → B → A) falls back to creating this name.
+    if (choice.type === 'sameAs') {
+      if (!seen.has(choice.path) && choice.path !== path) {
+        seen.add(path);
+        const id = categoryFor(choice.path, kind, seen);
+        categoryIds.set(path, id);
+        return id;
+      }
+      choice = { type: 'create' };
+    }
     let id: string | null = null;
     if (choice.type === 'existing') id = choice.categoryId;
     else if (choice.type === 'create') {

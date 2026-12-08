@@ -84,6 +84,22 @@ describe('suggestMapping', () => {
     expect(m.accounts['Adriana']).toEqual({ type: 'existing', accountId: 'acc-a' });
   });
 
+  it('a remembered "create" gives way to a match; a remembered existing row still wins', () => {
+    const remembered = { categories: { Groceries: { type: 'create' as const }, Bakery: { type: 'existing' as const, categoryId: 'groceries' } } };
+    const m = suggestMapping([line({ categoryName: 'Groceries' }), line({ categoryName: 'Bakery' })], accounts, categories, remembered);
+    expect(m.categories['Groceries']).toEqual({ type: 'existing', categoryId: 'groceries' });
+    expect(m.categories['Bakery']).toEqual({ type: 'existing', categoryId: 'groceries' });
+  });
+
+  it('takes a strong suggestion, leaves an offer as create', () => {
+    const m = suggestMapping([line({ categoryName: 'Grocery' }), line({ categoryName: 'Food' })], accounts, categories, undefined, {
+      Grocery: { target: { type: 'existing', categoryId: 'groceries' }, reason: 'plural', score: 95, auto: true },
+      Food: { target: { type: 'existing', categoryId: 'groceries' }, reason: 'fromTransactions', score: 80, auto: false },
+    });
+    expect(m.categories['Grocery']).toEqual({ type: 'existing', categoryId: 'groceries' });
+    expect(m.categories['Food']).toEqual({ type: 'create' });
+  });
+
   it('categoryPaths picks income for names used by income', () => {
     expect(categoryPaths([line({ kind: 'income', amountCents: 500, categoryName: 'Salary' }), line({ kind: 'transfer', categoryName: null })])).toEqual([
       { path: 'Salary', kind: 'income', count: 1 },
@@ -192,6 +208,16 @@ describe('buildImportBatch', () => {
     expect(t3.categoryId).toBe(batch.categories[1].id);
     expect(t4.categoryId).toBeNull();
     expect(batch.splits.map((s) => [s.transactionId, s.amountCents])).toEqual([[t3.id, -400], [t3.id, -600]]);
+  });
+
+  it('"same as" puts both names in one category, and a loop falls back to create', () => {
+    const mapping: ImportMapping = {
+      accounts: { 'Card A': { type: 'existing', accountId: 'acc-a' } },
+      categories: { Food: { type: 'create' }, Foo: { type: 'sameAs', path: 'Food' }, A: { type: 'sameAs', path: 'B' }, B: { type: 'sameAs', path: 'A' } },
+    };
+    const batch = buildImportBatch([line({ categoryName: 'Foo' }), line({ categoryName: 'Food' }), line({ categoryName: 'A' })], mapping, ctx);
+    expect(batch.categories.map((c) => c.name).sort()).toEqual(['B', 'Food']);
+    expect(batch.transactions[0].categoryId).toBe(batch.transactions[1].categoryId);
   });
 
   it('reuses a category created earlier in the same batch', () => {

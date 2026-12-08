@@ -4,7 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { useStore } from '../lib/store';
 import { getLocalUserId } from '../lib/identity';
 import { accountLabel, formatAmount, formatDateTime, nowUtc } from '../lib/format';
-import { accountName, categoryLabel, starterCategoryAliases } from '../lib/starterLabels';
+import { accountName, categoryLabel, starterCategoryAliases, starterCategoryNames } from '../lib/starterLabels';
+import { starterCategorySynonyms } from '../lib/seed';
+import { suggestCategories, type CategorySuggestion, type MatchCandidate } from '../lib/categoryMatch';
 import { ImportFileError, parseFormerAppJson, type ImportIssue, type ImportLine } from '../lib/importFormerApp';
 import {
   buildImportBatch,
@@ -78,6 +80,33 @@ export function ImportScreen() {
     }));
   }, [store.categories]);
 
+  // categoryMatch.ts candidates: every live category with every name it's
+  // known by; a starter id brings its synonyms too.
+  const matchCandidates = useMemo<MatchCandidate[]>(() => {
+    const live = store.categories.filter((c) => !c.archived);
+    return live.map((c) => ({
+      id: c.id,
+      kind: c.kind,
+      labels: [c.name, categoryLabel(c), ...(c.id.startsWith('cat-') ? starterCategoryNames(c.id) : [])],
+      synonyms: starterCategorySynonyms[c.id] ?? [],
+      hasChildren: live.some((o) => o.parentId === c.id),
+    }));
+  }, [store.categories]);
+
+  function suggestionsFor(parsed: ImportLine[]): Record<string, CategorySuggestion> {
+    const texts = new Map<string, string[]>();
+    for (const l of parsed) {
+      if (!l.categoryName) continue;
+      const list = texts.get(l.categoryName) ?? [];
+      list.push([l.merchant, l.note].filter(Boolean).join(' '));
+      texts.set(l.categoryName, list);
+    }
+    const names = categoryPaths(parsed).map((p) => ({ ...p, texts: texts.get(p.path) ?? [] }));
+    const parentOf = (id: string) => store.categories.find((c) => c.id === id)?.parentId ?? null;
+    return suggestCategories(names, matchCandidates, store.categoryKeywords, parentOf);
+  }
+  const [suggestions, setSuggestions] = useState<Record<string, CategorySuggestion>>({});
+
   async function onFile(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -87,7 +116,9 @@ export function ImportScreen() {
       const parsed = parseFormerAppJson(await file.text());
       setFileName(file.name);
       setLines(parsed);
-      setMapping(suggestMapping(parsed, namedAccounts, namedCategories, loadMapping()));
+      const found = suggestionsFor(parsed);
+      setSuggestions(found);
+      setMapping(suggestMapping(parsed, namedAccounts, namedCategories, loadMapping(), found));
       setPicked({});
       setStage('map');
     } catch (err) {
@@ -216,22 +247,51 @@ export function ImportScreen() {
               <div className="settings-group import-pad">
                 {paths.map(({ path, count: n }) => {
                   const choice = mapping.categories[path] ?? { type: 'create' };
-                  const value = choice.type === 'existing' ? choice.categoryId : `__${choice.type}`;
+                  const value =
+                    choice.type === 'existing' ? choice.categoryId : choice.type === 'sameAs' ? `__same:${choice.path}` : `__${choice.type}`;
+                  const s = suggestions[path];
+                  const sValue = s ? (s.target.type === 'existing' ? s.target.categoryId : `__same:${s.target.path}`) : null;
+                  const sameAsPaths = [
+                    ...new Set([choice.type === 'sameAs' ? choice.path : null, s?.target.type === 'sameAs' ? s.target.path : null]),
+                  ].filter((x): x is string => x !== null);
+                  const targetName = (v: string) =>
+                    v.startsWith('__same:')
+                      ? t('import.sameAs', { name: v.slice(7) })
+                      : (() => {
+                          const c = store.categories.find((x) => x.id === v);
+                          const parent = c?.parentId ? store.categories.find((x) => x.id === c.parentId) : undefined;
+                          return c ? (parent ? `${categoryLabel(parent)} › ${categoryLabel(c)}` : categoryLabel(c)) : '';
+                        })();
                   return (
-                    <label className="import-map-row" key={path}>
+                    <div className="import-map-row" key={path}>
                       <span className="import-map-name">
                         {path} <span className="import-count">{n}</span>
                       </span>
                       <select
                         className="text-input"
+                        aria-label={path}
                         value={value}
                         onChange={(e) => {
                           const v = e.target.value;
-                          setCategory(path, v === '__create' ? { type: 'create' } : v === '__none' ? { type: 'none' } : { type: 'existing', categoryId: v });
+                          setCategory(
+                            path,
+                            v === '__create'
+                              ? { type: 'create' }
+                              : v === '__none'
+                                ? { type: 'none' }
+                                : v.startsWith('__same:')
+                                  ? { type: 'sameAs', path: v.slice(7) }
+                                  : { type: 'existing', categoryId: v },
+                          );
                         }}
                       >
                         <option value="__create">{t('import.createCategory', { name: path })}</option>
                         <option value="__none">{t('import.noCategory')}</option>
+                        {sameAsPaths.map((other) => (
+                          <option key={`same:${other}`} value={`__same:${other}`}>
+                            {t('import.sameAs', { name: other })}
+                          </option>
+                        ))}
                         {liveCategories.map((c) => {
                           const parent = c.parentId ? store.categories.find((p) => p.id === c.parentId) : undefined;
                           return (
@@ -241,7 +301,18 @@ export function ImportScreen() {
                           );
                         })}
                       </select>
-                    </label>
+                      {s && sValue === value && <span className="import-match-why">{t(`import.match.${s.reason}`)}</span>}
+                      {s && sValue !== null && sValue !== value && (
+                        <span className="import-match-offer">
+                          <span className="import-match-why">
+                            {t('import.suggested', { name: targetName(sValue), reason: t(`import.match.${s.reason}`) })}
+                          </span>
+                          <button type="button" className="chip" onClick={() => setCategory(path, s.target)}>
+                            {t('import.useSuggestion')}
+                          </button>
+                        </span>
+                      )}
+                    </div>
                   );
                 })}
               </div>

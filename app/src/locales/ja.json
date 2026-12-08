@@ -671,7 +671,10 @@
     "cat-freelance": "フリーランス",
     "cat-interest": "利息・配当",
     "cat-refunds": "返金",
-    "cat-rewards": "キャッシュバック・ポイント"
+    "cat-rewards": "キャッシュバック・ポイント",
+    "cat-housing-garden": "ガーデニング",
+    "cat-shopping-office": "文房具・事務用品",
+    "cat-personal-software": "ソフトウェア・クラウド"
   },
   "device": {
     "android": "Androidデバイス",
@@ -788,6 +791,19 @@
     "issueSignMismatch": "金額の符号が種類と合いません",
     "issueLegsDontSum": "支払いの合計が金額と一致しません",
     "issueTransferShape": "振替が出金 1 件・入金 1 件になっていません",
-    "issueAmountsNotEmpty": "不明なフィールド（amounts）にデータがあります"
+    "issueAmountsNotEmpty": "不明なフィールド（amounts）にデータがあります",
+    "sameAs": "「{{name}}」と同じ",
+    "suggested": "候補：{{name}}・{{reason}}",
+    "useSuggestion": "使う",
+    "match": {
+      "sameName": "同じ名前",
+      "plural": "同じ名前（単数・複数）",
+      "sameMeaning": "同じ意味",
+      "partOfName": "名前の一部",
+      "sharedWord": "共通の単語",
+      "similar": "似たつづり",
+      "fromTransactions": "中身から判断",
+      "sameAsOther": "ファイル内の別の名前と同じ"
+    }
   }
 }

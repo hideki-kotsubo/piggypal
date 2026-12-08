@@ -39,6 +39,7 @@ export const seedCategories: Omit<Category, 'updatedAt'>[] = [
   { id: 'cat-housing-heat', name: 'Heating/Gas', kind: 'expense', parentId: 'cat-housing', archived: false },
   { id: 'cat-housing-internet', name: 'Internet', kind: 'expense', parentId: 'cat-housing', archived: false },
   { id: 'cat-housing-phone', name: 'Phone', kind: 'expense', parentId: 'cat-housing', archived: false },
+  { id: 'cat-housing-garden', name: 'Garden', kind: 'expense', parentId: 'cat-housing', archived: false },
 
   { id: 'cat-health', name: 'Health & Personal Care', kind: 'expense', parentId: null, archived: false },
   { id: 'cat-health-medical', name: 'Medical', kind: 'expense', parentId: 'cat-health', archived: false },
@@ -69,9 +70,13 @@ export const seedCategories: Omit<Category, 'updatedAt'>[] = [
   { id: 'cat-shopping-electronics', name: 'Electronics', kind: 'expense', parentId: 'cat-shopping', archived: false },
   { id: 'cat-shopping-household', name: 'Household Items', kind: 'expense', parentId: 'cat-shopping', archived: false },
   { id: 'cat-shopping-furniture', name: 'Furniture & Appliances', kind: 'expense', parentId: 'cat-shopping', archived: false },
+  { id: 'cat-shopping-office', name: 'Office & Stationery', kind: 'expense', parentId: 'cat-shopping', archived: false },
 
   { id: 'cat-personal', name: 'Personal & Family', kind: 'expense', parentId: null, archived: false },
   { id: 'cat-personal-subscriptions', name: 'Subscriptions', kind: 'expense', parentId: 'cat-personal', archived: false },
+  // 2026-12-08: hosting, domains, cloud and paid apps, apart from streaming
+  // and memberships.
+  { id: 'cat-personal-software', name: 'Software & Cloud', kind: 'expense', parentId: 'cat-personal', archived: false },
   { id: 'cat-personal-gifts', name: 'Gifts & Donations', kind: 'expense', parentId: 'cat-personal', archived: false },
   { id: 'cat-personal-education', name: 'Education', kind: 'expense', parentId: 'cat-personal', archived: false },
   { id: 'cat-personal-childcare', name: 'Childcare', kind: 'expense', parentId: 'cat-personal', archived: false },
@@ -126,7 +131,70 @@ export const seedCategoryKeywords: CategoryKeyword[] = [
   ...['dividendos', 'dividend', 'rendimento'].map((k) => kw('cat-interest', k)),
   ...['freela', 'freelance'].map((k) => kw('cat-freelance', k)),
   ...['cashback'].map((k) => kw('cat-rewards', k)),
+  // 2026-12-08 categories ("garden" alone would catch Olive Garden).
+  ...['gardening', 'jardinagem', 'jardinería', 'jardinage'].map((k) => kw('cat-housing-garden', k)),
+  ...['papelaria', 'stationery', 'papelería', 'papeterie'].map((k) => kw('cat-shopping-office', k)),
+  ...['hosting', 'software', 'cloud'].map((k) => kw('cat-personal-software', k)),
 ];
+
+// Other names people give these starters, for matching an imported
+// category name (categoryMatch.ts) — whole names compared after folding
+// accents/case and plurals, never matched inside words like the parser
+// keywords above. Every language in one list; a starter's own labels in
+// every UI language already count, so they aren't repeated here. A
+// leading "~" marks a weak one (a name that often means something else:
+// "Gas" is fuel or heating, "Fees" bank or government, "Visa" a card):
+// offered, never chosen on its own.
+export const starterCategorySynonyms: Record<string, string[]> = {
+  'cat-food': ['food', 'comida', 'alimentação', 'alimentacion', 'nourriture'],
+  'cat-food-groceries': ['grocery', 'supermarket', 'supermercado', 'mercado', 'épicerie', 'courses'],
+  'cat-food-dining': ['restaurant', 'restaurants', 'eating out', 'takeout', 'take out', 'delivery', 'restaurante', 'restaurantes', 'comer fora'],
+  'cat-food-coffee': ['cafe', 'cafes', 'coffee shop', 'cafeteria', 'cafetería'],
+  'cat-food-alcohol': ['alcohol', 'bar', 'bars', 'drinks', 'bebidas'],
+  'cat-housing': ['housing', 'home', 'house', 'utilities', 'moradia', 'casa', 'vivienda', 'logement', 'habitation'],
+  'cat-housing-rent': ['rent', 'mortgage', 'aluguel', 'alquiler', 'loyer', 'hipoteca', 'financiamento'],
+  'cat-housing-maintenance': ['maintenance', 'house maintenance', 'home maintenance', 'repairs', 'home repairs', 'manutenção', 'reparos', 'mantenimiento', 'entretien'],
+  'cat-housing-electricity': ['electric', 'power', 'hydro', 'luz', 'energia', 'electricidad', 'électricité'],
+  'cat-housing-heat': ['~gas', 'heating', 'aquecimento', 'calefacción', 'chauffage'],
+  'cat-housing-internet': ['broadband', 'wifi', 'wi fi', 'internet service'],
+  'cat-housing-phone': ['cellphone', 'cell phone', 'cell', 'mobile', 'mobile phone', 'cellular', 'telephone', 'telephone services', 'phone bill', 'celular', 'telefone', 'telefonia', 'móvil', 'teléfono', 'téléphone', 'cellulaire', 'portable', '携帯', '携帯電話', '휴대폰', '手机', '手機'],
+  'cat-housing-garden': ['gardening', 'garden supplies', 'house gardening supplies', 'plants', 'yard', 'jardinagem', 'jardinería', 'jardinage'],
+  'cat-health': ['health', 'healthcare', 'health care', 'saúde', 'salud', 'santé'],
+  'cat-health-medical': ['doctor', 'doctors', 'medical', 'healthcare', 'médico', 'consultas', 'médecin'],
+  'cat-health-pharmacy': ['drugstore', 'drug store', 'medicine', 'medicines', 'farmácia', 'remédios', 'farmacia', 'pharmacie'],
+  'cat-health-fitness': ['gym', 'fitness', 'sport', 'sports', 'academia', 'gimnasio', 'gym membership'],
+  'cat-transport': ['transport', 'transportation', 'transporte', 'transports'],
+  'cat-transport-car': ['car', 'auto', 'vehicle', 'carro', 'coche', 'voiture'],
+  'cat-transport-fuel': ['~gas', 'gasoline', 'petrol', 'gasolina', 'combustível', 'essence'],
+  'cat-transport-transit': ['public transport', 'public transit', 'bus', 'metro', 'subway', 'train', 'ônibus', 'transporte público'],
+  'cat-transport-rideshare': ['uber', 'taxi', 'taxis', 'lyft', 'ride share', 'ride hailing'],
+  'cat-recreation': ['entertainment', 'recreation', 'recreational', 'leisure', 'fun', 'lazer', 'diversão', 'ocio', 'entretenimiento', 'loisirs', 'divertissement'],
+  'cat-recreation-movies': ['movies', 'cinema', 'streaming', 'films'],
+  'cat-recreation-travel': ['trip', 'trips', 'vacation', 'holiday', 'holidays', 'hotel', 'lodging', 'accommodation', 'viagem', 'viagens', 'viaje', 'vacaciones', 'voyage', 'vacances'],
+  'cat-recreation-events': ['events', 'tickets', 'concerts', 'shows', 'ingressos', 'eventos', 'entradas', 'billets'],
+  'cat-shopping-clothing': ['clothes', 'apparel', 'shoes', 'roupas', 'ropa', 'vêtements'],
+  'cat-shopping-household': ['household', 'home goods', 'housewares', 'casa e cozinha'],
+  'cat-shopping-furniture': ['furniture', 'appliances', 'móveis', 'eletrodomésticos', 'muebles', 'electrodomésticos', 'meubles', 'électroménagers'],
+  'cat-shopping-office': ['stationery', 'stationary', 'office', 'office supplies', 'school supplies', 'printing', 'printing services', '~mail', '~postage', '~shipping', 'papelaria', 'material escolar', '~correios', 'papelería', 'papeterie', 'fournitures'],
+  'cat-personal-subscriptions': ['membership', 'memberships', 'assinatura', 'assinaturas', 'suscripción', 'suscripciones', 'abonnement', 'abonnements'],
+  'cat-personal-software': ['software', 'apps', 'app', 'hosting', 'web hosting', 'domains', 'domain', 'cloud', 'saas'],
+  'cat-personal-gifts': ['gift', 'gifts', 'donation', 'donations', 'charity', 'presente', 'presentes', 'doação', 'doações', 'regalo', 'regalos', 'donación', 'cadeau', 'cadeaux', 'don', 'dons', 'koden'],
+  'cat-personal-education': ['school', 'tuition', 'courses', 'classes', 'books', 'escola', 'cursos', 'escuela', 'école'],
+  'cat-personal-childcare': ['daycare', 'babysitter', 'babysitting', 'creche', 'guardería', 'garderie'],
+  'cat-personal-pets': ['pet', 'animals', 'vet', 'veterinary', 'animais', 'mascota', 'animal'],
+  'cat-taxes': ['tax', 'taxes', 'government'],
+  'cat-taxes-income': ['tax', 'income tax', 'imposto', 'imposto de renda', 'impuesto', 'impôt'],
+  'cat-taxes-fees': ['government fees', '~fees', 'immigration', '~visa', 'passport', 'notary', 'cartório', 'documentos', 'trámites'],
+  'cat-financial': ['finance', 'finances', 'financial services', 'banking', 'banco', 'bancos'],
+  'cat-financial-bankfees': ['bank fees', 'bank fee', 'bank charges', '~fees', 'financial services', 'tarifas', 'tarifas bancárias', 'comisiones', 'frais'],
+  'cat-financial-insurance': ['seguro', 'insurance policy', 'life insurance', 'health insurance', 'assurance'],
+  'cat-financial-professional': ['consulting', 'consultant', 'accountant', 'accounting', 'lawyer', 'legal', 'contador', 'contabilidade', 'advogado', 'abogado', 'comptable', 'avocat'],
+  'cat-salary': ['salary', 'wages', 'wage', 'payroll', 'paycheck', 'pay', 'salário', 'salario', 'pró labore', 'pro labore', 'sueldo', 'salaire'],
+  'cat-freelance': ['freelancing', 'side income', 'side hustle', 'contract work', 'freela', 'autônomo', 'autonomo', 'independiente'],
+  'cat-interest': ['interest', 'dividends', 'dividend', 'yield', 'investment income', 'remuneração', 'rendimento', 'rendimentos', 'juros', 'intereses', 'intérêts'],
+  'cat-refunds': ['refund', 'return', 'returns', 'reimbursement', 'reimbursements', 'reembolso', 'estorno', 'devolução', 'devolución', 'remboursement'],
+  'cat-rewards': ['reward', 'points', 'cashback', 'cash back', 'pontos', 'puntos', 'récompense', 'récompenses'],
+};
 
 // Starter accounts (2026-09-29) — the two payment methods nearly everyone
 // has, so a new user can log their first transaction without first

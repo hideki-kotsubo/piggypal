@@ -24,6 +24,8 @@ How to write an entry (docs/59):
   Cashback & Rewards.
 - **Add starter categories** in Categories brings in the ones you don't
   have yet, leaving out any you already have under the same name.
+- More starter categories: **Garden**, **Office & Stationery** and
+  **Software & Cloud**.
 
 ## 0.15.8 — 2026-11-25
 

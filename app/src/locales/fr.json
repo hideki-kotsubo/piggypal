@@ -732,7 +732,10 @@
     "cat-freelance": "Travail autonome",
     "cat-interest": "Intérêts et Dividendes",
     "cat-refunds": "Remboursements",
-    "cat-rewards": "Remises et Récompenses"
+    "cat-rewards": "Remises et Récompenses",
+    "cat-housing-garden": "Jardin",
+    "cat-shopping-office": "Bureau et Papeterie",
+    "cat-personal-software": "Logiciels et Cloud"
   },
   "device": {
     "android": "Appareil Android",
@@ -853,6 +856,19 @@
     "issueSignMismatch": "Le signe du montant ne correspond pas au type",
     "issueLegsDontSum": "Les paiements ne totalisent pas le montant",
     "issueTransferShape": "Le virement n'est pas un compte débité et un compte crédité",
-    "issueAmountsNotEmpty": "Contient des données dans un champ inconnu (amounts)"
+    "issueAmountsNotEmpty": "Contient des données dans un champ inconnu (amounts)",
+    "sameAs": "Comme « {{name}} »",
+    "suggested": "Suggestion : {{name}} · {{reason}}",
+    "useSuggestion": "Utiliser",
+    "match": {
+      "sameName": "Même nom",
+      "plural": "Même nom, singulier/pluriel",
+      "sameMeaning": "Même sens",
+      "partOfName": "Partie du nom",
+      "sharedWord": "Un mot en commun",
+      "similar": "Orthographe proche",
+      "fromTransactions": "D’après son contenu",
+      "sameAsOther": "Ressemble à un autre nom du fichier"
+    }
   }
 }

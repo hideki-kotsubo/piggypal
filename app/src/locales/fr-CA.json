@@ -8,7 +8,8 @@
     "cat-transport-car": "Frais d’auto",
     "cat-transport-fuel": "Essence",
     "cat-transport-rideshare": "Taxi et covoiturage",
-    "cat-shopping": "Magasinage"
+    "cat-shopping": "Magasinage",
+    "cat-personal-software": "Logiciels et Infonuagique"
   },
   "settings": {
     "codeLabel": "Code reçu par courriel"
