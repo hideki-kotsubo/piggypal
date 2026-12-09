@@ -55,30 +55,51 @@ function handlers() {
 }
 
 describe('web speech sessions', () => {
-  it('reuses the instance after a successful session (docs/16 D149)', async () => {
+  it('starts a fresh instance for every session, even after a success (docs/16 D337)', async () => {
     const { startSpeechInput } = await load();
     script = (r) => r.say('30 reais em mercado');
     const first = handlers();
     startSpeechInput(first);
     expect(first.onResult).toHaveBeenCalledWith('30 reais em mercado');
     expect(first.onEnd).toHaveBeenCalledTimes(1);
-    startSpeechInput(handlers());
-    expect(instances).toHaveLength(1);
+    const second = handlers();
+    startSpeechInput(second);
+    expect(instances).toHaveLength(2);
+    expect(second.onResult).toHaveBeenCalledWith('30 reais em mercado');
   });
 
-  it('reports "no-speech" and starts fresh after a session that heard nothing', async () => {
+  it('starts fresh after a cancel, and the cancel stays quiet', async () => {
+    const { startSpeechInput } = await load();
+    script = () => {};
+    const h = handlers();
+    startSpeechInput(h)!.abort();
+    expect(h.onError).toHaveBeenCalledWith('aborted');
+    expect(h.onEnd).toHaveBeenCalledTimes(1);
+    script = (r) => r.say('again');
+    const next = handlers();
+    startSpeechInput(next);
+    expect(instances).toHaveLength(2);
+    expect(next.onResult).toHaveBeenCalledWith('again');
+  });
+
+  it('aborts a session still running when a new one starts', async () => {
+    const { startSpeechInput } = await load();
+    script = () => {};
+    const old = handlers();
+    startSpeechInput(old);
+    startSpeechInput(handlers());
+    expect(instances[0].aborted).toBe(1);
+    // The old session's own handlers hear about it; the caller ignores them.
+    expect(old.onEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports "no-speech" for a session that heard nothing', async () => {
     const { startSpeechInput } = await load();
     script = (r) => r.onend?.();
     const silent = handlers();
     startSpeechInput(silent);
     expect(silent.onError).toHaveBeenCalledWith('no-speech');
     expect(silent.onEnd).toHaveBeenCalledTimes(1);
-
-    script = (r) => r.say('40 dólares em gasolina');
-    const next = handlers();
-    startSpeechInput(next);
-    expect(instances).toHaveLength(2);
-    expect(next.onResult).toHaveBeenCalledWith('40 dólares em gasolina');
   });
 
   it('gives up on an instance that never answers (the iPhone freeze)', async () => {
@@ -91,25 +112,9 @@ describe('web speech sessions', () => {
     expect(stuck.onError).toHaveBeenCalledWith('no-speech');
     expect(stuck.onEnd).toHaveBeenCalledTimes(1);
     expect(instances[0].aborted).toBe(1);
-
-    script = (r) => r.say('ok');
-    startSpeechInput(handlers());
-    expect(instances).toHaveLength(2);
   });
 
-  it('keeps the instance when the user cancels, and stays quiet about it', async () => {
-    const { startSpeechInput } = await load();
-    script = () => {};
-    const h = handlers();
-    const session = startSpeechInput(h)!;
-    session.abort();
-    expect(h.onError).toHaveBeenCalledWith('aborted');
-    expect(h.onEnd).toHaveBeenCalledTimes(1);
-    startSpeechInput(handlers());
-    expect(instances).toHaveLength(1);
-  });
-
-  it('ignores late events from a discarded instance', async () => {
+  it('ignores late events after a session settled', async () => {
     const { startSpeechInput } = await load();
     script = (r) => r.onerror?.({ error: 'network' });
     const h = handlers();
@@ -121,36 +126,24 @@ describe('web speech sessions', () => {
     expect(h.onResult).not.toHaveBeenCalled();
   });
 
-  it('starts a fresh instance when the voice language changes', async () => {
+  it('reports a start that throws instead of leaving the tap dead', async () => {
+    const { startSpeechInput } = await load();
+    script = () => {
+      throw new Error('InvalidStateError');
+    };
+    const h = handlers();
+    expect(startSpeechInput(h)).toBeNull();
+    expect(h.onError).toHaveBeenCalledWith('unknown');
+    expect(h.onEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it('listens in the current voice language, per session', async () => {
     const { startSpeechInput } = await load();
     script = (r) => r.say('x');
     startSpeechInput(handlers());
     vi.stubGlobal('localStorage', { getItem: () => 'es' });
-    const h = handlers();
-    startSpeechInput(h);
-    expect(instances).toHaveLength(2);
-    expect(instances[1].lang).toBe('es-MX');
-    expect(h.onResult).toHaveBeenCalledWith('x');
-  });
-
-  it('a restart that hits a still-ending instance is not ended by its late event', async () => {
-    const { startSpeechInput } = await load();
-    let ending: FakeRecognition | null = null;
-    script = (r) => {
-      if (r === ending) throw new Error('InvalidStateError');
-    };
-    const first = startSpeechInput(handlers())!;
-    ending = instances[0];
-    // An abort whose `end` arrives only later, as in a real browser.
-    instances[0].abort = () => {};
-    first.abort();
-    const h = handlers();
-    startSpeechInput(h);
-    expect(instances).toHaveLength(2);
-    ending.onend?.();
-    expect(h.onEnd).not.toHaveBeenCalled();
-    instances[1].say('ok');
-    expect(h.onResult).toHaveBeenCalledWith('ok');
+    startSpeechInput(handlers());
+    expect(instances.map((r) => r.lang)).toEqual(['pt-BR', 'es-MX']);
   });
 
   it('a Stop before anything was heard ends quietly', async () => {
@@ -173,12 +166,5 @@ describe('web speech sessions', () => {
     instances[0].say('12 dollars lunch');
     expect(h.onResult).toHaveBeenCalledWith('12 dollars lunch');
     expect(h.onError).not.toHaveBeenCalled();
-  });
-
-  it('listens in the voice language', async () => {
-    const { startSpeechInput } = await load();
-    script = (r) => r.say('x');
-    startSpeechInput(handlers());
-    expect(instances[0].lang).toBe('pt-BR');
   });
 });
