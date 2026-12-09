@@ -341,7 +341,131 @@ function startIosSpeech(handlers: SpeechInputHandlers): { stop: () => void; abor
 export function startSpeechInput(handlers: SpeechInputHandlers): { stop: () => void; abort: () => void } | null {
   if (isNativeSpeech()) return startNativeSpeech(handlers);
   if (isIosNativeSpeech()) return startIosSpeech(handlers);
+  if (isClassicVoice()) return startClassicSpeech(handlers);
   return startWebSpeech(handlers);
+}
+
+// "Classic voice" (About, a test switch; docs/16 D341): web voice driven
+// the way the first versions did (August–October 2026), to find out on a
+// real iPhone whether our later changes or iOS itself made WebKit go deaf
+// after the first try. One recognizer reused for every tap (D149), not
+// continuous, no interim results, stopped as soon as a result arrives.
+// Only the voice log and the 15s limit are new.
+const CLASSIC_KEY = 'flowtab:voice-classic';
+
+export function isClassicVoice(): boolean {
+  try {
+    return localStorage.getItem(CLASSIC_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setClassicVoice(on: boolean) {
+  try {
+    if (on) localStorage.setItem(CLASSIC_KEY, '1');
+    else localStorage.removeItem(CLASSIC_KEY);
+  } catch {
+    // No storage: the switch just doesn't stick.
+  }
+}
+
+let classicRecognition: SpeechRecognitionLike | null = null;
+
+function startClassicSpeech(handlers: SpeechInputHandlers): { stop: () => void; abort: () => void } | null {
+  const Ctor = getSpeechRecognitionCtor();
+  if (!Ctor) return null;
+  const reused = classicRecognition !== null;
+  const configure = (r: SpeechRecognitionLike) => {
+    r.lang = currentSpeechTag();
+    r.continuous = false;
+    r.interimResults = false;
+    r.maxAlternatives = 1;
+    return r;
+  };
+  let recognition = configure(classicRecognition ?? new Ctor());
+  const log = startVoiceLog('web', recognition.lang);
+  log(reused ? 'classic reused' : 'classic new');
+
+  let settled = false;
+  let gotResult = false;
+  let userAborted = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const finish = (error: string | null) => {
+    if (settled) return;
+    settled = true;
+    clearTimeout(timer);
+    if (error) handlers.onError?.(error);
+    handlers.onEnd?.();
+  };
+  // Handlers are replaced on every tap, as in the first versions; a
+  // finished session's late events find `settled` and do nothing.
+  const attach = (r: SpeechRecognitionLike) => {
+    for (const name of PROGRESS_EVENTS) r[`on${name}`] = () => log(name);
+    r.onresult = (event) => {
+      log('result');
+      if (settled) return;
+      gotResult = true;
+      r.stop();
+      handlers.onResult(event.results[0]?.[0]?.transcript ?? '');
+      finish(null);
+    };
+    r.onerror = (event) => {
+      log(`error ${event.error}`);
+      finish(event.error);
+    };
+    r.onend = () => {
+      log('end');
+      finish(gotResult ? null : userAborted ? 'aborted' : 'no-speech');
+    };
+  };
+
+  attach(recognition);
+  classicRecognition = recognition;
+  try {
+    recognition.start();
+  } catch (err) {
+    // Still busy ending its last session: a fresh one, as in the first
+    // versions.
+    log(`start threw ${err instanceof Error ? err.name : ''}`.trim());
+    log('classic new');
+    recognition.onresult = recognition.onerror = recognition.onend = null;
+    recognition = configure(new Ctor());
+    attach(recognition);
+    classicRecognition = recognition;
+    try {
+      recognition.start();
+    } catch {
+      log('start threw again');
+      finish('unknown');
+      return null;
+    }
+  }
+  const session = recognition;
+  if (!settled) {
+    timer = setTimeout(() => {
+      if (settled) return;
+      log('timeout');
+      finish('no-speech');
+      try {
+        session.abort();
+      } catch {
+        // Already ended.
+      }
+    }, SESSION_TIMEOUT_MS);
+  }
+
+  return {
+    stop: () => {
+      log('stop');
+      session.stop();
+    },
+    abort: () => {
+      userAborted = true;
+      log('cancelled');
+      session.abort();
+    },
+  };
 }
 
 // How many web sessions this page has started; see resetCapture().

@@ -202,7 +202,10 @@
     "voiceLogEmpty": "還沒有語音輸入紀錄。",
     "voiceLogCopy": "複製",
     "voiceLogCopied": "已複製",
-    "voiceLogClear": "清除"
+    "voiceLogClear": "清除",
+    "voiceClassicIntro": "經典語音（測試）：按最初版本的方式使用語音輸入，每次重複使用同一個辨識器，並在第一個結果時停止。只影響 Safari 和主畫面 App 中的語音輸入。",
+    "voiceClassicOn": "經典語音：開",
+    "voiceClassicOff": "經典語音：關"
   },
   "deleteAccount": {
     "title": "刪除帳號",

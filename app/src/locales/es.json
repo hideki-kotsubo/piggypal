@@ -224,7 +224,10 @@
     "voiceLogEmpty": "Todavía no hay intentos de voz.",
     "voiceLogCopy": "Copiar",
     "voiceLogCopied": "Copiado",
-    "voiceLogClear": "Borrar"
+    "voiceLogClear": "Borrar",
+    "voiceClassicIntro": "Voz clásica (prueba): usa la voz como en las primeras versiones, un solo reconocedor reutilizado en cada intento y que se detiene con el primer resultado. Solo afecta a la voz en Safari y en la app de la pantalla de inicio.",
+    "voiceClassicOn": "Voz clásica: activada",
+    "voiceClassicOff": "Voz clásica: desactivada"
   },
   "deleteAccount": {
     "title": "Eliminar cuenta",

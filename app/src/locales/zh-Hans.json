@@ -202,7 +202,10 @@
     "voiceLogEmpty": "还没有语音输入记录。",
     "voiceLogCopy": "复制",
     "voiceLogCopied": "已复制",
-    "voiceLogClear": "清除"
+    "voiceLogClear": "清除",
+    "voiceClassicIntro": "经典语音（测试）：按最初版本的方式使用语音输入，每次重复使用同一个识别器，并在第一个结果时停止。只影响 Safari 和主屏幕应用中的语音输入。",
+    "voiceClassicOn": "经典语音：开",
+    "voiceClassicOff": "经典语音：关"
   },
   "deleteAccount": {
     "title": "删除账号",

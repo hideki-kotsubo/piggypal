@@ -202,7 +202,10 @@
     "voiceLogEmpty": "아직 음성 입력 기록이 없습니다.",
     "voiceLogCopy": "복사",
     "voiceLogCopied": "복사됨",
-    "voiceLogClear": "지우기"
+    "voiceLogClear": "지우기",
+    "voiceClassicIntro": "클래식 음성(테스트): 초기 버전과 같은 방식으로 음성 입력을 사용해요. 하나의 인식기를 매번 다시 쓰고, 첫 결과에서 멈춰요. Safari와 홈 화면 앱의 음성 입력에만 적용돼요.",
+    "voiceClassicOn": "클래식 음성: 켜짐",
+    "voiceClassicOff": "클래식 음성: 꺼짐"
   },
   "deleteAccount": {
     "title": "계정 삭제",
