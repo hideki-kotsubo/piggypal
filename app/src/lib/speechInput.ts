@@ -28,9 +28,10 @@ import { startVoiceLog } from './voiceLog';
 
 interface SpeechRecognitionResultLike {
   0: { transcript: string };
+  isFinal?: boolean;
 }
 interface SpeechRecognitionEventLike {
-  results: SpeechRecognitionResultLike[];
+  results: ArrayLike<SpeechRecognitionResultLike>;
 }
 // Progress events, only recorded in the voice log (voiceLog.ts).
 const PROGRESS_EVENTS = ['audiostart', 'soundstart', 'speechstart', 'speechend', 'soundend', 'audioend'] as const;
@@ -38,6 +39,7 @@ type ProgressHandlers = { [K in (typeof PROGRESS_EVENTS)[number] as `on${K}`]?: 
 
 interface SpeechRecognitionLike extends ProgressHandlers {
   lang: string;
+  continuous: boolean;
   interimResults: boolean;
   maxAlternatives: number;
   onresult: ((event: SpeechRecognitionEventLike) => void) | null;
@@ -62,6 +64,8 @@ export function isSpeechInputSupported(): boolean {
 
 export interface SpeechInputHandlers {
   onResult: (transcript: string) => void;
+  // What's been heard so far, while still listening (web path only).
+  onInterim?: (transcript: string) => void;
   onError?: (error: string) => void;
   onEnd?: () => void;
 }
@@ -79,7 +83,11 @@ function newRecognition(): SpeechRecognitionLike | null {
   if (!Ctor) return null;
   const recognition = new Ctor();
   recognition.lang = currentSpeechTag();
-  recognition.interimResults = false;
+  // docs/16 D338: continuous, with interim results, so a pause mid-
+  // sentence ("two hundred… fifteen twenty-three") doesn't end the try.
+  // The session ends on our own silence timer, Done, or the time limit.
+  recognition.continuous = true;
+  recognition.interimResults = true;
   recognition.maxAlternatives = 1;
   return recognition;
 }
@@ -89,8 +97,30 @@ function newRecognition(): SpeechRecognitionLike | null {
 // can hold it.
 let activeRecognition: SpeechRecognitionLike | null = null;
 
+// After something was heard, this long without a new word ends the try.
+export const SILENCE_MS = 2_000;
+// After stop(), how long to wait for the recognizer's own end before
+// going with what was heard (iOS doesn't always send it).
+const STOP_GRACE_MS = 1_500;
+
+// Continuous sessions report a list of segments. Most browsers send each
+// once, but iOS Safari has been seen repeating earlier words inside a
+// later segment, so a segment that already contains everything so far
+// replaces it instead of being appended twice.
+export function joinSegments(segments: readonly string[]): string {
+  let text = '';
+  for (const raw of segments) {
+    const part = raw.trim();
+    if (!part) continue;
+    const lower = text.toLowerCase();
+    if (!text || part.toLowerCase().startsWith(lower)) text = part;
+    else if (!lower.endsWith(part.toLowerCase())) text = `${text} ${part}`;
+  }
+  return text;
+}
+
 // A session that never answers (no result, no error, no end) is given up
-// after this long.
+// after this long. What was heard by then still counts.
 export const SESSION_TIMEOUT_MS = 15_000;
 
 // docs/16 D161 tried priming with a getUserMedia call before ever
@@ -219,40 +249,69 @@ function startWebSpeech(handlers: SpeechInputHandlers): { stop: () => void; abor
   // `settled` keeps late events (an end after an error, an abort's own
   // events) from reaching the caller twice.
   let settled = false;
-  let gotResult = false;
+  let heard = '';
   let userAborted = false;
   let userStopped = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let silence: ReturnType<typeof setTimeout> | undefined;
+  let grace: ReturnType<typeof setTimeout> | undefined;
   const finish = (error: string | null) => {
     if (settled) return;
     settled = true;
     clearTimeout(timer);
+    clearTimeout(silence);
+    clearTimeout(grace);
     if (activeRecognition === recognition) activeRecognition = null;
+    if (heard && !userAborted) handlers.onResult(heard);
     // Stopped by the user before anything was heard: nothing to report.
-    if (error) handlers.onError?.(error === 'no-speech' && userStopped ? 'aborted' : error);
+    else if (error) handlers.onError?.(error === 'no-speech' && userStopped ? 'aborted' : error);
     handlers.onEnd?.();
   };
+  // Ends listening and lets the recognizer send its last words; if its
+  // end doesn't come, what was heard is used anyway.
+  const wrapUp = (reason: string) => {
+    if (settled || grace) return;
+    log(reason);
+    clearTimeout(silence);
+    try {
+      recognition.stop();
+    } catch {
+      // Already ended.
+    }
+    grace = setTimeout(() => {
+      log('no end after stop');
+      finish('no-speech');
+      try {
+        recognition.abort();
+      } catch {
+        // Already dead.
+      }
+    }, STOP_GRACE_MS);
+  };
   for (const name of PROGRESS_EVENTS) recognition[`on${name}`] = () => log(name);
+  let resultEvents = 0;
   recognition.onresult = (event) => {
-    log('result');
+    // Only the first few, so a long session doesn't fill the log.
+    if (++resultEvents <= 3) log('result');
     if (settled) return;
-    gotResult = true;
-    // continuous is unset (false), which per spec should auto-stop the
-    // mic once a final result comes in — but several real
-    // implementations (notably Android Chrome) don't honor that and
-    // keep the mic open indefinitely, waiting for an explicit stop().
-    // Calling it here ourselves is what actually turns the mic off.
-    recognition.stop();
-    handlers.onResult(event.results[0]?.[0]?.transcript ?? '');
-    finish(null);
+    const segments = Array.from({ length: event.results.length }, (_, i) => event.results[i]?.[0]?.transcript ?? '');
+    const text = joinSegments(segments);
+    if (!text) return;
+    heard = text;
+    handlers.onInterim?.(text);
+    if (grace) return;
+    clearTimeout(silence);
+    silence = setTimeout(() => wrapUp('silence'), SILENCE_MS);
   };
   recognition.onerror = (event) => {
     log(`error ${event.error}`);
+    // iOS reports "no-speech" or "aborted" at the end of a session that
+    // did hear something; the words still count.
     finish(event.error);
   };
   recognition.onend = () => {
     log('end');
-    finish(gotResult ? null : userAborted ? 'aborted' : 'no-speech');
+    finish(userAborted ? 'aborted' : 'no-speech');
   };
 
   try {
@@ -278,16 +337,13 @@ function startWebSpeech(handlers: SpeechInputHandlers): { stop: () => void; abor
   }
 
   return {
-    // Ends listening but still delivers what was heard, if anything.
+    // Done: ends listening and delivers what was heard, if anything.
     stop: () => {
       userStopped = true;
-      log('stop');
-      recognition.stop();
+      wrapUp('stop');
     },
     // For the user bailing out mid-recording: abort() cuts the mic
-    // immediately and discards whatever's been captured so far, unlike
-    // stop() which still tries to deliver a final (possibly garbled,
-    // half-spoken) result via onresult.
+    // immediately and discards whatever's been captured so far.
     abort: () => {
       userAborted = true;
       log('cancelled');

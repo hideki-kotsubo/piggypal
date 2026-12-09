@@ -9,6 +9,7 @@ const instances: FakeRecognition[] = [];
 
 class FakeRecognition {
   lang = '';
+  continuous = false;
   interimResults = false;
   maxAlternatives = 1;
   onresult: ((event: { results: { 0: { transcript: string } }[] }) => void) | null = null;
@@ -146,6 +147,61 @@ describe('web speech sessions', () => {
     expect(instances.map((r) => r.lang)).toEqual(['pt-BR', 'es-MX']);
   });
 
+  it('keeps listening through a short pause, then finishes after 2s of silence', async () => {
+    const { startSpeechInput } = await load();
+    script = () => {};
+    const h = { ...handlers(), onInterim: vi.fn() };
+    startSpeechInput(h);
+    const r = instances[0];
+    expect(r.continuous).toBe(true);
+    const results = (...parts: string[]) => ({ results: parts.map((t) => ({ 0: { transcript: t }, isFinal: true })) });
+    r.onresult?.(results('200'));
+    vi.advanceTimersByTime(1_500);
+    expect(h.onResult).not.toHaveBeenCalled();
+    r.onresult?.(results('200', '15.23 in groceries'));
+    expect(h.onInterim).toHaveBeenLastCalledWith('200 15.23 in groceries');
+    vi.advanceTimersByTime(2_000);
+    r.onend?.();
+    expect(h.onResult).toHaveBeenCalledWith('200 15.23 in groceries');
+    expect(h.onError).not.toHaveBeenCalled();
+  });
+
+  it('goes with what was heard when the recognizer never ends after stop', async () => {
+    const { startSpeechInput } = await load();
+    script = () => {};
+    const h = handlers();
+    const session = startSpeechInput(h)!;
+    instances[0].onresult?.({ results: [{ 0: { transcript: '215.23 in groceries' } }] });
+    session.stop();
+    vi.advanceTimersByTime(1_500);
+    expect(h.onResult).toHaveBeenCalledWith('215.23 in groceries');
+    expect(instances[0].aborted).toBe(1);
+  });
+
+  it('delivers what was heard at the time limit instead of "no-speech"', async () => {
+    const { startSpeechInput } = await load();
+    script = () => {};
+    const h = handlers();
+    startSpeechInput(h);
+    for (let t = 0; t < 15; t++) {
+      instances[0].onresult?.({ results: [{ 0: { transcript: `word ${t}` } }] });
+      vi.advanceTimersByTime(1_000);
+    }
+    expect(h.onResult).toHaveBeenCalledWith('word 14');
+    expect(h.onError).not.toHaveBeenCalled();
+  });
+
+  it('a cancel discards what was heard', async () => {
+    const { startSpeechInput } = await load();
+    script = () => {};
+    const h = handlers();
+    const session = startSpeechInput(h)!;
+    instances[0].onresult?.({ results: [{ 0: { transcript: 'oops' } }] });
+    session.abort();
+    expect(h.onResult).not.toHaveBeenCalled();
+    expect(h.onError).toHaveBeenCalledWith('aborted');
+  });
+
   it('a Stop before anything was heard ends quietly', async () => {
     const { startSpeechInput } = await load();
     script = () => {};
@@ -166,5 +222,20 @@ describe('web speech sessions', () => {
     instances[0].say('12 dollars lunch');
     expect(h.onResult).toHaveBeenCalledWith('12 dollars lunch');
     expect(h.onError).not.toHaveBeenCalled();
+  });
+});
+
+describe('joinSegments', () => {
+  it('appends separate segments', async () => {
+    const { joinSegments } = await load();
+    expect(joinSegments(['two hundred', 'fifteen'])).toBe('two hundred fifteen');
+  });
+  it('replaces when a segment repeats everything so far (iOS)', async () => {
+    const { joinSegments } = await load();
+    expect(joinSegments(['200', '200 15.23 in groceries'])).toBe('200 15.23 in groceries');
+  });
+  it('skips a segment already at the end', async () => {
+    const { joinSegments } = await load();
+    expect(joinSegments(['215.23 in groceries', 'in groceries'])).toBe('215.23 in groceries');
   });
 });

@@ -355,6 +355,25 @@
   color: var(--ink-faint);
   font-variant-numeric: tabular-nums;
 }
+.listening-heard {
+  margin: 0;
+  max-width: 100%;
+  font-size: 0.95rem;
+  color: var(--ink);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.listening-done {
+  padding: 0.5rem 1.1rem;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
 .listening-panel .voice-lang-menu {
   border-bottom: none;
   justify-content: center;

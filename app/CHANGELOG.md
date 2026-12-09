@@ -22,6 +22,10 @@ How to write an entry (docs/59):
   Cancel or switching the voice language, voice could stay deaf until
   the app was closed and reopened. Each try now starts fresh, and a try
   that never hears anything gives up after 15 seconds on Android too.
+- **Finish your sentence.** On iPhone, a short pause no longer cuts you
+  off ("two hundred… fifteen twenty-three"). What you've said shows as
+  you speak, it finishes after two seconds of quiet, and **Done**
+  finishes right away.
 
 ## 0.15.10 — 2026-12-09
 

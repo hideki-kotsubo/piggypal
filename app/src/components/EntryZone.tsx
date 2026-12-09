@@ -51,6 +51,8 @@ export function EntryZone({ onSubmitted }: Props) {
   const [listening, setListening] = useState(false);
   // Restarts the listening panel's countdown with each session.
   const [listenKey, setListenKey] = useState(0);
+  // docs/16 D338: what's been heard so far, shown while listening.
+  const [heardSoFar, setHeardSoFar] = useState('');
   // Picking a voice language from the listening panel: listening stops,
   // the panel stays open with its countdown frozen, and the next session
   // starts once a language is picked.
@@ -288,11 +290,15 @@ export function EntryZone({ onSubmitted }: Props) {
     // starts clean rather than under the last one's result.
     setPreview(null);
     setTypedText('');
+    setHeardSoFar('');
     setVoicePaused(false);
     const session = ++voiceSessionRef.current;
     setListenKey(session);
     const current = () => voiceSessionRef.current === session;
     const handle = startSpeechInput({
+      onInterim: (transcript) => {
+        if (current()) setHeardSoFar(transcript);
+      },
       onResult: (transcript) => {
         if (!current()) return;
         setTypedText(transcript);
@@ -426,6 +432,7 @@ export function EntryZone({ onSubmitted }: Props) {
         {voicePanelOpen && (
           <div className={`listening-panel ${voicePaused ? 'paused' : ''}`}>
             <ListeningIndicator key={listenKey} paused={voicePaused} />
+            {heardSoFar && !voicePaused && <p className="listening-heard">{heardSoFar}</p>}
             {voicePaused && voiceMenu}
             <div className="listening-actions">
               <button
@@ -442,6 +449,13 @@ export function EntryZone({ onSubmitted }: Props) {
               <button type="button" className="listening-cancel" onClick={toggleVoice}>
                 {t('common.cancel')}
               </button>
+              {/* Finish now rather than wait out the 2s pause; what was
+                  heard comes through as the preview. */}
+              {listening && (
+                <button type="button" className="listening-done" onClick={() => recognitionRef.current?.stop()}>
+                  {t('common.done')}
+                </button>
+              )}
             </div>
           </div>
         )}
