@@ -3,7 +3,8 @@
 // an entry, say one (the real listening panel; setup.mts stands in for the
 // speech recognizer), then Insights and an account.
 //
-//   npm run store:preview                          every language, iPhone + iPad, against :3001
+//   npm run store:preview                          English, iPhone + iPad, against :3001
+//   npm run store:preview -- --lang all            every language
 //   npm run store:preview -- --lang fr --device iphone
 //
 // Writes marketing/out/store/<lang>/app-preview-<device>.mp4 (git-ignored):
@@ -233,7 +234,7 @@ if (!ff.mp4) console.warn("No ffmpeg on the PATH: writing WebM with Playwright's
 
 const browser = await chromium.launch();
 try {
-  for (const lang of only ? [only] : LANGUAGES) {
+  for (const lang of only === ('all' as string) ? LANGUAGES : [only ?? 'en']) {
     for (const device of deviceArg ? [deviceArg] : (Object.keys(DEVICES) as DeviceName[])) {
       // One retry: a busy dev server sometimes misses a step (the import
       // screen not ready in time), and a fresh profile then goes through.

@@ -4,7 +4,8 @@
 // screen (docs/81), sets a few budgets through Categories, then types one
 // entry and captures the screens the store frames use.
 //
-//   npm run store:capture                          every language, phone + iPad, against :3001
+//   npm run store:capture                          English, phone + iPad + Play tablet, against :3001
+//   npm run store:capture -- --lang all            every language
 //   npm run store:capture -- --lang pt-BR --size phone
 //   npm run store:capture -- --url http://localhost:3011
 //
@@ -19,19 +20,21 @@ import { LANGUAGES, type Language } from '../social/languages.mts';
 import { arg, BANK, entryZone, livedIn, root, say, SPOKEN, storeContext, TYPED } from './setup.mts';
 
 // Phone: the App Store 6.9" size, also used (scaled) for Play phone.
-// iPad: App Store 13", landscape, also used for Play's tablet
-// screenshots. Landscape because the wide layout (docs/80) puts the list
-// and its detail side by side there; portrait left most of it empty.
+// iPad: App Store 13", landscape, because the wide layout (docs/80) puts
+// the list and its detail side by side there; portrait left most of it
+// empty. Tablet: Play's tablet screenshots, used as they are.
 export const SIZES = {
   phone: { width: 440, height: 956, scale: 3 }, // 1320×2868
   ipad: { width: 1376, height: 1032, scale: 2 }, // 2752×2064
+  // Play tablet: 16:9 landscape, which Play asks of large-screen shots.
+  tablet: { width: 1280, height: 720, scale: 2 }, // 2560×1440
 } as const;
 export type SizeName = keyof typeof SIZES;
 
 const baseUrl = arg('url') ?? 'http://localhost:3001';
 const only = arg('lang') as Language | undefined;
 const sizeArg = arg('size') as SizeName | undefined;
-const langs = only ? [only] : LANGUAGES;
+const langs: Language[] = only === ('all' as string) ? LANGUAGES : [only ?? 'en'];
 const sizes = sizeArg ? [sizeArg] : (Object.keys(SIZES) as SizeName[]);
 
 const browser = await chromium.launch();
@@ -57,7 +60,8 @@ try {
       await say(page, SPOKEN[lang]);
       await page.locator('.parse-confirm').waitFor({ timeout: 5000 });
       await page.locator('.parse-confirm').click();
-      await page.waitForTimeout(400);
+      // Its "Added" toast (5 s, App.tsx) gone before the next shot.
+      await page.locator('.toast').waitFor({ state: 'hidden', timeout: 8000 });
 
       // The typed entry, shown understood, then saved.
       await entry.input.fill(TYPED[lang]);

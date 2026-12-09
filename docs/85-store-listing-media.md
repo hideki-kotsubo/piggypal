@@ -20,7 +20,8 @@ Text lives in `marketing/store/<lang>.md` (`## name`, `## subtitle`,
 | File | Size | Goes to |
 |---|---|---|
 | `<lang>/appstore-iphone/NN-*.png` | 1320×2868 | App Store Connect → 6.9" iPhone (smaller iPhones are scaled from it) |
-| `<lang>/appstore-ipad/NN-*.png` | 2752×2064 | App Store Connect → 13" iPad, landscape (required since D318 turned iPad on); also Play → tablet screenshots (7" and 10") |
+| `<lang>/appstore-ipad/NN-*.png` | 2752×2064 | App Store Connect → 13" iPad, landscape (required since D318 turned iPad on) |
+| `<lang>/play-tablet/NN-*.png` | 2560×1440 (16:9) | Play Console → tablet screenshots, 7" and 10" (the same set in both) |
 | `<lang>/play-phone/NN-*.png` | 1080×1920 | Play Console → phone screenshots |
 | `<lang>/play-feature-graphic.png` | 1024×500 | Play Console → feature graphic |
 | `play-icon-512.png` | 512×512 | Play Console → app icon (the App Store takes its icon from the build) |
@@ -74,6 +75,13 @@ The script prints each scene's start time; pick the poster frame (default
 5 s) from the "understood" scene in App Store Connect. Apple's spec page
 was read through a summarising fetch: check the accepted sizes against
 App Store Connect when uploading.
+
+## Play tablet, English first (2026-12-09)
+
+| # | Decision |
+| --- | --- |
+| D335 | Play's tablet screenshots are their own set: 16:9 landscape at 2560×1440 (Play wants 16:9 for large screens, at least 1920×1080, and at least four for tablet recommendations), the wide app full bleed with no caption and no device frame (Google: no extra text on large-screen shots, its layouts can crop it; device imagery discouraged). Captured at 1280×720 @2, the iPad set's seven screens. The 4:3 iPad frames are no longer reused for Play. |
+| D336 | The store listing ships in English first; other languages later. `store:capture`, `store:compose` and `store:preview` default to English; `--lang all` (or one language) for the rest. The iPhone "Seven languages" frame is a collage of every language's typed entry, so it needs all four captured; with only English captured it frames the app's language screen instead, and says so. |
 
 ## Found while building
 
