@@ -11,6 +11,10 @@
 //   <lang>/appstore-ipad/NN-<screen>.png    2752×2064, App Store 13" iPad (landscape); also Play's tablet screenshots
 //   <lang>/play-phone/NN-<screen>.png       1080×1920, Play phone (9:16; Play allows at most 2:1)
 //   <lang>/play-feature-graphic.png         1024×500
+//   <lang>/appstore-header.png              3840×1646, App Store product page header (iOS 27+)
+//   <lang>/appstore-search.png              3840×2560, App Store search result asset
+//   <lang>/appstore-universal.png           5244×2950, one asset for both placements
+//   (--guides also writes *-guides.png with Apple's art safe area outlined)
 //   <lang>/listing.txt                      every text field with its length, for pasting
 //   play-icon-512.png                       Play's hi-res icon (the App Store takes the icon from the build)
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -102,6 +106,8 @@ const NOT_ON_IPAD = new Set(['languages', 'accounts']);
 // The "languages" collage: the typed entry and what was understood, cut
 // from each language's "understood" shot (fractions of its height).
 const PANEL = { top: 0.652, bottom: 0.878 };
+// The whole panel down to its Save button, for the search result card.
+const PANEL_FULL = { top: 0.652, bottom: 0.975 };
 const LANGUAGE_NAMES: Record<Language, string> = { en: 'English', 'pt-BR': 'Português', es: 'Español', fr: 'Français' };
 
 function rawFile(lang: Language, size: 'phone' | 'ipad', id: string): string {
@@ -189,6 +195,112 @@ function featureHtml(lang: Language, l: Listing): string {
   );
 }
 
+// ---- App Store creative assets (iOS 27+): product page header, search
+// result, and the universal asset that serves both. Specs from App Store
+// Connect's "Creative assets specifications": PNG, no alpha; everything
+// that matters inside the art safe area, background art may fill the rest.
+type Creative = 'header' | 'search' | 'universal';
+const CREATIVE: Record<Creative, { w: number; h: number; safe: [number, number, number, number] }> = {
+  header: { w: 3840, h: 1646, safe: [1097, 493, 1646, 661] }, // 21:9
+  search: { w: 3840, h: 2560, safe: [836, 765, 2168, 1030] }, // 3:2
+  universal: { w: 5244, h: 2950, safe: [1921, 660, 1402, 962] }, // 16:9
+};
+
+// A phone frame at (x, y) and width w, showing a raw screen.
+function phoneAt(lang: Language, screen: string, x: number, y: number, w: number): string {
+  const bezel = Math.round(w * 0.024);
+  const h = Math.round(w * RAW_RATIO.phone);
+  return `<div class="phone" style="position:absolute;left:${x}px;top:${y}px;width:${w + bezel * 2}px;height:${h + bezel * 2}px;
+    border-width:${bezel}px;border-radius:${Math.round(w * 0.12)}px;box-shadow:0 30px 120px rgba(4,40,34,.45)">
+    <img src="${dataUri(rawFile(lang, 'phone', screen))}" alt=""></div>`;
+}
+
+const WORDMARK_FILE = path.join(root, 'docs/logo/v2-wordmark.png');
+const WORDMARK_RATIO = 841 / 332;
+// The wordmark as one flat colour (it's green + grey on transparent).
+function wordmark(height: number, color = '#ffffff'): string {
+  const uri = dataUri(WORDMARK_FILE);
+  return `<div style="width:${Math.round(height * WORDMARK_RATIO)}px;height:${height}px;background:${color};
+    -webkit-mask:url(${uri}) center/contain no-repeat;mask:url(${uri}) center/contain no-repeat"></div>`;
+}
+
+// The icon's world, full bleed: deep teal into mint, with its wave
+// ribbons (pale mint over deep teal) swept across the canvas.
+function brandGround(w: number, h: number, waveTop: number, waveH: number): string {
+  const ribbon = (y0: number, amp: number, thick: number, fill: string, op: number, phase: number) => {
+    const pts = (off: number) => {
+      const n = 6;
+      let d = '';
+      for (let i = 0; i <= n; i++) {
+        const x = (i / n) * (w + 400) - 200;
+        const y = y0 + off + Math.sin(i * 1.15 + phase) * amp;
+        d += i === 0 ? `M${x},${y}` : ` S${x - w / n / 2},${y} ${x},${y}`;
+      }
+      return d;
+    };
+    const top = pts(0);
+    // The bottom edge, drawn back to front.
+    const back: string[] = [];
+    for (let i = 6; i >= 0; i--) {
+      const x = (i / 6) * (w + 400) - 200;
+      const y = y0 + thick + Math.sin(i * 1.15 + phase) * amp * 1.1;
+      back.push(i === 6 ? `L${x},${y}` : `S${x + w / 6 / 2},${y} ${x},${y}`);
+    }
+    return `<path d="${top} ${back.join(' ')} Z" fill="${fill}" opacity="${op}"/>`;
+  };
+  const t = waveTop;
+  const u = waveH;
+  return `<div style="position:absolute;inset:0;background:linear-gradient(160deg,#0b3f3b 0%,#125251 32%,#1f9e82 70%,#5fe3a6 100%)"></div>
+    <svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="position:absolute;inset:0">
+      ${ribbon(t, u * 0.16, u * 0.34, '#c9f7e2', 0.22, 0.4)}
+      ${ribbon(t + u * 0.18, u * 0.2, u * 0.3, '#e6fff4', 0.32, 1.1)}
+      ${ribbon(t + u * 0.42, u * 0.18, u * 0.26, '#9ef0c9', 0.35, 1.9)}
+      ${ribbon(t + u * 0.62, u * 0.16, u * 0.34, '#073a33', 0.55, 2.4)}
+    </svg>`;
+}
+
+function guide(c: Creative): string {
+  const [x, y, w, h] = CREATIVE[c].safe;
+  return `<div style="position:absolute;z-index:9;left:${x}px;top:${y}px;width:${w}px;height:${h}px;outline:6px dashed #ff5a5f"></div>`;
+}
+
+function creativeHtml(lang: Language, l: Listing, c: Creative, guides: boolean): string {
+  const { w, h, safe } = CREATIVE[c];
+  const [sx, sy, sw, sh] = safe;
+  const white = 'color:#ffffff';
+  let body = '';
+  if (c === 'search') {
+    // Headline left. Right: the phone rising from the bottom edge (a full
+    // Transactions list),
+    // and the "Understood" panel lifted out of it as a card, inside the
+    // safe band: the first-hand moment of typing an expense.
+    const cardW = 1040;
+    const cut = PANEL_FULL.bottom - PANEL_FULL.top;
+    const imgH = Math.round(cardW * RAW_RATIO.phone);
+    const cardH = Math.round(imgH * cut);
+    const cardX = sx + sw - cardW;
+    const cardY = Math.round(sy + (sh - cardH) / 2);
+    const [headline, ...rest] = l.fields.feature.split(/(?<=[.!?])\s+/);
+    body = `${brandGround(w, h, h * 0.62, h * 0.5)}
+      ${phoneAt(lang, 'transactions', cardX + 40, sy - 210, 980)}
+      <div style="position:absolute;left:${cardX}px;top:${cardY}px;width:${cardW}px;height:${cardH}px;overflow:hidden;border-radius:56px;
+        background:#fff;box-shadow:0 40px 140px rgba(4,40,34,.5)">
+        <img src="${dataUri(rawFile(lang, 'phone', 'understood'))}" alt="" style="position:absolute;left:0;top:${-Math.round(imgH * PANEL_FULL.top)}px;width:${cardW}px;height:${imgH}px">
+      </div>
+      <div style="position:absolute;left:${sx}px;top:${sy}px;width:${sw - cardW - 140}px;height:${sh}px;display:flex;flex-direction:column;justify-content:center;gap:44px">
+        ${wordmark(120)}
+        <h1 style="font-size:150px;line-height:1.02;${white}">${escape(headline)}</h1>
+        <p style="font-size:64px;line-height:1.2;margin:0;${white};opacity:.92;font-family:var(--display);font-weight:600">${escape(rest.join(' '))}</p>
+      </div>`;
+  } else {
+    // header / universal: the brand image, wordmark centred in the safe area.
+    const mark = c === 'header' ? 380 : 360;
+    body = `${brandGround(w, h, h * (c === 'header' ? 0.68 : 0.6), h * 0.5)}
+      <div style="position:absolute;left:${sx}px;top:${sy}px;width:${sw}px;height:${sh}px;display:grid;place-items:center">${wordmark(mark)}</div>`;
+  }
+  return page(lang, w, h, '--pad: 0;', `<div style="position:absolute;inset:0">${body}</div>${guides ? guide(c) : ''}`);
+}
+
 function iconHtml(): string {
   return `<!doctype html><html><head><style>html,body{margin:0}img{display:block;width:512px;height:512px}</style></head>
     <body><img src="${ICON}" alt=""></body></html>`;
@@ -238,6 +350,13 @@ try {
       }
     }
     await render(browser, featureHtml(lang, l), 1024, 500, path.join(dir, 'play-feature-graphic.png'));
+    for (const c of Object.keys(CREATIVE) as Creative[]) {
+      const { w, h } = CREATIVE[c];
+      await render(browser, creativeHtml(lang, l, c, false), w, h, path.join(dir, `appstore-${c}.png`));
+      if (process.argv.includes('--guides')) {
+        await render(browser, creativeHtml(lang, l, c, true), w, h, path.join(dir, `appstore-${c}-guides.png`));
+      }
+    }
     writeFileSync(path.join(dir, 'listing.txt'), listingTxt(lang, l));
     console.log(`${lang}: ${path.relative(root, dir)}`);
   }

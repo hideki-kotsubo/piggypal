@@ -23,7 +23,12 @@ Text lives in `marketing/store/<lang>.md` (`## name`, `## subtitle`,
 | `<lang>/play-phone/NN-*.png` | 1080×1920 | Play Console → phone screenshots |
 | `<lang>/play-feature-graphic.png` | 1024×500 | Play Console → feature graphic |
 | `play-icon-512.png` | 512×512 | Play Console → app icon (the App Store takes its icon from the build) |
+| `<lang>/appstore-header.png` | 3840×1646 (21:9) | App Store Connect → product page header (iOS 27+) |
+| `<lang>/appstore-search.png` | 3840×2560 (3:2) | App Store Connect → search result asset |
+| `<lang>/appstore-universal.png` | 5244×2950 (16:9) | App Store Connect → universal asset (both placements, and featuring) |
 | `<lang>/listing.txt` | — | every text field with its length, to paste |
+
+`--guides` also writes `*-guides.png` with Apple's art safe area outlined.
 
 ## Decisions
 
@@ -35,6 +40,25 @@ Text lives in `marketing/store/<lang>.md` (`## name`, `## subtitle`,
 | D328 | Play phone screenshots are 1080×1920 (9:16), not the App Store's 1320×2868: Play refuses images longer than 2:1, and 9:16 is what Play recommends for promotion. |
 | D329 | The listing text follows the website's rule (docs/61 D232): every claim true in the released app. "Flowtab Sync" isn't mentioned, since the website still says "coming later". Example phrases in descriptions are ones the parser handles today. |
 | D330 | Store locales from the four content languages (docs/74): en → App Store en-US + en-CA, Play en-US + en-CA; pt-BR → pt-BR; es → App Store es-MX, Play es-419 (es-ES reuses it for now); fr → fr-CA + fr-FR (Canadian first, D276). ja, ko, zh-Hans and zh-Hant listings wait for their own demo entries and copy review (proposal, not done). |
+
+## App Store creative assets (iOS 27+)
+
+Since iOS 27 the developer uploads a product page header and a search
+result asset in App Store Connect (with a version or in the Asset
+Library); without a search asset, search falls back to in-app events,
+app previews and screenshots. Specs from Apple's "Creative assets
+specifications" (read through a summarizing fetch, consistent across
+three reads; confirm the safe areas in a browser): header 3840×1646,
+safe 1646×661 at (1097, 493); search 3:2, max 3840×2560, safe
+2168×1030 at (836, 765); universal 5244×2950, safe 1402×962 at
+(1921, 660). PNG, no alpha.
+
+| # | Decision |
+|---|---|
+| D331 | Header and universal are the brand image, like Apple's examples: the icon's world full bleed (deep teal into mint, its wave ribbons), a white wordmark in the safe area, no phones and no words. iPhone shows only a centre slice of the header, under the back and share buttons. |
+| D332 | The search result is the pitch: wordmark, the feature line as headline (white), and the "Understood" panel lifted out of a phone as a card, all inside the safe band; the phone (Transactions) rises from the bottom edge as background. Localized like the screenshots. |
+
+Check all three with App Store Connect's preview tool before submitting.
 
 ## Found while building
 
