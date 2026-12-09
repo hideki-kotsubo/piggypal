@@ -467,11 +467,8 @@ export function EntryZone({ onSubmitted }: Props) {
         {voiceDeaf && !voicePanelOpen && (
           <div className="voice-deaf" role="status">
             <span>{t('voice.noAudio')}</span>
-            <button type="button" className="chip picked" onClick={() => window.location.reload()}>
-              {t('voice.reload')}
-            </button>
-            <button type="button" className="chip ghost" onClick={() => setVoiceDeaf(false)}>
-              {t('common.cancel')}
+            <button type="button" className="chip picked" onClick={() => setVoiceDeaf(false)}>
+              {t('common.ok')}
             </button>
           </div>
         )}

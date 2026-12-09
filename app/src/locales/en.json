@@ -726,8 +726,7 @@
     "network": "Voice entry needs a connection right now — try again, or type it.",
     "failed": "Couldn't catch that — try again, or type it.",
     "noSpeech": "Didn't hear anything — tap the mic and try again.",
-    "noAudio": "Voice isn't hearing anything. Reloading Flowtab usually fixes it.",
-    "reload": "Reload",
+    "noAudio": "Voice isn't hearing you. A bug in iOS 27 stops voice in Safari and home-screen apps after the first use; it works again once Safari or Flowtab is fully closed and reopened. The Flowtab iPhone app isn't affected.",
     "unsupportedBrowser": "Voice entry isn't available in this browser — try Chrome, Edge or Safari, or type it."
   },
   "pin": {

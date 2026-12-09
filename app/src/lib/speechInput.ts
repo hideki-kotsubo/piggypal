@@ -468,37 +468,6 @@ function startClassicSpeech(handlers: SpeechInputHandlers): { stop: () => void; 
   };
 }
 
-// How many web sessions this page has started; see resetCapture().
-let webSessions = 0;
-
-// docs/16 D340 — WebKit's recognizer can stop hearing after its first
-// session until the page reloads (voice log, 2026-12-09: the mic opened,
-// no speech was ever detected). Opening and closing the mic through
-// getUserMedia first is an attempt to reset its audio capture for the
-// iPhone PWA (the iOS app uses its own plugin, D339). Not known to work;
-// it may also ask for the mic. Never waits more than 1.5s.
-async function resetCapture(log: (event: string) => void): Promise<void> {
-  const pending = navigator.mediaDevices?.getUserMedia?.({ audio: true });
-  if (!pending) return;
-  // Whenever it arrives, even after the wait below gave up, the mic goes
-  // straight off again.
-  pending.then(
-    (stream) => stream.getTracks().forEach((track) => track.stop()),
-    () => {},
-  );
-  let done = false;
-  await Promise.race([
-    pending.then(
-      () => log('capture reset'),
-      (err: unknown) => log(`capture reset failed (${err instanceof Error ? err.name : 'error'})`),
-    ),
-    new Promise<void>((resolve) => setTimeout(resolve, 1_500)).then(() => {
-      if (!done) log('capture reset slow');
-    }),
-  ]);
-  done = true;
-}
-
 function startWebSpeech(handlers: SpeechInputHandlers): { stop: () => void; abort: () => void } | null {
   const recognition = newRecognition();
   if (!recognition) return null;
@@ -520,16 +489,16 @@ function startWebSpeech(handlers: SpeechInputHandlers): { stop: () => void; abor
   let userAborted = false;
   let userStopped = false;
   let sawSpeech = false;
-  let started = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let silence: ReturnType<typeof setTimeout> | undefined;
   let grace: ReturnType<typeof setTimeout> | undefined;
   const finish = (error: string | null) => {
     if (settled) return;
     settled = true;
-    // On iPhone, a try that never detected any sound is WebKit gone deaf
-    // (D340), not someone who said nothing in time: the caller can offer
-    // a reload. Can be a false alarm for a try nobody spoke into.
+    // On iPhone, a try that never detected any sound is most likely the
+    // iOS 27 WebKit bug (docs/16 D343, bugs.webkit.org 321436), not
+    // someone who said nothing in time: the caller explains it. Can be a
+    // false alarm for a try nobody spoke into.
     if (error === 'no-speech' && !sawSpeech && !userStopped && !userAborted && isIosDevice()) error = 'no-audio';
     clearTimeout(timer);
     clearTimeout(silence);
@@ -592,17 +561,14 @@ function startWebSpeech(handlers: SpeechInputHandlers): { stop: () => void; abor
     finish(userAborted ? 'aborted' : 'no-speech');
   };
 
-  const begin = () => {
-    if (settled) return;
-    started = true;
-    try {
-      recognition.start();
-    } catch (err) {
-      log(`start threw ${err instanceof Error ? err.name : ''}`.trim());
-      finish('unknown');
-      return;
-    }
-    if (settled) return;
+  try {
+    recognition.start();
+  } catch (err) {
+    log(`start threw ${err instanceof Error ? err.name : ''}`.trim());
+    finish('unknown');
+    return null;
+  }
+  if (!settled) {
     timer = setTimeout(() => {
       if (settled) return;
       log('timeout');
@@ -615,15 +581,6 @@ function startWebSpeech(handlers: SpeechInputHandlers): { stop: () => void; abor
         // Already dead — the point is to stop waiting on it.
       }
     }, SESSION_TIMEOUT_MS);
-  };
-  const needsReset = isIosDevice() && webSessions > 0;
-  webSessions++;
-  if (needsReset) {
-    void resetCapture(log).then(begin);
-  } else {
-    begin();
-    // start() threw: already reported, nothing to hand back.
-    if (settled && !heard) return null;
   }
 
   return {
@@ -637,9 +594,7 @@ function startWebSpeech(handlers: SpeechInputHandlers): { stop: () => void; abor
     abort: () => {
       userAborted = true;
       log('cancelled');
-      // Still in resetCapture(): nothing started, so nothing will end it.
-      if (!started) finish('aborted');
-      else recognition.abort();
+      recognition.abort();
     },
   };
 }

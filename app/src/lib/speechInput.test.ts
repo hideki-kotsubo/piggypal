@@ -241,47 +241,28 @@ describe('joinSegments', () => {
   });
 });
 
-describe('iPhone PWA (WebKit) workarounds, docs/16 D340', () => {
-  let stopped = 0;
+describe('iPhone (WebKit), docs/16 D343', () => {
   beforeEach(() => {
-    stopped = 0;
     vi.stubGlobal('navigator', {
       language: 'en-US',
       languages: ['en-US'],
       userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15',
       maxTouchPoints: 5,
       mediaDevices: {
-        getUserMedia: vi.fn(async () => ({ getTracks: () => [{ stop: () => stopped++ }] })),
+        getUserMedia: vi.fn(),
       },
     });
   });
 
-  it('opens and closes the mic before every try after the first', async () => {
+  it('starts every try straight away, without opening the mic first', async () => {
     const { startSpeechInput } = await load();
     script = (r) => r.say('first');
     startSpeechInput(handlers());
-    expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled();
     script = (r) => r.say('second');
     const h = handlers();
     startSpeechInput(h);
-    expect(instances).toHaveLength(2);
-    await vi.waitFor(() => expect(h.onResult).toHaveBeenCalledWith('second'));
-    expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledWith({ audio: true });
-    expect(stopped).toBe(1);
-  });
-
-  it('a cancel during the reset ends the try without starting it', async () => {
-    const { startSpeechInput } = await load();
-    script = (r) => r.say('first');
-    startSpeechInput(handlers());
-    const startSpy = vi.fn();
-    script = startSpy;
-    const h = handlers();
-    startSpeechInput(h)!.abort();
-    expect(h.onError).toHaveBeenCalledWith('aborted');
-    expect(h.onEnd).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(2_000);
-    expect(startSpy).not.toHaveBeenCalled();
+    expect(h.onResult).toHaveBeenCalledWith('second');
+    expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled();
   });
 
   it('reports "no-audio" for a try that never detected sound', async () => {
