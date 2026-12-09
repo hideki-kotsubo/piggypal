@@ -9,10 +9,11 @@ const config: CapacitorConfig = {
   appName: 'Flowtab',
   webDir: 'dist',
   // docs/73 D269: @capacitor-community/speech-recognition has no
-  // Package.swift, so it can't join this Swift Package Manager iOS project.
-  // iOS keeps WebKit's own speech recognition (docs/62 D234); only Android
-  // gets the native plugin. This allowlist is every iOS plugin except that
-  // one; add new iOS plugins here too.
+  // Package.swift, so it can't join this Swift Package Manager iOS project;
+  // only Android uses it. iOS voice is the app's own plugin
+  // (ios/App/App/FlowtabSpeech.swift, docs/16 D339), which lives in the
+  // project and isn't listed here. This allowlist is every iOS package
+  // plugin except the community one; add new iOS plugins here too.
   ios: {
     includePlugins: ['@capacitor-community/sqlite', '@capacitor/app', '@powersync/capacitor', 'capacitor-secure-storage-plugin'],
   },

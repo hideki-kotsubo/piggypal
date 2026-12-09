@@ -26,6 +26,10 @@ How to write an entry (docs/59):
   off ("two hundred… fifteen twenty-three"). What you've said shows as
   you speak, it finishes after two seconds of quiet, and **Done**
   finishes right away.
+- **iPhone app: voice keeps working after the first entry.** The app
+  now uses Apple's own speech recognition, so it no longer stops
+  hearing you after one try. In the iPhone web app, if voice stops
+  hearing, Flowtab offers to reload, which fixes it.
 
 ## 0.15.10 — 2026-12-09
 

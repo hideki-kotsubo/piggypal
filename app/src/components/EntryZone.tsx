@@ -53,6 +53,8 @@ export function EntryZone({ onSubmitted }: Props) {
   const [listenKey, setListenKey] = useState(0);
   // docs/16 D338: what's been heard so far, shown while listening.
   const [heardSoFar, setHeardSoFar] = useState('');
+  // docs/16 D340: WebKit (the iPhone PWA) went deaf; a reload fixes it.
+  const [voiceDeaf, setVoiceDeaf] = useState(false);
   // Picking a voice language from the listening panel: listening stops,
   // the panel stays open with its countdown frozen, and the next session
   // starts once a language is picked.
@@ -291,6 +293,7 @@ export function EntryZone({ onSubmitted }: Props) {
     setPreview(null);
     setTypedText('');
     setHeardSoFar('');
+    setVoiceDeaf(false);
     setVoicePaused(false);
     const session = ++voiceSessionRef.current;
     setListenKey(session);
@@ -315,6 +318,7 @@ export function EntryZone({ onSubmitted }: Props) {
           onSubmitted(t('voice.languageUnsupported', { language }));
         } else if (error === 'network') onSubmitted(t('voice.network'));
         else if (error === 'no-speech') onSubmitted(t('voice.noSpeech'));
+        else if (error === 'no-audio') setVoiceDeaf(true);
         else if (error !== 'aborted') onSubmitted(t('voice.failed'));
       },
       onEnd: () => {
@@ -457,6 +461,18 @@ export function EntryZone({ onSubmitted }: Props) {
                 </button>
               )}
             </div>
+          </div>
+        )}
+
+        {voiceDeaf && !voicePanelOpen && (
+          <div className="voice-deaf" role="status">
+            <span>{t('voice.noAudio')}</span>
+            <button type="button" className="chip picked" onClick={() => window.location.reload()}>
+              {t('voice.reload')}
+            </button>
+            <button type="button" className="chip ghost" onClick={() => setVoiceDeaf(false)}>
+              {t('common.cancel')}
+            </button>
           </div>
         )}
 

@@ -6,7 +6,7 @@
 
 export interface VoiceLogEntry {
   at: string; // ISO time the session started
-  engine: 'web' | 'native';
+  engine: 'web' | 'native' | 'ios';
   lang: string;
   events: string[]; // "speechstart 1.2s"
 }

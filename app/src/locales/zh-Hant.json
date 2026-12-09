@@ -686,6 +686,8 @@
     "network": "語音輸入現在需要網路連線 — 請重試，或直接輸入。",
     "failed": "沒聽清 — 請重試，或直接輸入。",
     "noSpeech": "沒有聽到聲音 — 點一下麥克風再試一次。",
+    "noAudio": "語音輸入沒有聽到任何聲音。重新載入 Flowtab 通常可以解決。",
+    "reload": "重新載入",
     "unsupportedBrowser": "此瀏覽器不支援語音輸入 — 請使用 Chrome、Edge 或 Safari，或直接輸入。"
   },
   "pin": {

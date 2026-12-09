@@ -355,6 +355,20 @@
   color: var(--ink-faint);
   font-variant-numeric: tabular-nums;
 }
+/* docs/16 D340 — WebKit stopped hearing; offer a reload. */
+.voice-deaf {
+  border-top: 1px solid var(--line);
+  padding: 0.75rem 0.9rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--ink-muted);
+}
+.voice-deaf span {
+  flex: 1 1 100%;
+}
 .listening-heard {
   margin: 0;
   max-width: 100%;

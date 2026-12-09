@@ -747,6 +747,8 @@
     "network": "La saisie vocale a besoin d’une connexion — réessayez, ou tapez-le.",
     "failed": "Je n’ai pas compris — réessayez, ou tapez-le.",
     "noSpeech": "Je n’ai rien entendu — touchez le micro et réessayez.",
+    "noAudio": "La voix n’entend rien. Recharger Flowtab règle généralement le problème.",
+    "reload": "Recharger",
     "unsupportedBrowser": "La saisie vocale n’est pas disponible dans ce navigateur — essayez Chrome, Edge ou Safari, ou tapez-le."
   },
   "pin": {

@@ -746,6 +746,8 @@
     "network": "A entrada por voz precisa de conexão agora — tente de novo ou digite.",
     "failed": "Não entendi — tente de novo ou digite.",
     "noSpeech": "Não ouvi nada — toque no microfone e tente de novo.",
+    "noAudio": "A voz não está ouvindo nada. Recarregar o Flowtab costuma resolver.",
+    "reload": "Recarregar",
     "unsupportedBrowser": "A entrada por voz não está disponível neste navegador — use o Chrome, o Edge ou o Safari, ou digite."
   },
   "pin": {

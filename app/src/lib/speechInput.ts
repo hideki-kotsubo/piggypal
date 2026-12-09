@@ -21,10 +21,29 @@
 // listen in the Voice language setting's language (voiceLanguage.ts) and
 // report errors with the Web Speech API's codes.
 
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { SpeechRecognition as NativeSpeech } from '@capacitor-community/speech-recognition';
 import { currentSpeechTag } from './voiceLanguage';
 import { startVoiceLog } from './voiceLog';
+import { isIosUserAgent } from './installMode';
+
+const isIosDevice = () => typeof navigator !== 'undefined' && isIosUserAgent(navigator.userAgent ?? '', navigator.maxTouchPoints ?? 0);
+
+// docs/16 D339 — the iOS app's own speech plugin (ios/App/App/
+// FlowtabSpeech.swift), Apple's recognizer instead of WebKit's. Same
+// shape as the Android plugin, plus "partialResults" while listening.
+interface FlowtabSpeechPlugin {
+  checkPermissions(): Promise<{ speechRecognition: string }>;
+  requestPermissions(): Promise<{ speechRecognition: string }>;
+  start(options: { language: string }): Promise<{ matches?: string[] }>;
+  stop(): Promise<void>;
+  abort(): Promise<void>;
+  addListener(event: 'partialResults', fn: (data: { text: string }) => void): Promise<PluginListenerHandle>;
+  addListener(event: 'audioStart', fn: () => void): Promise<PluginListenerHandle>;
+}
+const IosSpeech = registerPlugin<FlowtabSpeechPlugin>('FlowtabSpeech');
+// An iOS build from before the plugin falls back to WebKit's.
+const isIosNativeSpeech = () => Capacitor.getPlatform() === 'ios' && Capacitor.isPluginAvailable('FlowtabSpeech');
 
 interface SpeechRecognitionResultLike {
   0: { transcript: string };
@@ -59,7 +78,7 @@ function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
 const isNativeSpeech = () => Capacitor.getPlatform() === 'android';
 
 export function isSpeechInputSupported(): boolean {
-  return typeof window !== 'undefined' && (isNativeSpeech() || getSpeechRecognitionCtor() !== null);
+  return typeof window !== 'undefined' && (isNativeSpeech() || isIosNativeSpeech() || getSpeechRecognitionCtor() !== null);
 }
 
 export interface SpeechInputHandlers {
@@ -227,9 +246,133 @@ function startNativeSpeech(handlers: SpeechInputHandlers): { stop: () => void; a
   };
 }
 
+function startIosSpeech(handlers: SpeechInputHandlers): { stop: () => void; abort: () => void } {
+  const language = currentSpeechTag();
+  const log = startVoiceLog('ios', language);
+  let settled = false;
+  let aborted = false;
+  let stopped = false;
+  let heard = '';
+  let partials = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let silence: ReturnType<typeof setTimeout> | undefined;
+  let grace: ReturnType<typeof setTimeout> | undefined;
+  const listeners: PluginListenerHandle[] = [];
+  const finish = (error: string | null) => {
+    if (settled) return;
+    settled = true;
+    clearTimeout(timer);
+    clearTimeout(silence);
+    clearTimeout(grace);
+    for (const l of listeners) void l.remove();
+    if (!aborted) {
+      if (heard) handlers.onResult(heard);
+      // Stopped by the user before anything was heard: nothing to report.
+      else if (error) handlers.onError?.(error === 'no-speech' && stopped ? 'aborted' : error);
+    }
+    handlers.onEnd?.();
+  };
+  // Same as the web path: end listening, let the final words arrive, and
+  // go with what was heard if they don't.
+  const wrapUp = (reason: string) => {
+    if (settled || grace) return;
+    log(reason);
+    clearTimeout(silence);
+    void IosSpeech.stop().catch(() => {});
+    grace = setTimeout(() => {
+      log('no end after stop');
+      void IosSpeech.abort().catch(() => {});
+      finish('no-speech');
+    }, STOP_GRACE_MS);
+  };
+  void (async () => {
+    try {
+      let permission = (await IosSpeech.checkPermissions()).speechRecognition;
+      log(`permission ${permission}`);
+      if (permission !== 'granted') {
+        permission = (await IosSpeech.requestPermissions()).speechRecognition;
+        log(`permission ${permission}`);
+      }
+      if (permission !== 'granted') return finish('not-allowed');
+      if (aborted) return finish(null);
+      listeners.push(
+        await IosSpeech.addListener('audioStart', () => log('audiostart')),
+        await IosSpeech.addListener('partialResults', ({ text }) => {
+          if (settled || !text) return;
+          if (++partials <= 3) log('result');
+          heard = text;
+          handlers.onInterim?.(text);
+          if (grace) return;
+          clearTimeout(silence);
+          silence = setTimeout(() => wrapUp('silence'), SILENCE_MS);
+        }),
+      );
+      timer = setTimeout(() => {
+        if (settled) return;
+        log('timeout');
+        void IosSpeech.abort().catch(() => {});
+        finish('no-speech');
+      }, SESSION_TIMEOUT_MS);
+      const { matches } = await IosSpeech.start({ language });
+      if (matches?.[0]) heard = matches[0];
+      log('end');
+      finish('no-speech');
+    } catch (err) {
+      const code = (err as { code?: string }).code ?? 'unknown';
+      // The plugin's own text, never what was said.
+      log(`error ${code} (${err instanceof Error ? err.message : String(err)})`);
+      finish(code);
+    }
+  })();
+  return {
+    stop: () => {
+      stopped = true;
+      wrapUp('stop');
+    },
+    abort: () => {
+      aborted = true;
+      log('cancelled');
+      void IosSpeech.abort().catch(() => {});
+      finish(null);
+    },
+  };
+}
+
 export function startSpeechInput(handlers: SpeechInputHandlers): { stop: () => void; abort: () => void } | null {
   if (isNativeSpeech()) return startNativeSpeech(handlers);
+  if (isIosNativeSpeech()) return startIosSpeech(handlers);
   return startWebSpeech(handlers);
+}
+
+// How many web sessions this page has started; see resetCapture().
+let webSessions = 0;
+
+// docs/16 D340 — WebKit's recognizer can stop hearing after its first
+// session until the page reloads (voice log, 2026-12-09: the mic opened,
+// no speech was ever detected). Opening and closing the mic through
+// getUserMedia first is an attempt to reset its audio capture for the
+// iPhone PWA (the iOS app uses its own plugin, D339). Not known to work;
+// it may also ask for the mic. Never waits more than 1.5s.
+async function resetCapture(log: (event: string) => void): Promise<void> {
+  const pending = navigator.mediaDevices?.getUserMedia?.({ audio: true });
+  if (!pending) return;
+  // Whenever it arrives, even after the wait below gave up, the mic goes
+  // straight off again.
+  pending.then(
+    (stream) => stream.getTracks().forEach((track) => track.stop()),
+    () => {},
+  );
+  let done = false;
+  await Promise.race([
+    pending.then(
+      () => log('capture reset'),
+      (err: unknown) => log(`capture reset failed (${err instanceof Error ? err.name : 'error'})`),
+    ),
+    new Promise<void>((resolve) => setTimeout(resolve, 1_500)).then(() => {
+      if (!done) log('capture reset slow');
+    }),
+  ]);
+  done = true;
 }
 
 function startWebSpeech(handlers: SpeechInputHandlers): { stop: () => void; abort: () => void } | null {
@@ -252,12 +395,18 @@ function startWebSpeech(handlers: SpeechInputHandlers): { stop: () => void; abor
   let heard = '';
   let userAborted = false;
   let userStopped = false;
+  let sawSpeech = false;
+  let started = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let silence: ReturnType<typeof setTimeout> | undefined;
   let grace: ReturnType<typeof setTimeout> | undefined;
   const finish = (error: string | null) => {
     if (settled) return;
     settled = true;
+    // On iPhone, a try that never detected any sound is WebKit gone deaf
+    // (D340), not someone who said nothing in time: the caller can offer
+    // a reload. Can be a false alarm for a try nobody spoke into.
+    if (error === 'no-speech' && !sawSpeech && !userStopped && !userAborted && isIosDevice()) error = 'no-audio';
     clearTimeout(timer);
     clearTimeout(silence);
     clearTimeout(grace);
@@ -289,8 +438,13 @@ function startWebSpeech(handlers: SpeechInputHandlers): { stop: () => void; abor
     }, STOP_GRACE_MS);
   };
   for (const name of PROGRESS_EVENTS) recognition[`on${name}`] = () => log(name);
+  recognition.onspeechstart = () => {
+    sawSpeech = true;
+    log('speechstart');
+  };
   let resultEvents = 0;
   recognition.onresult = (event) => {
+    sawSpeech = true;
     // Only the first few, so a long session doesn't fill the log.
     if (++resultEvents <= 3) log('result');
     if (settled) return;
@@ -314,14 +468,17 @@ function startWebSpeech(handlers: SpeechInputHandlers): { stop: () => void; abor
     finish(userAborted ? 'aborted' : 'no-speech');
   };
 
-  try {
-    recognition.start();
-  } catch (err) {
-    log(`start threw ${err instanceof Error ? err.name : ''}`.trim());
-    finish('unknown');
-    return null;
-  }
-  if (!settled) {
+  const begin = () => {
+    if (settled) return;
+    started = true;
+    try {
+      recognition.start();
+    } catch (err) {
+      log(`start threw ${err instanceof Error ? err.name : ''}`.trim());
+      finish('unknown');
+      return;
+    }
+    if (settled) return;
     timer = setTimeout(() => {
       if (settled) return;
       log('timeout');
@@ -334,6 +491,15 @@ function startWebSpeech(handlers: SpeechInputHandlers): { stop: () => void; abor
         // Already dead — the point is to stop waiting on it.
       }
     }, SESSION_TIMEOUT_MS);
+  };
+  const needsReset = isIosDevice() && webSessions > 0;
+  webSessions++;
+  if (needsReset) {
+    void resetCapture(log).then(begin);
+  } else {
+    begin();
+    // start() threw: already reported, nothing to hand back.
+    if (settled && !heard) return null;
   }
 
   return {
@@ -347,7 +513,9 @@ function startWebSpeech(handlers: SpeechInputHandlers): { stop: () => void; abor
     abort: () => {
       userAborted = true;
       log('cancelled');
-      recognition.abort();
+      // Still in resetCapture(): nothing started, so nothing will end it.
+      if (!started) finish('aborted');
+      else recognition.abort();
     },
   };
 }
