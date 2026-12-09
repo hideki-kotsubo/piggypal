@@ -16,7 +16,7 @@ How to write an entry (docs/59):
   and Play Store release notes.
 -->
 
-## Unreleased
+## 0.15.11 — 2026-12-09
 
 - **Voice works again on the next try.** After a recognized entry, a
   Cancel or switching the voice language, voice could stay deaf until
