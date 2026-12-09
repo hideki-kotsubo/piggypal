@@ -227,7 +227,11 @@
     "voiceLogClear": "Borrar",
     "voiceClassicIntro": "Voz clásica (prueba): usa la voz como en las primeras versiones, un solo reconocedor reutilizado en cada intento y que se detiene con el primer resultado. Solo afecta a la voz en Safari y en la app de la pantalla de inicio.",
     "voiceClassicOn": "Voz clásica: activada",
-    "voiceClassicOff": "Voz clásica: desactivada"
+    "voiceClassicOff": "Voz clásica: desactivada",
+    "micTestIntro": "Prueba del micrófono: toca Probar micrófono y habla; la barra debería moverse. Pruébalo justo después de que la voz deje de escucharte. El nivel más alto se guarda en el registro de voz.",
+    "micTest": "Probar micrófono",
+    "micTestStop": "Detener prueba",
+    "micTestFailed": "No se pudo abrir el micrófono ({{error}})."
   },
   "deleteAccount": {
     "title": "Eliminar cuenta",

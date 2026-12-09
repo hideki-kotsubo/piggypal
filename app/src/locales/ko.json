@@ -205,7 +205,11 @@
     "voiceLogClear": "지우기",
     "voiceClassicIntro": "클래식 음성(테스트): 초기 버전과 같은 방식으로 음성 입력을 사용해요. 하나의 인식기를 매번 다시 쓰고, 첫 결과에서 멈춰요. Safari와 홈 화면 앱의 음성 입력에만 적용돼요.",
     "voiceClassicOn": "클래식 음성: 켜짐",
-    "voiceClassicOff": "클래식 음성: 꺼짐"
+    "voiceClassicOff": "클래식 음성: 꺼짐",
+    "micTestIntro": "마이크 테스트: 마이크 테스트를 누르고 말해 보세요. 막대가 움직여야 해요. 음성 입력이 듣지 못하게 된 직후에 해 보세요. 가장 큰 레벨이 음성 기록에 남아요.",
+    "micTest": "마이크 테스트",
+    "micTestStop": "테스트 중지",
+    "micTestFailed": "마이크를 열 수 없어요({{error}})."
   },
   "deleteAccount": {
     "title": "계정 삭제",

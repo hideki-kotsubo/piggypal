@@ -13,6 +13,7 @@ import {
 import { APP_COMMIT, APP_VERSION } from '../lib/version';
 import { clearVoiceLog, formatVoiceLog, readVoiceLog } from '../lib/voiceLog';
 import { isClassicVoice, setClassicVoice } from '../lib/speechInput';
+import { MicTest } from './MicTest';
 
 // docs/59 — the newest few releases from app/CHANGELOG.md. Dev builds also
 // show the not-yet-released notes, to preview how they read.
@@ -105,6 +106,7 @@ function VoiceLog() {
           {t(classic ? 'about.voiceClassicOn' : 'about.voiceClassicOff')}
         </button>
       </div>
+      <MicTest />
     </>
   );
 }
