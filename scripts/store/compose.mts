@@ -2,13 +2,14 @@
 // store:capture's raw screens and marketing/store/<lang>.md. Same brand
 // templates as social:compose (brand.mts).
 //
-//   npm run store:compose                  every language
-//   npm run store:compose -- --lang fr
+//   npm run store:compose                  English (the listing ships in English first)
+//   npm run store:compose -- --lang fr     one language; --lang all for every language
 //   npm run store:compose -- --check       only check the text limits
 //
 // Writes marketing/out/store/ (git-ignored):
 //   <lang>/appstore-iphone/NN-<screen>.png  1320×2868, App Store 6.9" iPhone
-//   <lang>/appstore-ipad/NN-<screen>.png    2752×2064, App Store 13" iPad (landscape); also Play's tablet screenshots
+//   <lang>/appstore-ipad/NN-<screen>.png    2752×2064, App Store 13" iPad (landscape)
+//   <lang>/play-tablet/NN-<screen>.png      2560×1440, Play tablet screenshots (16:9, the app full bleed: no caption, no frame)
 //   <lang>/play-phone/NN-<screen>.png       1080×1920, Play phone (9:16; Play allows at most 2:1)
 //   <lang>/play-feature-graphic.png         1024×500
 //   <lang>/appstore-header.png              3840×1646, App Store product page header (iOS 27+)
@@ -17,7 +18,7 @@
 //   (--guides also writes *-guides.png with Apple's art safe area outlined)
 //   <lang>/listing.txt                      every text field with its length, for pasting
 //   play-icon-512.png                       Play's hi-res icon (the App Store takes the icon from the build)
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Browser } from 'playwright';
@@ -103,6 +104,12 @@ const RAW_RATIO = { phone: 956 / 440, ipad: 1032 / 1376 };
 // screenshots must show the iPad app), and the wide Accounts screen is
 // already in "account" (list + the open account side by side).
 const NOT_ON_IPAD = new Set(['languages', 'accounts']);
+// Play's tablet screenshots (16:9, 2560×1440): the wide app as it is,
+// full bleed. Google asks large-screen shots for no extra text (its
+// layouts can crop it) and advises against device imagery; at least four
+// make the app eligible for recommendations on tablets. Same screens as
+// the iPad set.
+const PLAY_TABLET = { dir: 'play-tablet', raw: 'tablet' } as const;
 // Play takes 8 phone screenshots, the App Store 10: Play gets the first 8.
 const PLAY_MAX = 8;
 // The "languages" collage: the typed entry and what was understood, cut
@@ -112,7 +119,7 @@ const PANEL = { top: 0.652, bottom: 0.878 };
 const PANEL_FULL = { top: 0.652, bottom: 0.975 };
 const LANGUAGE_NAMES: Record<Language, string> = { en: 'English', 'pt-BR': 'Português', es: 'Español', fr: 'Français' };
 
-function rawFile(lang: Language, size: 'phone' | 'ipad', id: string): string {
+function rawFile(lang: Language, size: 'phone' | 'ipad' | 'tablet', id: string): string {
   const file = path.join(OUT, 'raw', lang, size, `${id}.png`);
   if (!existsSync(file)) throw new Error(`no ${path.relative(root, file)} — run npm run store:capture`);
   return file;
@@ -120,6 +127,7 @@ function rawFile(lang: Language, size: 'phone' | 'ipad', id: string): string {
 
 // Caption on top, the whole device (or the collage) below it, centred in
 // what's left.
+let warnedCollage = false;
 function frameHtml(lang: Language, frame: Frame, s: Screen): string {
   const { w, h, raw } = FRAME[frame];
   const u = w / 100; // one percent of the width
@@ -136,7 +144,14 @@ function frameHtml(lang: Language, frame: Frame, s: Screen): string {
        <p class="sub" style="margin-top:${Math.round(sub * 0.5)}px">${escape(s.sub)}</p>
      </div>`;
 
-  if (s.id === 'languages') {
+  // The collage needs every language's capture; an English-only run
+  // frames the app's own language screen instead.
+  const collage = LANGUAGES.every((l) => existsSync(path.join(OUT, 'raw', l, 'phone', 'understood.png')));
+  if (s.id === 'languages' && !collage && !warnedCollage) {
+    warnedCollage = true;
+    console.log('languages: not every language is captured, so the frame shows the language screen (npm run store:capture -- --lang all for the collage)');
+  }
+  if (s.id === 'languages' && collage) {
     const gap = Math.round(u * 2.4);
     const cut = PANEL.bottom - PANEL.top;
     const cardW = Math.min(Math.round(w * 0.84), Math.round((availH - gap * 3) / (LANGUAGES.length * cut * RAW_RATIO.phone)));
@@ -165,7 +180,7 @@ function frameHtml(lang: Language, frame: Frame, s: Screen): string {
     `${caption}
      <div style="flex:1;display:grid;place-items:center;padding-bottom:${Math.round(h * 0.045)}px">
        <div class="phone" style="width:${devW + bezel * 2}px;height:${devH + bezel * 2}px;border-width:${bezel}px;border-radius:${radius}px">
-         <img src="${dataUri(rawFile(lang, raw, s.id))}" alt="">
+         <img src="${dataUri(rawFile(lang, raw, s.id === 'languages' ? 'language' : s.id))}" alt="">
        </div>
      </div>`,
   );
@@ -323,7 +338,7 @@ function arg(name: string): string | undefined {
 }
 
 const only = arg('lang') as Language | undefined;
-const langs = only ? [only] : LANGUAGES;
+const langs: Language[] = only === ('all' as string) ? LANGUAGES : [only ?? 'en'];
 const listings = new Map(langs.map((lang) => [lang, loadListing(lang)]));
 const problems = [...listings].flatMap(([lang, l]) => checkListing(lang, l));
 if (problems.length) {
@@ -351,6 +366,12 @@ try {
         const file = path.join(fdir, `${String(i + 1).padStart(2, '0')}-${s.id}.png`);
         await render(browser, frameHtml(lang, frame, s), FRAME[frame].w, FRAME[frame].h, file);
       }
+    }
+    const tdir = path.join(dir, PLAY_TABLET.dir);
+    rmSync(tdir, { recursive: true, force: true });
+    mkdirSync(tdir, { recursive: true });
+    for (const [i, s] of l.screens.filter((x) => !NOT_ON_IPAD.has(x.id)).slice(0, PLAY_MAX).entries()) {
+      copyFileSync(rawFile(lang, PLAY_TABLET.raw, s.id), path.join(tdir, `${String(i + 1).padStart(2, '0')}-${s.id}.png`));
     }
     await render(browser, featureHtml(lang, l), 1024, 500, path.join(dir, 'play-feature-graphic.png'));
     for (const c of Object.keys(CREATIVE) as Creative[]) {
