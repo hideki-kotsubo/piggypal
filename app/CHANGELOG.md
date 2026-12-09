@@ -16,6 +16,12 @@ How to write an entry (docs/59):
   and Play Store release notes.
 -->
 
+## Unreleased
+
+- **Insights' 30-day chart follows your currency:** it shows the currency
+  you spend in most, instead of always Canadian dollars, so reais, pesos
+  and others no longer show a flat zero line.
+
 ## 0.15.9 — 2026-12-09
 
 - **New starter categories:** Pets, Furniture & Appliances, Taxes &

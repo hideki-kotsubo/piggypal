@@ -53,6 +53,13 @@ describe('guessAccountKind', () => {
     expect(guessAccountKind('Itaucard Master Black')).toBe('credit');
     expect(guessAccountKind('Bank - Savings')).toBe('savings');
     expect(guessAccountKind('Bank - Checking')).toBe('checking');
+    expect(guessAccountKind('Carte de crédit')).toBe('credit');
+    expect(guessAccountKind('Tarjeta de crédito')).toBe('credit');
+    expect(guessAccountKind('Ahorros')).toBe('savings');
+    expect(guessAccountKind('Épargne')).toBe('savings');
+    expect(guessAccountKind('Compte épargne')).toBe('savings');
+    expect(guessAccountKind('Espèces')).toBe('cash');
+    expect(guessAccountKind('Compte chèques')).toBe('checking');
   });
 });
 

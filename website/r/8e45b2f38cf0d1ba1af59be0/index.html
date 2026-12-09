@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive,noimageindex">
+<meta name="referrer" content="no-referrer">
+<title>Flowtab Store Listing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a review sheet for the person who'll paste this into two store consoles
+   IDEA the store page itself: frames in a sideways shelf, then the text fields as the consoles ask for them
+   PICTURE the iPhone frames, large, in order, as the App Store shows them
+   COLOUR Flowtab brand: paper ground, ink, deep teal #125251, mint gradient wash
+   TYPE Space Grotesk 700 + Inter
+   LAYOUT title across the top, the iPhone shelf full width under it; on phones the same, one frame per swipe */
+:root{color-scheme:light dark;--bg:light-dark(#f5f8f6,#0c1714);--surface:light-dark(#ffffff,#13221e);--ink:light-dark(#0f1a17,#e6efec);--soft:light-dark(#4a5c57,#9fb3ad);--line:light-dark(#dde7e3,#24362f);--deep:light-dark(#125251,#6be9a9);--mint:light-dark(#ddf7ee,#123a2e);--warn:light-dark(#9a4b00,#ffb86b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,-apple-system,"Segoe UI",sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:clamp(24px,3.5vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:radial-gradient(900px 500px at 92% -10%,color-mix(in srgb,#6be9a9 38%,transparent),transparent 70%),var(--bg);border-bottom:1px solid var(--line);margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + clamp(24px,3.5vw,48px))}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;font-weight:700;letter-spacing:-.02em;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,48px)}
+h2{font-size:clamp(24px,3vw,30px);margin-bottom:6px}
+.lede{color:var(--soft);max-width:62ch;margin:12px 0 0}
+.head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 32px;align-items:end}
+.checks{margin:0;padding:0;list-style:none;display:grid;gap:6px;font-size:15px;max-width:440px}
+.checks li{padding-left:22px;position:relative}
+.checks li::before{content:"";position:absolute;left:0;top:.55em;width:10px;height:10px;border-radius:50%;background:var(--deep)}
+.note{font-size:14px;color:var(--warn);margin:14px 0 0;max-width:70ch}
+.sec-head{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.sec-head p{margin:0;color:var(--soft);font-size:15px}
+.nav{display:flex;gap:8px}
+.nav button{font:600 15px Inter,sans-serif;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.nav button:hover{border-color:var(--deep)}
+.nav button:focus-visible{outline:2px solid var(--deep);outline-offset:2px}
+.shelf{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:12px;scrollbar-width:thin}
+.shelf figure{margin:0;flex:none;scroll-snap-align:start}
+.phone figure{width:clamp(200px,22vw,270px)}
+.tablet figure{width:min(560px,82vw)}
+.shelf img{display:block;width:100%;height:auto;border-radius:14px;border:1px solid var(--line);background:#f5f8f6}
+figcaption{font-size:14px;margin-top:8px;color:var(--soft)}
+figcaption b{color:var(--ink);font-weight:600;margin-right:6px;font-variant-numeric:tabular-nums}
+.play{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1fr);gap:24px;align-items:start}
+.play img{display:block;width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
+.play .icon img{max-width:180px;border-radius:36px}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px}
+.field{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.field.wide{grid-column:1/-1}
+.f-top{display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap}
+.f-name{font-weight:600}
+.f-where{font-size:13px;color:var(--soft)}
+.f-count{font-size:13px;color:var(--soft);white-space:nowrap;font-variant-numeric:tabular-nums}
+.meter{height:4px;border-radius:2px;background:var(--line);margin:8px 0 10px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--deep)}
+.f-text{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.kw{display:flex;flex-wrap:wrap;gap:6px}
+.kw span{font-size:14px;padding:3px 10px;border-radius:999px;background:var(--mint)}
+footer{font-size:14px;color:var(--soft)}
+.videos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.6fr);gap:20px;align-items:start}
+.videos video{display:block;width:100%;height:auto;border-radius:14px;border:1px solid var(--line);background:#000}
+@media(max-width:700px){.videos{grid-template-columns:minmax(0,1fr)}}
+.creatives{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.creatives figure:first-child{grid-column:1/-1}
+.creatives img{display:block;width:100%;height:auto;border-radius:14px;border:1px solid var(--line)}
+@media(max-width:700px){.creatives{grid-template-columns:minmax(0,1fr)}}
+</style>
+
+</head>
+<body>
+<header class="band top">
+  <div class="wrap head">
+    <div>
+      <h1>Flowtab store listing, English</h1>
+      <p class="lede">The App Store and Google Play set for review: 9 iPhone frames, 7 iPad frames, two App Preview videos, Play's feature graphic and icon, and every text field with its length against the store limit.</p>
+      <p class="note">Rendered on the dev server, so the app screens use fallback fonts instead of Charter and SF. The final set comes from the run on the Mac; the copy, order and layout are what to review here.</p>
+    </div>
+    <ul class="checks">
+      <li>Is the order right? Search results show only the first three.</li>
+      <li>Is every claim true in the released app?</li>
+      <li>Do the headlines sound like Flowtab?</li>
+      <li>Keywords: anything missing, anything wasted?</li>
+    </ul>
+  </div>
+</header>
+
+<section class="band">
+  <div class="wrap">
+    <div class="sec-head">
+      <div><h2>iPhone, 6.9"</h2><p>1320×2868, App Store order. Frame 2 is the real listening panel. Play takes eight phone screenshots, so it gets the first eight at 1080×1920 (no Categories).</p></div>
+      <div class="nav" data-for="iphone"><button type="button" aria-label="Previous" data-d="-1">←</button><button type="button" aria-label="Next" data-d="1">→</button></div>
+    </div>
+    <div class="shelf phone" id="iphone" tabindex="0"></div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <div class="sec-head">
+      <div><h2>iPad, 13"</h2><p>2752×2064 landscape. Also Play's tablet screenshots. No language collage or Accounts list: iPad shots must show the iPad app, and the open account already shows the list.</p></div>
+      <div class="nav" data-for="ipad"><button type="button" aria-label="Previous" data-d="-1">←</button><button type="button" aria-label="Next" data-d="1">→</button></div>
+    </div>
+    <div class="shelf tablet" id="ipad" tabindex="0"></div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <div class="sec-head">
+      <div><h2>App Preview videos</h2><p>Recorded from the real app on the demo month: type an entry, say one, then Insights and an account. About 24 s each (Apple takes 15–30 s, up to three per device and language). Captions are the screenshot headlines. These are WebM check copies; the MP4s for App Store Connect come from the Mac run.</p></div>
+    </div>
+    <div class="videos">
+      <figure style="margin:0"><video src="app-preview-iphone.webm#t=4" controls muted playsinline loop preload="metadata" aria-label="iPhone app preview"></video><figcaption><b>iPhone</b>886×1920, for 6.9", 6.7" and 6.5"</figcaption></figure>
+      <figure style="margin:0"><video src="app-preview-ipad.webm#t=4" controls muted playsinline loop preload="metadata" aria-label="iPad app preview"></video><figcaption><b>iPad</b>1600×1200 landscape, for 13"</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <div class="sec-head">
+      <div><h2>App Store header and search result</h2><p>New in iOS 27, uploaded in App Store Connect. Tick "Safe area" to see Apple's art safe area: everything that matters sits inside it.</p></div>
+      <label style="display:flex;gap:8px;align-items:center;font-size:15px;cursor:pointer"><input type="checkbox" id="guides" style="width:20px;height:20px"> Safe area</label>
+    </div>
+    <div class="creatives">
+      <figure style="margin:0"><img data-c="header" src="appstore-header.jpg" alt="Product page header: the white flowtab wordmark on the icon's teal-to-mint gradient with wave ribbons"><figcaption><b>Header</b>3840×1646, 21:9. iPhone shows a centre slice under the back and share buttons.</figcaption></figure>
+      <figure style="margin:0"><img data-c="search" src="appstore-search.jpg" alt="Search result: Type it or say it, with the Understood panel lifted out of a phone"><figcaption><b>Search result</b>3840×2560, 3:2. Replaces the three screenshots in search.</figcaption></figure>
+      <figure style="margin:0"><img data-c="universal" src="appstore-universal.jpg" alt="Universal asset: the wordmark centred on the brand gradient and waves"><figcaption><b>Universal</b>5244×2950, 16:9. One asset for both places and for featuring.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <div class="sec-head"><div><h2>Google Play graphics</h2><p>Feature graphic 1024×500, hi-res icon 512×512.</p></div></div>
+    <div class="play">
+      <figure style="margin:0"><img src="play-feature-graphic.jpg" alt="Play feature graphic: Flowtab logo, the line Type it or say it. It's on the tab., and a phone showing an entry being understood"><figcaption>Feature graphic</figcaption></figure>
+      <figure class="icon" style="margin:0"><img src="play-icon-512.jpg" alt="Flowtab app icon"><figcaption>Icon</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <div class="sec-head"><div><h2>Listing text</h2><p>As it goes into App Store Connect and Play Console. Source: marketing/store/en.md.</p></div></div>
+    <div class="fields" id="fields"></div>
+  </div>
+</section>
+
+<footer class="band"><div class="wrap">Branch feat/store-listing · docs/85 · rebuild with npm run store:capture, npm run store:compose, then npm run store:preview.</div></footer>
+
+<script>
+{
+const screens = [
+  ['understood', 'Type it.', 'Flowtab reads the amount, category and card.'],
+  ['listening', 'Or say it.', 'Tap the mic and say what you spent.'],
+  ['home', 'Every expense, the moment it happens.', 'No forms. No bank login.'],
+  ['insights', 'Budgets that keep up.', 'This month against your plan.'],
+  ['accounts', 'Every card. Every currency.', 'Totals per currency, never blended.'],
+  ['transactions', 'Find anything.', 'Search by category, account or date.'],
+  ['account', 'Money in, money out.', "Each account's month at a glance."],
+  ['languages', 'Seven languages.', 'English, Português, Español, Français, 日本語, 한국어, 中文'],
+  ['categories', 'Categories that fit your life.', 'Use ours, rename them or add your own.'],
+];
+const ipadSkip = new Set(['languages', 'accounts']);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const fig = (dir, i, [id, h, sub]) => {
+  const n = String(i + 1).padStart(2, '0');
+  return `<figure><img src="${dir}/${n}-${id}.jpg" alt="${esc(h + ' ' + sub)}" loading="lazy"><figcaption><b>${n}</b>${esc(h)}</figcaption></figure>`;
+};
+document.getElementById('iphone').innerHTML = screens.map((s, i) => fig('iphone', i, s)).join('');
+document.getElementById('ipad').innerHTML = screens.filter((s) => !ipadSkip.has(s[0])).map((s, i) => fig('ipad', i, s)).join('');
+
+const step = (shelf, d) => {
+  const items = [...shelf.children];
+  const left = shelf.scrollLeft;
+  const idx = items.findIndex((el) => el.offsetLeft - shelf.offsetLeft >= left - 4);
+  const next = items[Math.max(0, Math.min(items.length - 1, (idx < 0 ? 0 : idx) + d))];
+  if (next) shelf.scrollTo({ left: next.offsetLeft - shelf.offsetLeft, behavior: 'smooth' });
+};
+document.querySelectorAll('.nav').forEach((nav) => {
+  const shelf = document.getElementById(nav.dataset.for);
+  nav.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) step(shelf, Number(b.dataset.d)); });
+  shelf.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); step(shelf, e.key === 'ArrowRight' ? 1 : -1); }
+  });
+});
+
+const guides = document.getElementById('guides');
+guides.addEventListener('change', () => {
+  document.querySelectorAll('img[data-c]').forEach((img) => {
+    img.src = `appstore-${img.dataset.c}${guides.checked ? '-guides' : ''}.jpg`;
+  });
+});
+
+const fields = [
+  ['Name', 'App Store name · Play title', 30, 'Flowtab: Expense Tracker'],
+  ['Subtitle', 'App Store', 30, 'Type or say what you spent'],
+  ['Short description', 'Play', 80, 'Type or say what you spent. Every currency, works offline, no bank login.'],
+  ['Promotional text', 'App Store · can change without a review', 170, 'Log a coffee or the rent in seconds: type it or say it, in seven languages. Every currency side by side, works offline, and nothing to sign up for.'],
+  ['Keywords', 'App Store · comma-separated, no spaces', 100, 'budget,spending,money,expenses,voice,offline,currency,travel,bills,installments,household,receipt'],
+  ['Feature graphic line', 'Play feature graphic', 60, "Type it or say it. It's on the tab."],
+  ["What's new", 'App Store · Play release notes (500)', 4000, 'First release on the App Store.'],
+  ['Description', 'App Store · Play full description', 4000, `Flowtab is the quickest way to keep track of what you spend. Type it or say it, the way you'd tell a friend: "coffee 4.50", "groceries 86 credit card", "dinner 48 yesterday". Flowtab reads the amount, category, date and account, shows you what it understood, and saves it with one tap.
+
+FAST TO USE
+• Type or speak an expense in English, Portuguese, Spanish, French, Japanese, Korean or Chinese
+• The parser runs on your phone, so it works offline
+• Anything it isn't sure about waits in an inbox, never guessed silently
+
+EVERY CURRENCY, NEVER BLENDED
+• Log in CAD, USD, BRL, EUR or whatever you paid in
+• Totals stay per currency, never quietly converted into one number
+• Great for travel, and for life in two countries
+
+SEE WHERE IT GOES
+• A monthly budget per category, with a bar for each
+• A trend chart for the last 30 days
+• Search every expense and filter by category, account, place or date
+
+BUILT FOR A REAL HOUSEHOLD
+• As many accounts and cards as you have
+• Split one purchase across two cards; it still counts once
+• Scheduled payments: rent, bills, subscriptions and installment plans, shown before they're due
+• Pair two phones with a QR code to combine expenses and see who paid for what
+
+YOURS, ON YOUR DEVICE
+• No account needed to start, no sign-up
+• No bank login: you decide what goes in
+• Every entry is saved on your device first
+• No ads
+
+The whole app is free. Questions or ideas: social@myflowtab.com`],
+];
+document.getElementById('fields').innerHTML = fields.map(([name, where, max, text]) => {
+  const len = [...text].length;
+  const body = name === 'Keywords'
+    ? `<div class="kw">${text.split(',').map((k) => `<span>${esc(k)}</span>`).join('')}</div>`
+    : `<p class="f-text">${esc(text)}</p>`;
+  return `<div class="field${name === 'Description' ? ' wide' : ''}">
+    <div class="f-top"><span class="f-name">${esc(name)}</span><span class="f-count">${len} / ${max}</span></div>
+    <div class="f-where">${esc(where)}</div>
+    <div class="meter"><i style="width:${Math.min(100, (len / max) * 100).toFixed(1)}%"></i></div>
+    ${body}</div>`;
+}).join('');
+}
+</script>
+</body>
+</html>

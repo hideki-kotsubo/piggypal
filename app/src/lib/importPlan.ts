@@ -43,9 +43,10 @@ function findByLabel<T extends Named>(rows: T[], name: string): T | undefined {
 
 export function guessAccountKind(name: string): AccountKind {
   const n = norm(name);
-  if (/\b(visa|master ?card|mastercard|amex|card|cart[aã]o|itaucard|credit)\b|master\b/.test(n)) return 'credit';
-  if (/\b(savings|poupan[cç]a|[ée]pargne)\b/.test(n)) return 'savings';
-  if (/\b(cash|dinheiro|efectivo)\b/.test(n)) return 'cash';
+  if (/\b(visa|master ?card|mastercard|amex|card|cart[aã]o|carte|tarjeta|itaucard|credit|cr[ée]dit[oa]?)\b|master\b/.test(n)) return 'credit';
+  // Not \b before "épargne": JS \b treats é as a non-word character.
+  if (/\b(savings|poupan[cç]a|ahorros?)\b|(^|[^\p{L}])[ée]pargne\b/u.test(n)) return 'savings';
+  if (/\b(cash|dinheiro|efectivo|esp[eè]ces|comptant)\b/.test(n)) return 'cash';
   return 'checking';
 }
 

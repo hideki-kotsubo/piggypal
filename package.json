@@ -17,7 +17,10 @@
     "social:compose": "tsx scripts/social/compose.mts",
     "social:from-changelog": "tsx scripts/social/from-changelog.mts",
     "social:publish": "tsx scripts/social/publish.mts",
-    "social:videos": "tsx scripts/social/videos.mts"
+    "social:videos": "tsx scripts/social/videos.mts",
+    "store:capture": "tsx scripts/store/capture.mts",
+    "store:compose": "tsx scripts/store/compose.mts",
+    "store:preview": "tsx scripts/store/preview.mts"
   },
   "devDependencies": {
     "playwright": "^1.62.1",
