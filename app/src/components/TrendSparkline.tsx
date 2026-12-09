@@ -1,11 +1,11 @@
 import { useTranslation } from 'react-i18next';
 import { useStore } from '../lib/store';
 import { formatAmount } from '../lib/format';
+import { trendCurrency } from '../lib/trendCurrency';
 
-// docs/07: trend chart stays primary-currency only. "Primary currency" is
-// meant to be a local device preference (docs/10) — no settings UI for it
-// yet, so this hardcodes CAD until that lands.
-const PRIMARY_CURRENCY = 'CAD';
+// docs/07: trend chart stays one currency. "Primary currency" is meant to
+// be a local device preference (docs/10); until that exists it's the one
+// spent in most often over the window (trendCurrency.ts).
 const DAYS = 30;
 
 export function TrendSparkline() {
@@ -24,9 +24,10 @@ export function TrendSparkline() {
     days.push(localDate(d));
   }
 
+  const currency = trendCurrency(store.transactions, days[0]);
   const spendByDay = new Map<string, number>();
   for (const tx of store.transactions) {
-    if (tx.deletedAt || tx.currency !== PRIMARY_CURRENCY || tx.amountCents >= 0) continue;
+    if (tx.deletedAt || tx.currency !== currency || tx.amountCents >= 0) continue;
     // occurredAt now carries a time too — group by its date portion only.
     const day = tx.occurredAt.slice(0, 10);
     spendByDay.set(day, (spendByDay.get(day) ?? 0) + -tx.amountCents);
@@ -50,8 +51,8 @@ export function TrendSparkline() {
   return (
     <div className="trend-card">
       <div className="trend-head">
-        <span className="t">{t('insights.lastDays', { count: DAYS, currency: PRIMARY_CURRENCY })}</span>
-        <span className="v">{formatAmount(total, PRIMARY_CURRENCY)}</span>
+        <span className="t">{t('insights.lastDays', { count: DAYS, currency })}</span>
+        <span className="v">{formatAmount(total, currency)}</span>
       </div>
       <svg width="100%" height={h} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none">
         <defs>
