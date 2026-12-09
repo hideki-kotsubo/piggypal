@@ -58,7 +58,8 @@ L'application est entièrement gratuite. Questions ou idées : social@myflowtab.
 Première version sur l'App Store.
 
 ## screens
-understood | Écrivez-le ou dites-le. | Flowtab comprend le montant, la catégorie et la carte.
+understood | Écrivez-le. | Flowtab comprend le montant, la catégorie et la carte.
+listening | Ou dites-le. | Touchez le micro et dites ce que vous avez dépensé.
 home | Chaque dépense, au moment où elle arrive. | Aucun formulaire. Aucun accès bancaire.
 insights | Des budgets qui suivent. | Ce mois-ci par rapport à votre plan.
 accounts | Toutes vos cartes. Toutes les devises. | Totaux par devise, jamais mélangés.

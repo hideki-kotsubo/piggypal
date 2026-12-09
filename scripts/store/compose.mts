@@ -78,7 +78,7 @@ function checkListing(lang: Language, l: Listing): string[] {
   }
   if (l.fields.keywords?.includes(', ')) problems.push(`${lang}: keywords — no spaces after commas, they count`);
   if (l.fields.whats_new && [...l.fields.whats_new].length > 500) problems.push(`${lang}: whats_new over Play's 500`);
-  if (l.screens.length < 3 || l.screens.length > 8) problems.push(`${lang}: ${l.screens.length} screens, want 3–8 (Play takes 8)`);
+  if (l.screens.length < 3 || l.screens.length > 10) problems.push(`${lang}: ${l.screens.length} screens, want 3–10 (the App Store takes 10)`);
   return problems;
 }
 
@@ -103,6 +103,8 @@ const RAW_RATIO = { phone: 956 / 440, ipad: 1032 / 1376 };
 // screenshots must show the iPad app), and the wide Accounts screen is
 // already in "account" (list + the open account side by side).
 const NOT_ON_IPAD = new Set(['languages', 'accounts']);
+// Play takes 8 phone screenshots, the App Store 10: Play gets the first 8.
+const PLAY_MAX = 8;
 // The "languages" collage: the typed entry and what was understood, cut
 // from each language's "understood" shot (fractions of its height).
 const PANEL = { top: 0.652, bottom: 0.878 };
@@ -343,7 +345,8 @@ try {
       const fdir = path.join(dir, FRAME[frame].dir);
       rmSync(fdir, { recursive: true, force: true }); // no frames left over from an older screen list
       mkdirSync(fdir, { recursive: true });
-      const screens = frame === 'ipad' ? l.screens.filter((s) => !NOT_ON_IPAD.has(s.id)) : l.screens;
+      const screens =
+        frame === 'ipad' ? l.screens.filter((s) => !NOT_ON_IPAD.has(s.id)) : frame === 'play' ? l.screens.slice(0, PLAY_MAX) : l.screens;
       for (const [i, s] of screens.entries()) {
         const file = path.join(fdir, `${String(i + 1).padStart(2, '0')}-${s.id}.png`);
         await render(browser, frameHtml(lang, frame, s), FRAME[frame].w, FRAME[frame].h, file);

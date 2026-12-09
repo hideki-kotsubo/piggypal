@@ -16,13 +16,13 @@
 // How: Chrome's screencast records the app (a frame whenever the screen
 // changes), then each output frame is drawn in the brand page and piped to
 // ffmpeg as a JPEG. A frame is only redrawn when the app frame changes.
-import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync } from 'node:fs';
-import os from 'node:os';
+import { spawn } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Browser, type Locator, type Page } from 'playwright';
 import { DEVICE, ENTRIES, settle } from './app.mts';
+import { findFfmpeg } from './ffmpeg.mts';
 import { escape, LOGO, page as brandPage } from './brand.mts';
 import { LANGUAGES, type Language } from './languages.mts';
 
@@ -222,20 +222,6 @@ function frameHtml(lang: Language, hook: string, view: Clip['view']): string {
       <div class="phone" style="position:absolute;top:0;left:50%;transform:translateX(-50%);width:${phoneW}px;height:${height}">
         <img id="screen" alt="" style="object-position:top">
       </div></div>`);
-}
-
-function findFfmpeg(): { bin: string; mp4: boolean } {
-  if (process.env.FFMPEG) return { bin: process.env.FFMPEG, mp4: true };
-  if (spawnSync('ffmpeg', ['-version']).status === 0) return { bin: 'ffmpeg', mp4: true };
-  const cache = process.env.PLAYWRIGHT_BROWSERS_PATH ??
-    (process.platform === 'darwin' ? path.join(os.homedir(), 'Library/Caches/ms-playwright') : path.join(os.homedir(), '.cache/ms-playwright'));
-  for (const dir of existsSync(cache) ? readdirSync(cache).filter((d) => d.startsWith('ffmpeg-')) : []) {
-    for (const name of ['ffmpeg-linux', 'ffmpeg-mac']) {
-      const bin = path.join(cache, dir, name);
-      if (existsSync(bin)) return { bin, mp4: false };
-    }
-  }
-  throw new Error('No ffmpeg: install it (brew install ffmpeg) or run npx playwright install ffmpeg');
 }
 
 async function encode(browser: Browser, lang: Language, clip: Clip, frames: Frame[], file: string, ff: { bin: string; mp4: boolean }) {

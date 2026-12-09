@@ -58,7 +58,8 @@ Toda la app es gratuita. Dudas o ideas: social@myflowtab.com
 Primera versión en la App Store.
 
 ## screens
-understood | Escríbelo o dilo. | Flowtab entiende el monto, la categoría y la tarjeta.
+understood | Escríbelo. | Flowtab entiende el monto, la categoría y la tarjeta.
+listening | O dilo. | Toca el micrófono y di lo que gastaste.
 home | Cada gasto, en el momento. | Sin formularios. Sin acceso al banco.
 insights | Presupuestos al día. | Este mes comparado con tu plan.
 accounts | Todas las tarjetas. Todas las monedas. | Totales por moneda, nunca mezclados.

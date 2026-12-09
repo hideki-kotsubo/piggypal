@@ -57,7 +57,8 @@ O app inteiro é gratuito. Dúvidas ou ideias: social@myflowtab.com
 Primeira versão na App Store.
 
 ## screens
-understood | Digite ou fale. | O Flowtab entende o valor, a categoria e o cartão.
+understood | Digite. | O Flowtab entende o valor, a categoria e o cartão.
+listening | Ou fale. | Toque no microfone e diga o que gastou.
 home | Cada gasto, na hora em que acontece. | Sem formulários. Sem login do banco.
 insights | Orçamentos que acompanham você. | Este mês comparado ao seu plano.
 accounts | Todos os cartões. Todas as moedas. | Totais por moeda, nunca misturados.

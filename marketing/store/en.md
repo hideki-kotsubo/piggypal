@@ -58,7 +58,8 @@ The whole app is free. Questions or ideas: social@myflowtab.com
 First release on the App Store.
 
 ## screens
-understood | Type it or say it. | Flowtab reads the amount, category and card.
+understood | Type it. | Flowtab reads the amount, category and card.
+listening | Or say it. | Tap the mic and say what you spent.
 home | Every expense, the moment it happens. | No forms. No bank login.
 insights | Budgets that keep up. | This month against your plan.
 accounts | Every card. Every currency. | Totals per currency, never blended.

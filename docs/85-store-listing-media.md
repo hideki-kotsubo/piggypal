@@ -8,6 +8,7 @@ docs/70 Part E (Android) with the images and text, in en, pt-BR, es and fr.
 ```
 npm run store:capture      raw app screens on a demo month (run on the Mac)
 npm run store:compose      framed screenshots, feature graphic, icon, listing.txt
+npm run store:preview      App Preview videos, iPhone + iPad (MP4 needs ffmpeg: brew install ffmpeg)
 npm run store:compose -- --check   text limits only
 ```
 
@@ -26,6 +27,8 @@ Text lives in `marketing/store/<lang>.md` (`## name`, `## subtitle`,
 | `<lang>/appstore-header.png` | 3840×1646 (21:9) | App Store Connect → product page header (iOS 27+) |
 | `<lang>/appstore-search.png` | 3840×2560 (3:2) | App Store Connect → search result asset |
 | `<lang>/appstore-universal.png` | 5244×2950 (16:9) | App Store Connect → universal asset (both placements, and featuring) |
+| `<lang>/app-preview-iphone.mp4` | 886×1920, ~24 s | App Store Connect → App Preview, 6.9" iPhone (also used for 6.7"/6.5") |
+| `<lang>/app-preview-ipad.mp4` | 1600×1200, ~24 s | App Store Connect → App Preview, 13" iPad |
 | `<lang>/listing.txt` | — | every text field with its length, to paste |
 
 `--guides` also writes `*-guides.png` with Apple's art safe area outlined.
@@ -60,6 +63,18 @@ safe 1646×661 at (1097, 493); search 3:2, max 3840×2560, safe
 
 Check all three with App Store Connect's preview tool before submitting.
 
+## Voice and App Preview (2026-12-09)
+
+| # | Decision |
+| --- | --- |
+| D333 | The voice entry is in the set as screen 2, "Or say it.", right after "Type it." (the feature line split in two). It's the app's real listening panel: `scripts/store/setup.mts` puts a stand-in `SpeechRecognition` into the page (headless Chromium can't hear), which keeps listening until the script hands it a transcript; the transcript then goes through the real parser and preview. Nine screens: the App Store takes up to 10, Play 8, so Play gets the first eight (no Categories). Supersedes D325's "eight per language". |
+| D334 | App Preview videos (`scripts/store/preview.mts`): one per language and device, recorded from the real app on the demo month (type an entry, say one, Insights, an account), about 24 s. Apple's rules: 15–30 s (the script refuses anything outside), only footage of the app (no device frame, no hands, no end card), text overlays allowed: the captions are the screenshot headlines, shown briefly, and taps show as a fading ripple. H.264 High 4.0 at ~11 Mbps, 30 fps, with a silent stereo AAC track (not required by the spec, avoids refused uploads). Play's promo video is a YouTube link: the iPhone MP4 can go up as an unlisted video with ads off. |
+
+The script prints each scene's start time; pick the poster frame (default
+5 s) from the "understood" scene in App Store Connect. Apple's spec page
+was read through a summarising fetch: check the accepted sizes against
+App Store Connect when uploading.
+
 ## Found while building
 
 - Insights' trend chart was hardcoded to CAD (docs/74's list), so pt-BR and
@@ -87,5 +102,7 @@ Check all three with App Store Connect's preview tool before submitting.
 - User review: the pt-BR copy (native), es and fr copy, captions, keywords.
 - App Store: the App Privacy answers and age rating are in docs/66 Part E;
   Play's Data safety in docs/70 Part E. Unchanged here.
-- Optional later: an App Preview video (15–30 s, from `social:videos`'
-  type-it clip) and a Play promo video (YouTube link).
+- App Preview: run `npm run store:preview` on the Mac (MP4 needs
+  ffmpeg); this server only writes WebM check copies. Play promo video:
+  upload the iPhone MP4 to YouTube (unlisted, monetization off) and paste
+  the link.
