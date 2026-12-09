@@ -168,25 +168,35 @@ async function record(browser: Browser, lang: Language, device: DeviceName) {
   await page.waitForTimeout(800);
 
   const frames: Frame[] = [];
-  const cdp = await ctx.newCDPSession(page);
-  cdp.on('Page.screencastFrame', (e) => {
-    frames.push({ t: e.metadata.timestamp ?? Date.now() / 1000, jpeg: e.data });
-    cdp.send('Page.screencastFrameAck', { sessionId: e.sessionId }).catch(() => {});
-  });
   const W = Math.round(size.width * size.scale);
   const H = Math.round(size.height * size.scale);
-  await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: W, maxHeight: H });
-  const start = Date.now() / 1000;
   const scenes: [string, number][] = [];
-  await play(page, lang, size.wide, (scene) => scenes.push([scene, Date.now() / 1000 - start]));
-  const end = Date.now() / 1000;
-  await cdp.send('Page.stopScreencast');
-  await ctx.close();
+  let start = 0;
+  let end = 0;
+  try {
+    const cdp = await ctx.newCDPSession(page);
+    // Each frame is timed by Node's clock when it arrives, the same clock
+    // as start and end. Chrome's own frame timestamp can disagree with it
+    // (a fr iPad run on the Mac came out at 925 s), and mixing the two
+    // stretches or squashes the whole video.
+    cdp.on('Page.screencastFrame', (e) => {
+      frames.push({ t: Date.now() / 1000, jpeg: e.data });
+      cdp.send('Page.screencastFrameAck', { sessionId: e.sessionId }).catch(() => {});
+    });
+    await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: W, maxHeight: H });
+    start = Date.now() / 1000;
+    await play(page, lang, size.wide, (scene) => scenes.push([scene, Date.now() / 1000 - start]));
+    end = Date.now() / 1000;
+    await cdp.send('Page.stopScreencast');
+  } finally {
+    // Also when play() fails: a context left open keeps recording and
+    // slows down the retry.
+    await ctx.close();
+  }
   if (!frames.length) throw new Error(`${lang} ${device}: the screencast sent no frames`);
   // A still screen sends nothing: the first frame stands in from 0 and the
   // last one holds to the end.
-  const t0 = Math.min(start, frames[0].t);
-  const all = [...frames.map((f) => ({ t: f.t - t0, jpeg: f.jpeg })), { t: end - t0, jpeg: frames[frames.length - 1].jpeg }];
+  const all = [...frames.map((f) => ({ t: Math.max(0, f.t - start), jpeg: f.jpeg })), { t: end - start, jpeg: frames[frames.length - 1].jpeg }];
   return { frames: all, scenes, W, H };
 }
 
