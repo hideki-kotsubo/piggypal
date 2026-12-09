@@ -16,7 +16,7 @@ How to write an entry (docs/59):
   and Play Store release notes.
 -->
 
-## Unreleased
+## 0.15.10 — 2026-12-09
 
 - **Insights' 30-day chart follows your currency:** it shows the currency
   you spend in most, instead of always Canadian dollars, so reais, pesos
