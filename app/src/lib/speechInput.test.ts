@@ -15,6 +15,7 @@ class FakeRecognition {
   onresult: ((event: { results: { 0: { transcript: string } }[] }) => void) | null = null;
   onerror: ((event: { error: string }) => void) | null = null;
   onend: (() => void) | null = null;
+  onspeechstart: (() => void) | null = null;
   aborted = 0;
   constructor() {
     instances.push(this);
@@ -237,5 +238,69 @@ describe('joinSegments', () => {
   it('skips a segment already at the end', async () => {
     const { joinSegments } = await load();
     expect(joinSegments(['215.23 in groceries', 'in groceries'])).toBe('215.23 in groceries');
+  });
+});
+
+describe('iPhone PWA (WebKit) workarounds, docs/16 D340', () => {
+  let stopped = 0;
+  beforeEach(() => {
+    stopped = 0;
+    vi.stubGlobal('navigator', {
+      language: 'en-US',
+      languages: ['en-US'],
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15',
+      maxTouchPoints: 5,
+      mediaDevices: {
+        getUserMedia: vi.fn(async () => ({ getTracks: () => [{ stop: () => stopped++ }] })),
+      },
+    });
+  });
+
+  it('opens and closes the mic before every try after the first', async () => {
+    const { startSpeechInput } = await load();
+    script = (r) => r.say('first');
+    startSpeechInput(handlers());
+    expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled();
+    script = (r) => r.say('second');
+    const h = handlers();
+    startSpeechInput(h);
+    expect(instances).toHaveLength(2);
+    await vi.waitFor(() => expect(h.onResult).toHaveBeenCalledWith('second'));
+    expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledWith({ audio: true });
+    expect(stopped).toBe(1);
+  });
+
+  it('a cancel during the reset ends the try without starting it', async () => {
+    const { startSpeechInput } = await load();
+    script = (r) => r.say('first');
+    startSpeechInput(handlers());
+    const startSpy = vi.fn();
+    script = startSpy;
+    const h = handlers();
+    startSpeechInput(h)!.abort();
+    expect(h.onError).toHaveBeenCalledWith('aborted');
+    expect(h.onEnd).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(startSpy).not.toHaveBeenCalled();
+  });
+
+  it('reports "no-audio" for a try that never detected sound', async () => {
+    const { startSpeechInput } = await load();
+    script = () => {};
+    const h = handlers();
+    startSpeechInput(h);
+    vi.advanceTimersByTime(15_000);
+    expect(h.onError).toHaveBeenCalledWith('no-audio');
+  });
+
+  it('still reports "no-speech" when speech was detected but no words came', async () => {
+    const { startSpeechInput } = await load();
+    script = (r) => {
+      r.onspeechstart?.();
+      r.onend?.();
+    };
+    const h = handlers();
+    startSpeechInput(h);
+    expect(h.onError).toHaveBeenCalledWith('no-speech');
   });
 });

@@ -719,6 +719,8 @@
     "network": "Voice entry needs a connection right now — try again, or type it.",
     "failed": "Couldn't catch that — try again, or type it.",
     "noSpeech": "Didn't hear anything — tap the mic and try again.",
+    "noAudio": "Voice isn't hearing anything. Reloading Flowtab usually fixes it.",
+    "reload": "Reload",
     "unsupportedBrowser": "Voice entry isn't available in this browser — try Chrome, Edge or Safari, or type it."
   },
   "pin": {
