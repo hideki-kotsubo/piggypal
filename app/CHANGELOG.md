@@ -16,7 +16,7 @@ How to write an entry (docs/59):
   and Play Store release notes.
 -->
 
-## Unreleased
+## 0.15.9 — 2026-12-09
 
 - **New starter categories:** Pets, Furniture & Appliances, Taxes &
   Government, Financial (bank fees, insurance, professional services),
