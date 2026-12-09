@@ -224,7 +224,14 @@
     "voiceLogEmpty": "Aucune tentative vocale pour l’instant.",
     "voiceLogCopy": "Copier",
     "voiceLogCopied": "Copié",
-    "voiceLogClear": "Effacer"
+    "voiceLogClear": "Effacer",
+    "voiceClassicIntro": "Voix classique (test) : utilise la voix comme les premières versions, un seul outil de reconnaissance réutilisé à chaque essai et arrêté au premier résultat. Ne concerne que la voix dans Safari et l’app de l’écran d’accueil.",
+    "voiceClassicOn": "Voix classique : activée",
+    "voiceClassicOff": "Voix classique : désactivée",
+    "micTestIntro": "Test du micro : touchez Tester le micro et parlez ; la barre doit bouger. Essayez juste après que la voix a cessé de vous entendre. Le niveau le plus fort est noté dans le journal vocal.",
+    "micTest": "Tester le micro",
+    "micTestStop": "Arrêter le test",
+    "micTestFailed": "Impossible d’ouvrir le micro ({{error}})."
   },
   "deleteAccount": {
     "title": "Supprimer le compte",

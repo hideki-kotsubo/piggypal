@@ -202,7 +202,14 @@
     "voiceLogEmpty": "まだ音声入力の記録はありません。",
     "voiceLogCopy": "コピー",
     "voiceLogCopied": "コピーしました",
-    "voiceLogClear": "消去"
+    "voiceLogClear": "消去",
+    "voiceClassicIntro": "クラシック音声（テスト）：初期バージョンと同じ方法で音声入力を使います。1つの認識エンジンを毎回使い回し、最初の結果で止まります。Safari とホーム画面アプリの音声入力にだけ影響します。",
+    "voiceClassicOn": "クラシック音声：オン",
+    "voiceClassicOff": "クラシック音声：オフ",
+    "micTestIntro": "マイクテスト：「マイクをテスト」をタップして話すと、バーが動くはずです。音声入力が聞き取れなくなった直後に試してください。最大レベルは音声ログに記録されます。",
+    "micTest": "マイクをテスト",
+    "micTestStop": "テストを終了",
+    "micTestFailed": "マイクを開けませんでした（{{error}}）。"
   },
   "deleteAccount": {
     "title": "アカウントを削除",

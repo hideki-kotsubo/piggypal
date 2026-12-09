@@ -304,3 +304,65 @@ describe('iPhone PWA (WebKit) workarounds, docs/16 D340', () => {
     expect(h.onError).toHaveBeenCalledWith('no-speech');
   });
 });
+
+describe('classic voice (test switch, docs/16 D341)', () => {
+  beforeEach(() => {
+    const store = new Map<string, string>([['flowtab:voice-classic', '1']]);
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => store.set(k, v),
+      removeItem: (k: string) => store.delete(k),
+    });
+  });
+
+  it('reuses one recognizer, not continuous, stopping at the first result', async () => {
+    const { startSpeechInput } = await load();
+    script = (r) => r.say('first');
+    const a = handlers();
+    startSpeechInput(a);
+    script = (r) => r.say('second');
+    const b = handlers();
+    startSpeechInput(b);
+    expect(instances).toHaveLength(1);
+    expect(instances[0]!.continuous).toBe(false);
+    expect(instances[0]!.interimResults).toBe(false);
+    expect(a.onResult).toHaveBeenCalledWith('first');
+    expect(b.onResult).toHaveBeenCalledWith('second');
+    expect(b.onEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the recognizer after a try that heard nothing', async () => {
+    const { startSpeechInput } = await load();
+    script = () => {};
+    const a = handlers();
+    startSpeechInput(a);
+    vi.advanceTimersByTime(15_000);
+    expect(a.onError).toHaveBeenCalledWith('no-speech');
+    script = (r) => r.say('again');
+    const b = handlers();
+    startSpeechInput(b);
+    expect(instances).toHaveLength(1);
+    expect(b.onResult).toHaveBeenCalledWith('again');
+  });
+
+  it('takes a fresh recognizer when the reused one is still busy', async () => {
+    const { startSpeechInput } = await load();
+    script = () => {};
+    startSpeechInput(handlers());
+    script = (r) => {
+      if (r === instances[0]) throw new Error('InvalidStateError');
+      r.say('fresh');
+    };
+    const h = handlers();
+    startSpeechInput(h);
+    expect(instances).toHaveLength(2);
+    expect(h.onResult).toHaveBeenCalledWith('fresh');
+  });
+
+  it('is off unless switched on', async () => {
+    const { isClassicVoice, setClassicVoice } = await load();
+    expect(isClassicVoice()).toBe(true);
+    setClassicVoice(false);
+    expect(isClassicVoice()).toBe(false);
+  });
+});
