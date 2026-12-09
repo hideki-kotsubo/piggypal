@@ -16,6 +16,13 @@ How to write an entry (docs/59):
   and Play Store release notes.
 -->
 
+## Unreleased
+
+- **Voice works again on the next try.** After a recognized entry, a
+  Cancel or switching the voice language, voice could stay deaf until
+  the app was closed and reopened. Each try now starts fresh, and a try
+  that never hears anything gives up after 15 seconds on Android too.
+
 ## 0.15.10 — 2026-12-09
 
 - **Insights' 30-day chart follows your currency:** it shows the currency

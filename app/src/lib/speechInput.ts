@@ -66,39 +66,31 @@ export interface SpeechInputHandlers {
   onEnd?: () => void;
 }
 
-// One recognition object, reused for the life of the page rather than
-// constructed fresh per tap. Chrome ties the mic grant to the origin, so
-// this wouldn't matter there — but Safari (notably iOS) doesn't reliably
-// do that for SpeechRecognition specifically (unlike its getUserMedia
-// grant, which *is* remembered per-origin): in practice the permission
-// behaves as if it's scoped to the recognition instance, so a fresh
-// instance each tap looks like a never-before-seen consumer and gets
-// re-prompted every time. Reusing one instance is the standard mitigation.
-let sharedRecognition: SpeechRecognitionLike | null = null;
-
-function configuredRecognition(): SpeechRecognitionLike | null {
+// docs/16 D337 (supersedes D149's reuse): a fresh recognizer per tap.
+// D149 kept one instance for the life of the page so Safari wouldn't
+// re-ask for the mic, and only threw it away after a failed session. On
+// real devices (2026-12-09) a kept instance, after a success, a Cancel or
+// a language pause alike, could start "listening" and never answer again
+// until the app was restarted. A fresh instance can mean one more
+// permission prompt in the iPhone home-screen PWA; the iOS app's
+// permission is the app's own, so it doesn't ask again.
+function newRecognition(): SpeechRecognitionLike | null {
   const Ctor = getSpeechRecognitionCtor();
   if (!Ctor) return null;
-  const lang = currentSpeechTag();
-  // A new voice language gets a new instance: re-pointing a used one's
-  // `lang` left it hearing nothing on iPhone (2026-10-31: English, then
-  // Spanish or Japanese, never answered again). Same cost as any fresh
-  // instance — at most one more permission prompt.
-  const recognition = sharedRecognition && sharedRecognition.lang === lang ? sharedRecognition : new Ctor();
-  recognition.lang = lang;
+  const recognition = new Ctor();
+  recognition.lang = currentSpeechTag();
   recognition.interimResults = false;
   recognition.maxAlternatives = 1;
   return recognition;
 }
 
-// Real iPhone report (2026-10-16, home-screen PWA, XR and 12): after a
-// session that heard nothing, every later tap on the reused instance
-// started "listening" and never answered — no result, no error, no end.
-// So the reuse above only lasts while sessions succeed: a session that
-// ends without a result (nothing heard, an error, or the watchdog below)
-// throws its instance away, and the next tap starts a fresh one. A fresh
-// instance can mean one more permission prompt on iOS, which beats a
-// dead mic button. A cancel the user tapped keeps the instance.
+// The session listening right now, if any. A new one aborts it first:
+// WebKit runs one recognizer per page, and an old one still winding down
+// can hold it.
+let activeRecognition: SpeechRecognitionLike | null = null;
+
+// A session that never answers (no result, no error, no end) is given up
+// after this long.
 export const SESSION_TIMEOUT_MS = 15_000;
 
 // docs/16 D161 tried priming with a getUserMedia call before ever
@@ -123,20 +115,57 @@ function nativeErrorCode(err: unknown): string {
   return 'unknown';
 }
 
+// Whether a native session is listening right now: a new one stops it
+// first, so the plugin's recognizer isn't asked to start while busy.
+let nativeActive = false;
+
 function startNativeSpeech(handlers: SpeechInputHandlers): { stop: () => void; abort: () => void } {
+  const language = currentSpeechTag();
+  const log = startVoiceLog('native', language);
+  let settled = false;
   let aborted = false;
   let stopped = false;
-  let log: (event: string) => void = () => {};
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  // Same contract as the web path: exactly one onResult/onError, then
+  // onEnd. An aborted session only ends.
+  const finish = (error: string | null, transcript?: string) => {
+    if (settled) return;
+    settled = true;
+    clearTimeout(timer);
+    nativeActive = false;
+    if (!aborted) {
+      if (transcript) handlers.onResult(transcript);
+      // Stopped by the user before anything was heard: nothing to report.
+      else if (error) handlers.onError?.(error === 'no-speech' && stopped ? 'aborted' : error);
+    }
+    handlers.onEnd?.();
+  };
   void (async () => {
     try {
-      let permission = (await NativeSpeech.checkPermissions()).speechRecognition;
-      if (permission !== 'granted') permission = (await NativeSpeech.requestPermissions()).speechRecognition;
-      if (permission !== 'granted') {
-        handlers.onError?.('not-allowed');
-        return;
+      // Not awaited: the plugin never resolves stop() (its Android code
+      // doesn't), but it runs calls in order, so this still lands first.
+      if (nativeActive) {
+        log('stopped previous');
+        void NativeSpeech.stop().catch(() => {});
       }
-      const language = currentSpeechTag();
-      log = startVoiceLog('native', language);
+      let permission = (await NativeSpeech.checkPermissions()).speechRecognition;
+      log(`permission ${permission}`);
+      if (permission !== 'granted') {
+        permission = (await NativeSpeech.requestPermissions()).speechRecognition;
+        log(`permission ${permission}`);
+      }
+      if (permission !== 'granted') return finish('not-allowed');
+      if (aborted) return finish(null);
+      nativeActive = true;
+      // The plugin's start() only settles when Android's recognizer
+      // answers; one that never does would leave voice stuck until the
+      // app restarts. Counted from here, after any permission prompt.
+      timer = setTimeout(() => {
+        if (settled) return;
+        log('timeout');
+        finish('no-speech');
+        void NativeSpeech.stop().catch(() => {});
+      }, SESSION_TIMEOUT_MS);
       const { matches } = await NativeSpeech.start({
         language,
         maxResults: 1,
@@ -144,27 +173,26 @@ function startNativeSpeech(handlers: SpeechInputHandlers): { stop: () => void; a
         popup: false,
       });
       log(matches?.[0] ? 'result' : 'no match');
-      if (aborted) return;
-      if (matches?.[0]) handlers.onResult(matches[0]);
-      else handlers.onError?.(stopped ? 'aborted' : 'no-speech');
+      finish(matches?.[0] ? null : 'no-speech', matches?.[0]);
     } catch (err) {
       const code = nativeErrorCode(err);
-      log(`error ${code}`);
-      if (!aborted) handlers.onError?.(code === 'no-speech' && stopped ? 'aborted' : code);
-    } finally {
-      log('end');
-      handlers.onEnd?.();
+      // The plugin's own text, never what was said: it tells "busy" from
+      // "client error" from a missing language when code is 'unknown'.
+      log(`error ${code} (${err instanceof Error ? err.message : String(err)})`);
+      finish(code);
     }
   })();
   return {
     stop: () => {
       stopped = true;
-      void NativeSpeech.stop();
+      log('stop');
+      void NativeSpeech.stop().catch(() => {});
     },
     abort: () => {
       aborted = true;
       log('cancelled');
-      void NativeSpeech.stop();
+      void NativeSpeech.stop().catch(() => {});
+      finish(null);
     },
   };
 }
@@ -175,15 +203,21 @@ export function startSpeechInput(handlers: SpeechInputHandlers): { stop: () => v
 }
 
 function startWebSpeech(handlers: SpeechInputHandlers): { stop: () => void; abort: () => void } | null {
-  const previous = sharedRecognition;
-  let recognition = configuredRecognition();
+  const recognition = newRecognition();
   if (!recognition) return null;
   const log = startVoiceLog('web', recognition.lang);
-  log(recognition === previous ? 'reused' : 'new');
+  if (activeRecognition) {
+    log('aborted previous');
+    try {
+      activeRecognition.abort();
+    } catch {
+      // Already ended.
+    }
+  }
+  activeRecognition = recognition;
 
-  // One session per tap. Handlers on a reused instance are replaced by the
-  // next session's, and `settled` stops a discarded instance's late
-  // events from reaching the caller twice.
+  // `settled` keeps late events (an end after an error, an abort's own
+  // events) from reaching the caller twice.
   let settled = false;
   let gotResult = false;
   let userAborted = false;
@@ -193,65 +227,41 @@ function startWebSpeech(handlers: SpeechInputHandlers): { stop: () => void; abor
     if (settled) return;
     settled = true;
     clearTimeout(timer);
-    if (error) {
-      if (!(error === 'aborted' && userAborted) && sharedRecognition === recognition) sharedRecognition = null;
-      // Stopped by the user before anything was heard: nothing to report.
-      handlers.onError?.(error === 'no-speech' && userStopped ? 'aborted' : error);
-    }
+    if (activeRecognition === recognition) activeRecognition = null;
+    // Stopped by the user before anything was heard: nothing to report.
+    if (error) handlers.onError?.(error === 'no-speech' && userStopped ? 'aborted' : error);
     handlers.onEnd?.();
   };
-  const attach = (r: SpeechRecognitionLike) => {
-    for (const name of PROGRESS_EVENTS) r[`on${name}`] = () => log(name);
-    r.onresult = (event) => {
-      log('result');
-      if (settled) return;
-      gotResult = true;
-      // continuous is unset (false), which per spec should auto-stop the
-      // mic once a final result comes in — but several real
-      // implementations (notably Android Chrome) don't honor that and
-      // keep the mic open indefinitely, waiting for an explicit stop().
-      // Calling it here ourselves is what actually turns the mic off.
-      r.stop();
-      handlers.onResult(event.results[0]?.[0]?.transcript ?? '');
-      finish(null);
-    };
-    r.onerror = (event) => {
-      log(`error ${event.error}`);
-      finish(event.error);
-    };
-    r.onend = () => {
-      log('end');
-      finish(gotResult ? null : userAborted ? 'aborted' : 'no-speech');
-    };
+  for (const name of PROGRESS_EVENTS) recognition[`on${name}`] = () => log(name);
+  recognition.onresult = (event) => {
+    log('result');
+    if (settled) return;
+    gotResult = true;
+    // continuous is unset (false), which per spec should auto-stop the
+    // mic once a final result comes in — but several real
+    // implementations (notably Android Chrome) don't honor that and
+    // keep the mic open indefinitely, waiting for an explicit stop().
+    // Calling it here ourselves is what actually turns the mic off.
+    recognition.stop();
+    handlers.onResult(event.results[0]?.[0]?.transcript ?? '');
+    finish(null);
+  };
+  recognition.onerror = (event) => {
+    log(`error ${event.error}`);
+    finish(event.error);
+  };
+  recognition.onend = () => {
+    log('end');
+    finish(gotResult ? null : userAborted ? 'aborted' : 'no-speech');
   };
 
-  attach(recognition);
-  // Shared before start(): a session can end inside start() itself, and
-  // finish() only discards the instance it finds here.
-  sharedRecognition = recognition;
   try {
     recognition.start();
-  } catch {
-    // Reusing one instance is what stops the repeat mic prompt, but a
-    // fast abort-then-restart can race ahead of the previous session's
-    // `end` event, which throws InvalidStateError on an instance that
-    // thinks it's still active. Discard and retry on a fresh instance
-    // rather than leaving the tap dead.
-    // Detach first: its own pending `end` would otherwise land in this
-    // session's handlers and settle it before the fresh instance hears
-    // anything.
-    recognition.onresult = recognition.onerror = recognition.onend = null;
-    for (const name of PROGRESS_EVENTS) recognition[`on${name}`] = null;
-    log('start threw');
-    sharedRecognition = null;
-    recognition = configuredRecognition();
-    if (!recognition) return null;
-    log('new');
-    attach(recognition);
-    sharedRecognition = recognition;
-    recognition.start();
+  } catch (err) {
+    log(`start threw ${err instanceof Error ? err.name : ''}`.trim());
+    finish('unknown');
+    return null;
   }
-  const session = recognition;
   if (!settled) {
     timer = setTimeout(() => {
       if (settled) return;
@@ -259,9 +269,8 @@ function startWebSpeech(handlers: SpeechInputHandlers): { stop: () => void; abor
       // Report first: the abort below fires its own "aborted" event,
       // which must not pass for a cancel the user tapped.
       finish('no-speech');
-      if (sharedRecognition === session) sharedRecognition = null;
       try {
-        session.abort();
+        recognition.abort();
       } catch {
         // Already dead — the point is to stop waiting on it.
       }
@@ -269,12 +278,11 @@ function startWebSpeech(handlers: SpeechInputHandlers): { stop: () => void; abor
   }
 
   return {
-    // For "Stop" on the listening panel: ends listening but still
-    // delivers what was heard, if anything.
+    // Ends listening but still delivers what was heard, if anything.
     stop: () => {
       userStopped = true;
       log('stop');
-      session.stop();
+      recognition.stop();
     },
     // For the user bailing out mid-recording: abort() cuts the mic
     // immediately and discards whatever's been captured so far, unlike
@@ -283,7 +291,7 @@ function startWebSpeech(handlers: SpeechInputHandlers): { stop: () => void; abor
     abort: () => {
       userAborted = true;
       log('cancelled');
-      session.abort();
+      recognition.abort();
     },
   };
 }
