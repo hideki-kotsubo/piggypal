@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accountMonthFlow, categoryMonthTotals, currentMonthKey } from './activity';
+import { accountMonthFlow, accountMonthTransfers, categoryMonthTotals, currentMonthKey } from './activity';
 import type { Transaction, TransactionSplit } from './types';
 
 function tx(overrides: Partial<Transaction>): Transaction {
@@ -123,5 +123,22 @@ describe('categoryMonthTotals', () => {
       '2026-10',
     );
     expect(totals.size).toBe(0);
+  });
+});
+
+// docs/82 T-D9
+describe('accountMonthTransfers', () => {
+  const base = {
+    note: null, source: 'manual' as const, importSourceId: null, createdByUserId: 'u', privateToProfileId: null, deletedAt: null, updatedAt: '',
+  };
+  const transfers = [
+    { ...base, id: 'a', fromAccountId: 'chq', fromAmountCents: 500, fromCurrency: 'CAD', toAccountId: 'card', toAmountCents: 500, toCurrency: 'CAD', occurredAt: '2026-12-02T10:00:00' },
+    { ...base, id: 'b', fromAccountId: 'wise', fromAmountCents: 100, fromCurrency: 'CAD', toAccountId: 'chq', toAmountCents: 100, toCurrency: 'CAD', occurredAt: '2026-12-03T10:00:00' },
+    { ...base, id: 'c', fromAccountId: 'chq', fromAmountCents: 900, fromCurrency: 'CAD', toAccountId: 'card', toAmountCents: 900, toCurrency: 'CAD', occurredAt: '2026-11-30T10:00:00' },
+  ];
+  it('splits one account’s transfers into in and out for the month', () => {
+    expect(accountMonthTransfers(transfers, 'chq', '2026-12')).toEqual([{ currency: 'CAD', inCents: 100, outCents: 500 }]);
+    expect(accountMonthTransfers(transfers, 'card', '2026-12')).toEqual([{ currency: 'CAD', inCents: 500, outCents: 0 }]);
+    expect(accountMonthTransfers(transfers, 'other', '2026-12')).toEqual([]);
   });
 });

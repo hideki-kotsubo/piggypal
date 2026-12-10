@@ -1,4 +1,4 @@
-import type { Transaction, TransactionSplit } from './types';
+import type { Transaction, TransactionSplit, Transfer } from './types';
 
 // docs/79 — "this month" figures for the account page (D309) and the
 // Categories tree (C1). Pure, so they're unit-testable like balances.ts.
@@ -41,6 +41,25 @@ export function accountMonthFlow(
     if (s.accountId !== accountId) continue;
     const parent = inMonth.get(s.transactionId);
     if (parent) add(parent.currency, s.amountCents);
+  }
+  return [...flows.values()];
+}
+
+// docs/82 T-D9 — transfers into and out of one account in a month, kept
+// apart from accountMonthFlow so the account page doesn't show moving
+// money between the user's own accounts as income or spending. Callers
+// pass active (non-deleted) transfers.
+export function accountMonthTransfers(transfers: Transfer[], accountId: string, monthKey: string): Flow[] {
+  const flows = new Map<string, Flow>();
+  const get = (currency: string) => {
+    const f = flows.get(currency) ?? { currency, inCents: 0, outCents: 0 };
+    flows.set(currency, f);
+    return f;
+  };
+  for (const tr of transfers) {
+    if (!tr.occurredAt.startsWith(monthKey)) continue;
+    if (tr.fromAccountId === accountId && tr.fromAmountCents > 0) get(tr.fromCurrency).outCents += tr.fromAmountCents;
+    if (tr.toAccountId === accountId && tr.toAmountCents > 0) get(tr.toCurrency).inCents += tr.toAmountCents;
   }
   return [...flows.values()];
 }

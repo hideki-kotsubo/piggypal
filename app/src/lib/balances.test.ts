@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { computeBalances } from './balances';
-import type { Transaction, TransactionSplit } from './types';
+import type { Transaction, TransactionSplit, Transfer } from './types';
 
 function tx(overrides: Partial<Transaction>): Transaction {
   return {
@@ -85,5 +85,52 @@ describe('computeBalances', () => {
         { currency: 'BRL', cents: -2000 },
       ]),
     );
+  });
+});
+
+// docs/82 T-D9
+function transfer(overrides: Partial<Transfer>): Transfer {
+  return {
+    id: 'tr-1',
+    fromAccountId: 'a-1',
+    fromAmountCents: 50000,
+    fromCurrency: 'CAD',
+    toAccountId: 'a-2',
+    toAmountCents: 50000,
+    toCurrency: 'CAD',
+    occurredAt: '2026-12-10T09:00:00',
+    note: null,
+    source: 'manual',
+    importSourceId: null,
+    createdByUserId: 'u-1',
+    privateToProfileId: null,
+    deletedAt: null,
+    updatedAt: '2026-12-10T09:00:00',
+    ...overrides,
+  };
+}
+
+describe('computeBalances with transfers', () => {
+  it('takes the amount off the from account and adds it to the to account', () => {
+    const transfers = [transfer({})];
+    expect(computeBalances([], [], 'a-1', transfers)).toEqual([{ currency: 'CAD', cents: -50000 }]);
+    expect(computeBalances([], [], 'a-2', transfers)).toEqual([{ currency: 'CAD', cents: 50000 }]);
+  });
+
+  it('keeps each side in its own currency (never converts)', () => {
+    const transfers = [transfer({ toAccountId: 'a-3', toAmountCents: 1_850_000, toCurrency: 'BRL' })];
+    expect(computeBalances([], [], 'a-1', transfers)).toEqual([{ currency: 'CAD', cents: -50000 }]);
+    expect(computeBalances([], [], 'a-3', transfers)).toEqual([{ currency: 'BRL', cents: 1_850_000 }]);
+  });
+
+  it('pays off a credit card without counting as spending twice', () => {
+    const purchase = tx({ id: 't-card', accountId: 'card', amountCents: -12000 });
+    const payment = transfer({ fromAccountId: 'chq', toAccountId: 'card', fromAmountCents: 12000, toAmountCents: 12000 });
+    expect(computeBalances([purchase], [], 'card', [payment])).toEqual([{ currency: 'CAD', cents: 0 }]);
+    expect(computeBalances([purchase], [], 'chq', [payment])).toEqual([{ currency: 'CAD', cents: -12000 }]);
+  });
+
+  it('ignores transfers between other accounts', () => {
+    expect(computeBalances([], [], 'a-9', [transfer({})])).toEqual([]);
   });
 });

@@ -127,6 +127,27 @@ export interface TransactionSplit {
   updatedAt: string; // docs/46 D170 — see Account.updatedAt
 }
 
+// docs/82 D337 — money moved between two of the user's own accounts. One
+// row, two sides; amounts positive, the side gives the direction. Own
+// table, never a Transaction, so spending code can't count it.
+export interface Transfer {
+  id: string;
+  fromAccountId: string;
+  fromAmountCents: number; // >= 0 (0 only while a blank record is typed)
+  fromCurrency: string;
+  toAccountId: string;
+  toAmountCents: number; // >= 0; equal to fromAmountCents when currencies match (T-D6)
+  toCurrency: string;
+  occurredAt: string; // local "YYYY-MM-DDTHH:MM:SS", like Transaction.occurredAt
+  note: string | null;
+  source: 'manual' | 'import';
+  importSourceId: string | null;
+  createdByUserId: string;
+  privateToProfileId: string | null; // docs/77
+  deletedAt: string | null;
+  updatedAt: string;
+}
+
 export interface Budget {
   id: string;
   categoryId: string;
@@ -163,6 +184,8 @@ export interface PeerDataset {
   // docs/57 — optional so a peer still running a pre-docs/57 build (no
   // such field in its payload) still merges cleanly.
   scheduledPayments?: ScheduledPayment[];
+  // docs/82 — optional for the same reason.
+  transfers?: Transfer[];
 }
 
 // docs/48 D175 — one row per real person sharing this account. `id` is
@@ -207,6 +230,7 @@ export interface MergeSummary {
   transactionsAdded: number;
   transactionSplitsAdded: number;
   scheduledPaymentsAdded: number;
+  transfersAdded: number; // docs/82
   budgetsAdded: number;
   budgetsUpdated: number;
 }

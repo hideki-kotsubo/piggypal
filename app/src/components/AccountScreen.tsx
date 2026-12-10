@@ -5,7 +5,9 @@ import { useStore } from '../lib/store';
 import { accountName } from '../lib/starterLabels';
 import { accountLabel, formatAmount, formatOccurrenceDate, groupByDay, kindLabel, transactionTitle } from '../lib/format';
 import { hasHousehold, personLabel, useHouseholdPeers } from '../lib/household';
-import { accountMonthFlow, currentMonthKey } from '../lib/activity';
+import { accountMonthFlow, accountMonthTransfers, currentMonthKey } from '../lib/activity';
+import { mergeEntries } from '../lib/transferList';
+import { TransferRow } from './TransferRow';
 import { accountShares } from '../lib/filterTransactions';
 import { dueOccurrences, postedKeys, todayLocal, upcomingOccurrences } from '../lib/schedules';
 import { AccountForm } from './AccountForm';
@@ -43,6 +45,9 @@ export function AccountScreen() {
   const balances = store.balancesFor(account.id);
   const active = store.transactions.filter((tx) => !tx.deletedAt);
   const flows = accountMonthFlow(active, store.transactionSplits, account.id, currentMonthKey());
+  // docs/82 T-D9 — transfers on their own line, never as in/out above.
+  const activeTransfers = store.transfers.filter((tr) => !tr.deletedAt);
+  const transferFlows = accountMonthTransfers(activeTransfers, account.id, currentMonthKey());
   const owner = hasHousehold(peers)
     ? account.ownerUserId
       ? personLabel(account.ownerUserId, peers, store.profiles)
@@ -60,10 +65,10 @@ export function AccountScreen() {
 
   // docs/50 — a split purchase shows here with this account's own leg.
   const legs = accountShares(store.transactionSplits, account.id);
-  const recent = active
-    .filter((tx) => tx.accountId === account.id || legs.has(tx.id))
-    .sort((a, b) => (a.occurredAt < b.occurredAt ? 1 : -1))
-    .slice(0, RECENT_COUNT);
+  const recent = mergeEntries(
+    active.filter((tx) => tx.accountId === account.id || legs.has(tx.id)),
+    activeTransfers.filter((tr) => tr.fromAccountId === account.id || tr.toAccountId === account.id),
+  ).slice(0, RECENT_COUNT);
 
   function restore() {
     if (!account || !window.confirm(t('accounts.restoreConfirm', { name: accountLabel(account) }))) return;
@@ -109,7 +114,7 @@ export function AccountScreen() {
       </section>
 
       <div className="section-label">{t('accounts.thisMonth')}</div>
-      {flows.length === 0 ? (
+      {flows.length === 0 && transferFlows.length === 0 ? (
         <p className="empty-note">{t('accounts.noActivityMonth')}</p>
       ) : (
         <div className="flow-grid">
@@ -123,6 +128,22 @@ export function AccountScreen() {
                 <span className="flow-label">{t('accounts.moneyOut', { currency: f.currency })}</span>
                 <span className="flow-amount">{formatAmount(-f.outCents, f.currency)}</span>
               </div>
+            </Fragment>
+          ))}
+          {transferFlows.map((f) => (
+            <Fragment key={`transfer-${f.currency}`}>
+              {f.inCents > 0 && (
+                <div className="flow-tile">
+                  <span className="flow-label">{t('transfer.in', { currency: f.currency })}</span>
+                  <span className="flow-amount">{formatAmount(f.inCents, f.currency)}</span>
+                </div>
+              )}
+              {f.outCents > 0 && (
+                <div className="flow-tile">
+                  <span className="flow-label">{t('transfer.out', { currency: f.currency })}</span>
+                  <span className="flow-amount">{formatAmount(-f.outCents, f.currency)}</span>
+                </div>
+              )}
             </Fragment>
           ))}
         </div>
@@ -172,7 +193,9 @@ export function AccountScreen() {
                 <span>{group.label}</span>
               </div>
               <div className="day-card">
-                {group.items.map((tx) => {
+                {group.items.map((entry) => {
+                  if (entry.kind === 'transfer') return <TransferRow key={entry.id} transfer={entry.transfer} accountId={account.id} />;
+                  const tx = entry.tx;
                   const category = store.categories.find((c) => c.id === tx.categoryId);
                   const leg = legs.get(tx.id);
                   const amount = leg ?? tx.amountCents;

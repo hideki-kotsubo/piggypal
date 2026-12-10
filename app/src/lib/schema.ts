@@ -113,6 +113,28 @@ const transaction_splits = new Table(
   { indexes: { by_transaction: ['transaction_id'], by_account: ['account_id'] } },
 );
 
+// docs/82 D337 — transfers between own accounts. Own table, not a kind of
+// transaction (see db/schema.sql).
+const transfers = new Table(
+  {
+    from_account_id: column.text,
+    from_amount_cents: column.integer,
+    from_currency: column.text,
+    to_account_id: column.text,
+    to_amount_cents: column.integer,
+    to_currency: column.text,
+    occurred_at: column.text,
+    note: column.text,
+    source: column.text, // manual | import
+    import_source_id: column.text,
+    created_by_user_id: column.text,
+    private_to_profile_id: column.text,
+    deleted_at: column.text,
+    updated_at: column.text,
+  },
+  { indexes: { by_from: ['from_account_id'], by_to: ['to_account_id'] } },
+);
+
 const budgets = new Table(
   {
     category_id: column.text,
@@ -161,6 +183,7 @@ export const AppSchema = new Schema({
   categories,
   transactions,
   transaction_splits,
+  transfers,
   scheduled_payments,
   budgets,
   category_keywords,

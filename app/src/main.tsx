@@ -14,6 +14,7 @@ import App from './App.tsx'
 import { StoreProvider } from './lib/store'
 import { TransactionList } from './components/TransactionList'
 import { TransactionScreen } from './components/TransactionScreen'
+import { TransferScreen } from './components/TransferScreen'
 import { DuplicateTransactionsScreen } from './components/DuplicateTransactionsScreen'
 import { ImportScreen } from './components/ImportScreen'
 import { InboxScreen } from './components/InboxScreen'
@@ -64,6 +65,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/transactions/duplicates" element={<DuplicateTransactionsScreen />} />
             <Route path="/transactions" element={<SplitLayout list={<TransactionList />} base="/transactions" emptyKey="split.transaction" />}>
               <Route path=":id" element={<TransactionScreen />} />
+              <Route path="transfers/:id" element={<TransferScreen />} />
             </Route>
             <Route path="/inbox" element={<SplitLayout list={<InboxScreen />} base="/inbox" emptyKey="split.inbox" />}>
               <Route path=":id" element={<TransactionScreen />} />

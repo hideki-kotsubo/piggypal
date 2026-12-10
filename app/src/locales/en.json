@@ -842,5 +842,26 @@
       "fromTransactions": "From what’s in it",
       "sameAsOther": "Looks like another name in this file"
     }
+  },
+  "recordKind": {
+    "label": "Record type",
+    "expense": "Expense",
+    "income": "Income",
+    "transfer": "Transfer"
+  },
+  "transfer": {
+    "label": "Transfer",
+    "title": "Transfer",
+    "missing": "This transfer was deleted or doesn't exist.",
+    "from": "From",
+    "to": "To",
+    "swap": "Swap",
+    "received": "Received: {{amount}}",
+    "next": "OK",
+    "crossCurrencyHint": "Different currencies: type what left and what arrived. The difference is the exchange cost.",
+    "delete": "Delete transfer",
+    "confirmDelete": "Delete this transfer? This can't be undone from here.",
+    "in": "Transfers in · {{currency}}",
+    "out": "Transfers out · {{currency}}"
   }
 }

@@ -191,6 +191,34 @@ create table transaction_splits (
   updated_at     timestamptz not null default now()
 );
 
+-- docs/82 D337 — transfers between the user's own accounts. Own table, not
+-- a kind of transaction, so spending code never sees them. Amounts positive,
+-- the side gives the direction; each side its own currency (docs/10).
+-- Fees are separate expenses (D338).
+create table transfers (
+  id                     uuid primary key,
+  user_id                uuid not null,
+  from_account_id        uuid not null references accounts(id),
+  from_amount_cents      bigint not null check (from_amount_cents >= 0),
+  from_currency          char(3) not null,
+  to_account_id          uuid not null references accounts(id),
+  to_amount_cents        bigint not null check (to_amount_cents >= 0),
+  to_currency            char(3) not null,
+  occurred_at            timestamp not null,
+  note                   text,
+  source                 text not null default 'manual',  -- manual | import
+  import_source_id       text,
+  created_by_user_id     uuid not null,
+  private_to_profile_id  uuid,
+  deleted_at             timestamptz,
+  created_at             timestamptz not null default now(),
+  updated_at             timestamptz not null default now(),
+  check (from_account_id <> to_account_id),
+  -- T-D6: same currency on both sides means one amount.
+  check (from_currency <> to_currency or from_amount_cents = to_amount_cents)
+);
+
+
 create table budgets (
   id           uuid primary key,
   user_id      uuid not null,
@@ -282,6 +310,10 @@ create index on transactions (user_id, occurred_at desc);
 create index on transactions (user_id, category_id, occurred_at);
 create index on transaction_splits (user_id, transaction_id);
 create index on transaction_splits (user_id, account_id);
+create index on transfers (user_id, occurred_at desc);
+create index on transfers (from_account_id);
+create index on transfers (to_account_id);
+create index on transfers (private_to_profile_id) where private_to_profile_id is not null;
 create index on budgets      (user_id, month);
 create index on scheduled_payments (user_id);
 create index on transactions (schedule_id) where schedule_id is not null;
@@ -433,4 +465,5 @@ insert into schema_migrations (filename) values
   ('2026-10-15-deleted-accounts.sql'),
   ('2026-10-26-private-records.sql'),
   ('2026-10-27-pin-recovery.sql'),
-  ('2026-11-10-account-owner.sql');
+  ('2026-11-10-account-owner.sql'),
+  ('2026-12-10-transfers.sql');

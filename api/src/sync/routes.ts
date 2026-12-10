@@ -77,6 +77,23 @@ const TABLE_COLUMNS: Record<string, readonly string[]> = {
   // fixed slug (see COMPOSITE_KEY_TABLES's own comment for why that
   // distinction matters).
   transaction_splits: ['transaction_id', 'account_id', 'amount_cents'],
+  // docs/82 D337 — transfers between own accounts, one row, two sides.
+  // Bare-id table like transactions. "Only me" checked by privateGuard().
+  transfers: [
+    'from_account_id',
+    'from_amount_cents',
+    'from_currency',
+    'to_account_id',
+    'to_amount_cents',
+    'to_currency',
+    'occurred_at',
+    'note',
+    'source',
+    'import_source_id',
+    'created_by_user_id',
+    'private_to_profile_id',
+    'deleted_at',
+  ],
   budgets: ['category_id', 'month', 'currency', 'amount_cents'],
   category_keywords: ['category_id', 'keyword', 'hits'],
   // docs/48 D175/D176 — profiles.id/devices.id are client-generated
@@ -121,6 +138,8 @@ const COLUMN_DEFAULTS: Record<string, unknown> = { sort_order: 0 };
 // the whole batch, which left a stuck device retrying the same bad op
 // forever (found from a real report: `occurred_at` written as bare
 // "THH:MM:00" by a native date-input quirk in TransactionEditForm.tsx).
+const isCents = (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v >= 0;
+const isCurrency = (v: unknown) => typeof v === 'string' && /^[A-Z]{3}$/.test(v);
 const isDate = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const COLUMN_VALIDATORS: Record<string, (value: unknown) => boolean> = {
   occurred_at: (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(v),
@@ -128,6 +147,12 @@ const COLUMN_VALIDATORS: Record<string, (value: unknown) => boolean> = {
   anchor_date: isDate,
   end_date: (v) => v === null || v === undefined || isDate(v),
   occurrence_date: (v) => v === null || v === undefined || isDate(v),
+  // docs/82 — a transfer's sides: whole cents, zero or more (zero while a
+  // blank record is being typed), ISO currency codes.
+  from_amount_cents: isCents,
+  to_amount_cents: isCents,
+  from_currency: isCurrency,
+  to_currency: isCurrency,
 };
 
 function coerce(column: string, value: unknown): unknown {
@@ -147,7 +172,10 @@ async function refGuarded<T>(client: PoolClient, run: () => Promise<T>): Promise
     await client.query('RELEASE SAVEPOINT op');
     return r;
   } catch (err) {
-    if ((err as { code?: string }).code !== '23503') throw err;
+    // 23503 = foreign key, 23514 = check constraint (docs/82: a transfer
+    // whose two sides are the same account).
+    const code = (err as { code?: string }).code;
+    if (code !== '23503' && code !== '23514') throw err;
     await client.query('ROLLBACK TO SAVEPOINT op');
     return null;
   }
@@ -201,10 +229,13 @@ async function privateGuard(client: PoolClient, userId: string, profileId: strin
     if (owner && !profileId) return 'hold';
     return owner && owner !== profileId ? 'private-to-another-profile' : null;
   }
-  if (op.table !== 'transactions') return null;
+  // docs/82 — transfers follow the same rules as transactions. The table
+  // name comes from this fixed pair, never from the payload as such.
+  if (op.table !== 'transactions' && op.table !== 'transfers') return null;
+  const table = op.table === 'transfers' ? 'transfers' : 'transactions';
 
   const existing = await client.query<{ private_to_profile_id: string | null; created_by_user_id: string }>(
-    'SELECT private_to_profile_id, created_by_user_id FROM transactions WHERE id = $1 AND user_id = $2',
+    `SELECT private_to_profile_id, created_by_user_id FROM ${table} WHERE id = $1 AND user_id = $2`,
     [op.id, userId],
   );
   const current = existing.rows[0];
@@ -278,7 +309,14 @@ syncRouter.post('/upload', requireAccessToken, async (req: AuthedRequest, res) =
   // both a DELETE and a PUT/PATCH — "split" resolutions delete the old id
   // and reinsert under a brand-new one, "merge" resolutions delete the
   // losing id with no reinsert at all.
-  const orderedOps = [...ops.filter((op) => op.op !== 'DELETE'), ...ops.filter((op) => op.op === 'DELETE')];
+  // Among the DELETEs, rows that point at others go first (docs/82: an
+  // account merge deletes the old account, then a transfer between the two
+  // merged accounts; the transfer must go before the account it points at).
+  // Stable within each rank, so queue order still holds otherwise.
+  const deletes = ops.filter((op) => op.op === 'DELETE');
+  const deleteRank = (t: string) => (t === 'transfers' || t === 'transaction_splits' ? 0 : t === 'transactions' ? 1 : 2);
+  deletes.sort((a, b) => deleteRank(a.table) - deleteRank(b.table));
+  const orderedOps = [...ops.filter((op) => op.op !== 'DELETE'), ...deletes];
   const result: UploadResult = { applied: [], skipped: [] };
   let current: SyncOp | undefined;
 

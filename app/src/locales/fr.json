@@ -872,5 +872,26 @@
       "fromTransactions": "D’après son contenu",
       "sameAsOther": "Ressemble à un autre nom du fichier"
     }
+  },
+  "recordKind": {
+    "label": "Type d’opération",
+    "expense": "Dépense",
+    "income": "Revenu",
+    "transfer": "Virement"
+  },
+  "transfer": {
+    "label": "Virement",
+    "title": "Virement",
+    "missing": "Ce virement a été supprimé ou n’existe pas.",
+    "from": "De",
+    "to": "Vers",
+    "swap": "Inverser",
+    "received": "Reçu : {{amount}}",
+    "next": "OK",
+    "crossCurrencyHint": "Devises différentes : indiquez ce qui est parti et ce qui est arrivé. L’écart est le coût du change.",
+    "delete": "Supprimer le virement",
+    "confirmDelete": "Supprimer ce virement ? Impossible d’annuler depuis ici.",
+    "in": "Virements reçus · {{currency}}",
+    "out": "Virements envoyés · {{currency}}"
   }
 }

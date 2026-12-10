@@ -10,7 +10,7 @@ import { computeBalances } from './balances';
 import type { AccountRewrite, CategoryRewrite } from './mergeMatch';
 import type { ImportBatch } from './importPlan';
 import { effectiveDeviceLabel } from './settings';
-import type { Account, AccountKind, ApiProfileField, Budget, Category, CategoryKeyword, Device, MergeSummary, PeerDataset, Profile, ScheduledPayment, Transaction, TransactionSplit } from './types';
+import type { Account, AccountKind, ApiProfileField, Budget, Category, CategoryKeyword, Device, MergeSummary, PeerDataset, Profile, ScheduledPayment, Transaction, TransactionSplit, Transfer } from './types';
 import {
   addDays,
   dueOccurrences,
@@ -158,6 +158,44 @@ function rowToTransactionSplit(r: TransactionSplitRow): TransactionSplit {
     transactionId: r.transaction_id,
     accountId: r.account_id,
     amountCents: centsFromRow(r.amount_cents),
+    updatedAt: r.updated_at ?? NEVER_UPDATED,
+  };
+}
+
+// docs/82 D337 — a transfer between own accounts.
+interface TransferRow {
+  id: string;
+  from_account_id: string;
+  from_amount_cents: number | bigint;
+  from_currency: string;
+  to_account_id: string;
+  to_amount_cents: number | bigint;
+  to_currency: string;
+  occurred_at: string;
+  note: string | null;
+  source: string | null;
+  import_source_id: string | null;
+  created_by_user_id: string;
+  private_to_profile_id: string | null;
+  deleted_at: string | null;
+  updated_at: string | null;
+}
+function rowToTransfer(r: TransferRow): Transfer {
+  return {
+    id: r.id,
+    fromAccountId: r.from_account_id,
+    fromAmountCents: centsFromRow(r.from_amount_cents),
+    fromCurrency: r.from_currency,
+    toAccountId: r.to_account_id,
+    toAmountCents: centsFromRow(r.to_amount_cents),
+    toCurrency: r.to_currency,
+    occurredAt: r.occurred_at,
+    note: r.note ?? null,
+    source: r.source === 'import' ? 'import' : 'manual',
+    importSourceId: r.import_source_id ?? null,
+    createdByUserId: r.created_by_user_id,
+    privateToProfileId: r.private_to_profile_id ?? null,
+    deletedAt: r.deleted_at ?? null,
     updatedAt: r.updated_at ?? NEVER_UPDATED,
   };
 }
@@ -332,6 +370,24 @@ const TRANSACTION_COLUMNS: Record<keyof Transaction, string> = {
   updatedAt: 'updated_at',
 };
 
+const TRANSFER_COLUMNS: Record<keyof Transfer, string> = {
+  id: 'id',
+  fromAccountId: 'from_account_id',
+  fromAmountCents: 'from_amount_cents',
+  fromCurrency: 'from_currency',
+  toAccountId: 'to_account_id',
+  toAmountCents: 'to_amount_cents',
+  toCurrency: 'to_currency',
+  occurredAt: 'occurred_at',
+  note: 'note',
+  source: 'source',
+  importSourceId: 'import_source_id',
+  createdByUserId: 'created_by_user_id',
+  privateToProfileId: 'private_to_profile_id',
+  deletedAt: 'deleted_at',
+  updatedAt: 'updated_at',
+};
+
 const SCHEDULED_PAYMENT_COLUMNS: Record<keyof ScheduledPayment, string> = {
   id: 'id',
   name: 'name',
@@ -387,6 +443,7 @@ async function rewriteOwnerIdentity(tx: SqliteTransaction, oldId: string, newId:
   await tx.execute('UPDATE transactions SET paid_by_user_id = ?, updated_at = ? WHERE paid_by_user_id = ?', [newId, now, oldId]);
   await tx.execute('UPDATE transactions SET created_by_user_id = ?, updated_at = ? WHERE created_by_user_id = ?', [newId, now, oldId]);
   await tx.execute('UPDATE scheduled_payments SET paid_by_user_id = ?, updated_at = ? WHERE paid_by_user_id = ?', [newId, now, oldId]);
+  await tx.execute('UPDATE transfers SET created_by_user_id = ?, updated_at = ? WHERE created_by_user_id = ?', [newId, now, oldId]);
   setLocalUserId(newId);
 }
 
@@ -404,6 +461,18 @@ async function cascadeCategoryReferences(tx: SqliteTransaction, oldId: string, n
 async function cascadeAccountReferences(tx: SqliteTransaction, oldId: string, newId: string): Promise<void> {
   await tx.execute('UPDATE transactions SET account_id = ? WHERE account_id = ?', [newId, oldId]);
   await tx.execute('UPDATE scheduled_payments SET account_id = ? WHERE account_id = ?', [newId, oldId]);
+
+  // docs/82 — transfer sides too. A transfer between the two accounts being
+  // merged moved money from an account to itself: nothing happened, and the
+  // table refuses from = to, so it is removed (a real DELETE, which also
+  // lets the old account's DELETE pass the server's foreign key).
+  await tx.execute(
+    'DELETE FROM transfers WHERE (from_account_id = ? AND to_account_id = ?) OR (from_account_id = ? AND to_account_id = ?)',
+    [oldId, newId, newId, oldId],
+  );
+  const nowTr = nowUtc();
+  await tx.execute('UPDATE transfers SET from_account_id = ?, updated_at = ? WHERE from_account_id = ?', [newId, nowTr, oldId]);
+  await tx.execute('UPDATE transfers SET to_account_id = ?, updated_at = ? WHERE to_account_id = ?', [newId, nowTr, oldId]);
 
   // docs/50 split legs too — left out before 2026-11-25, which left legs
   // on a deleted account (the api refused the account's DELETE on
@@ -465,6 +534,15 @@ async function insertTransactionRow(tx: Pick<SqliteTransaction, 'execute'>, t: T
     `INSERT INTO transactions (id, account_id, category_id, amount_cents, currency, occurred_at, note, merchant, source, ai_raw, deleted_at, paid_by_user_id, created_by_user_id, schedule_id, occurrence_date, private_to_profile_id, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [t.id, t.accountId, t.categoryId, t.amountCents, t.currency, t.occurredAt, t.note, t.merchant, t.source, t.aiRaw, t.deletedAt, t.paidByUserId, t.createdByUserId, t.scheduleId, t.occurrenceDate, t.privateToProfileId ?? null, t.updatedAt],
+  );
+}
+
+// docs/82 — same, for transfers.
+async function insertTransferRow(tx: Pick<SqliteTransaction, 'execute'>, t: Transfer): Promise<void> {
+  await tx.execute(
+    `INSERT INTO transfers (id, from_account_id, from_amount_cents, from_currency, to_account_id, to_amount_cents, to_currency, occurred_at, note, source, import_source_id, created_by_user_id, private_to_profile_id, deleted_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [t.id, t.fromAccountId, t.fromAmountCents, t.fromCurrency, t.toAccountId, t.toAmountCents, t.toCurrency, t.occurredAt, t.note, t.source, t.importSourceId, t.createdByUserId, t.privateToProfileId, t.deletedAt, t.updatedAt],
   );
 }
 
@@ -640,6 +718,7 @@ interface StoreState {
   categories: Category[];
   transactions: Transaction[];
   transactionSplits: TransactionSplit[];
+  transfers: Transfer[]; // docs/82
   scheduledPayments: ScheduledPayment[];
   budgets: Budget[];
   categoryKeywords: CategoryKeyword[];
@@ -680,6 +759,16 @@ interface StoreApi extends StoreState {
   // docs/57 — scheduled payments. Rules are never hard-deleted (archive
   // via updateScheduledPayment), so posted transactions' schedule_id
   // always resolves.
+  // docs/82 — transfers between own accounts. Soft delete like transactions.
+  addTransfer: (transfer: Transfer) => void;
+  updateTransfer: (transferId: string, patch: Partial<Transfer>) => void;
+  deleteTransfer: (transferId: string) => void;
+  // D339 — turn a transaction into a transfer (and back). Atomic: the new
+  // row is written and the old one soft-deleted in one write. Return the
+  // new row's id, or null when it can't be done (a split purchase, or no
+  // second account to move money to).
+  transactionToTransfer: (transactionId: string) => Promise<string | null>;
+  transferToTransaction: (transferId: string, direction?: 'expense' | 'income') => Promise<string | null>;
   addScheduledPayment: (rule: ScheduledPayment) => void;
   updateScheduledPayment: (ruleId: string, patch: Partial<ScheduledPayment>) => void;
   // D210 "change this and future" for timing changes on a rule that
@@ -828,6 +917,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     categories: [],
     transactions: [],
     transactionSplits: [],
+    transfers: [],
     scheduledPayments: [],
     budgets: [],
     categoryKeywords: [],
@@ -858,6 +948,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           'categories',
           'transactions',
           'transactionSplits',
+          'transfers',
           'scheduledPayments',
           'budgets',
           'categoryKeywords',
@@ -942,6 +1033,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             onError: (err) => {
               console.error('flowtab: transaction_splits watch failed', err);
               markFirstLoad('transactionSplits');
+            },
+          },
+          { signal: controller.signal, triggerImmediate: true },
+        );
+        db.watch(
+          'SELECT * FROM transfers ORDER BY occurred_at DESC',
+          [],
+          {
+            onResult: (r) => {
+              setState((s) => ({ ...s, transfers: r.rows?._array.map(rowToTransfer) ?? [] }));
+              markFirstLoad('transfers');
+            },
+            onError: (err) => {
+              console.error('flowtab: transfers watch failed', err);
+              markFirstLoad('transfers');
             },
           },
           { signal: controller.signal, triggerImmediate: true },
@@ -1086,6 +1192,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       [...state.transactions]
         .filter((t) => !t.deletedAt)
         .sort((a, b) => (a.occurredAt < b.occurredAt ? 1 : -1));
+    const activeTransfers = () => state.transfers.filter((t) => !t.deletedAt);
 
     // docs/50: an account used only through split legs (never as a plain
     // transaction's own accountId) still counts here — otherwise it'd
@@ -1099,6 +1206,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       for (const s of state.transactionSplits) {
         if (!activeIds.has(s.transactionId)) continue;
         counts.set(s.accountId, (counts.get(s.accountId) ?? 0) + 1);
+      }
+      for (const tr of activeTransfers()) {
+        counts.set(tr.fromAccountId, (counts.get(tr.fromAccountId) ?? 0) + 1);
+        counts.set(tr.toAccountId, (counts.get(tr.toAccountId) ?? 0) + 1);
       }
       return [...state.accounts]
         .filter((a) => !a.archived)
@@ -1155,6 +1266,94 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           nowUtc(),
           transactionId,
         ]);
+      },
+
+      addTransfer(transfer) {
+        void insertTransferRow(db, transfer);
+      },
+
+      updateTransfer(transferId, patch) {
+        const entries = (Object.entries(patch) as [keyof Transfer, unknown][]).filter(([k]) => k !== 'updatedAt' && k !== 'id');
+        if (entries.length === 0) return;
+        const setClause = entries.map(([k]) => `${TRANSFER_COLUMNS[k]} = ?`).join(', ');
+        void db.execute(`UPDATE transfers SET ${setClause}, updated_at = ? WHERE id = ?`, [
+          ...entries.map(([, v]) => v),
+          nowUtc(),
+          transferId,
+        ]);
+      },
+
+      deleteTransfer(transferId) {
+        const now = nowUtc();
+        void db.execute('UPDATE transfers SET deleted_at = ?, updated_at = ? WHERE id = ?', [now, now, transferId]);
+      },
+
+      async transactionToTransfer(transactionId) {
+        const t = state.transactions.find((x) => x.id === transactionId);
+        if (!t || t.accountId === null) return null; // split purchases stay purchases
+        const other = rankAccounts().find((a) => a.id !== t.accountId);
+        if (!other) return null;
+        const cents = Math.abs(t.amountCents);
+        // Money out of this account for an expense, into it for income.
+        const fromAccountId = t.amountCents > 0 ? other.id : t.accountId;
+        const toAccountId = t.amountCents > 0 ? t.accountId : other.id;
+        const id = crypto.randomUUID();
+        const now = nowUtc();
+        await db.writeTransaction(async (tx) => {
+          await insertTransferRow(tx, {
+            id,
+            fromAccountId,
+            fromAmountCents: cents,
+            fromCurrency: t.currency,
+            toAccountId,
+            toAmountCents: cents,
+            toCurrency: t.currency,
+            occurredAt: t.occurredAt,
+            note: t.note,
+            source: 'manual',
+            importSourceId: null,
+            createdByUserId: t.createdByUserId,
+            privateToProfileId: t.privateToProfileId,
+            deletedAt: null,
+            updatedAt: now,
+          });
+          await tx.execute('UPDATE transactions SET deleted_at = ?, updated_at = ? WHERE id = ?', [now, now, transactionId]);
+        });
+        return id;
+      },
+
+      async transferToTransaction(transferId, direction = 'expense') {
+        const tr = state.transfers.find((x) => x.id === transferId);
+        if (!tr) return null;
+        const id = crypto.randomUUID();
+        const now = nowUtc();
+        // An expense leaves the from account; income lands in the to account.
+        const income = direction === 'income';
+        const accountId = income ? tr.toAccountId : tr.fromAccountId;
+        const owner = state.accounts.find((a) => a.id === accountId)?.ownerUserId ?? null;
+        await db.writeTransaction(async (tx) => {
+          await insertTransactionRow(tx, {
+            id,
+            accountId,
+            categoryId: null,
+            amountCents: income ? tr.toAmountCents : -tr.fromAmountCents,
+            currency: income ? tr.toCurrency : tr.fromCurrency,
+            occurredAt: tr.occurredAt,
+            note: tr.note,
+            merchant: null,
+            source: 'manual',
+            aiRaw: null,
+            deletedAt: null,
+            paidByUserId: owner ?? tr.createdByUserId,
+            createdByUserId: tr.createdByUserId,
+            scheduleId: null,
+            occurrenceDate: null,
+            privateToProfileId: tr.privateToProfileId,
+            updatedAt: now,
+          });
+          await tx.execute('UPDATE transfers SET deleted_at = ?, updated_at = ? WHERE id = ?', [now, now, transferId]);
+        });
+        return id;
       },
 
       // docs/50 — no soft-delete on this table, same convention as
@@ -1371,7 +1570,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       // (its accountId is null) — computeBalances (lib/balances.ts, unit
       // tested) adds its legs' contribution instead.
       balancesFor(accountId) {
-        return computeBalances(activeTx(), state.transactionSplits, accountId);
+        return computeBalances(activeTx(), state.transactionSplits, accountId, activeTransfers());
       },
 
       // D45/D46: defaults are derived from transaction history, not stored.
@@ -1624,6 +1823,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           transactionsAdded: 0,
           transactionSplitsAdded: 0,
           scheduledPaymentsAdded: 0,
+          transfersAdded: 0,
           budgetsAdded: 0,
           budgetsUpdated: 0,
         };
@@ -1669,7 +1869,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             const txRefs = await tx.getAll<{ accountId: string | null }>(
               'SELECT account_id AS accountId FROM transactions UNION ALL SELECT account_id AS accountId FROM scheduled_payments',
             );
-            const splitRefs = await tx.getAll<{ accountId: string }>('SELECT account_id AS accountId FROM transaction_splits');
+            // docs/82 — an account used only in transfers counts as used too.
+            const splitRefs = await tx.getAll<{ accountId: string }>(
+              'SELECT account_id AS accountId FROM transaction_splits UNION ALL SELECT from_account_id AS accountId FROM transfers UNION ALL SELECT to_account_id AS accountId FROM transfers',
+            );
             const referenced = referencedAccountIds(txRefs, splitRefs);
             for (const a of localAccounts) {
               if (isUntouchedSeedAccount(a, referenced)) {
@@ -1728,6 +1931,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               [s.id, s.transactionId, s.accountId, s.amountCents, s.updatedAt],
             );
             summary.transactionSplitsAdded += 1;
+          }
+
+          // docs/82 — transfers, same defensive-only existence check. After
+          // accounts, so both sides' accounts exist locally.
+          for (const tr of peer.transfers ?? []) {
+            const existing = await tx.getAll<{ id: string }>('SELECT id FROM transfers WHERE id = ?', [tr.id]);
+            if (existing.length > 0) continue;
+            await insertTransferRow(tx, tr);
+            summary.transfersAdded += 1;
           }
 
           // Budgets — docs/24's one real collision case: two pre-existing

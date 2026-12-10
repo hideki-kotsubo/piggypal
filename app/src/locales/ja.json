@@ -807,5 +807,26 @@
       "fromTransactions": "中身から判断",
       "sameAsOther": "ファイル内の別の名前と同じ"
     }
+  },
+  "recordKind": {
+    "label": "記録の種類",
+    "expense": "支出",
+    "income": "収入",
+    "transfer": "振替"
+  },
+  "transfer": {
+    "label": "振替",
+    "title": "振替",
+    "missing": "この振替は削除されたか、存在しません。",
+    "from": "振替元",
+    "to": "振替先",
+    "swap": "入れ替え",
+    "received": "受取額：{{amount}}",
+    "next": "OK",
+    "crossCurrencyHint": "通貨が異なります。出た金額と届いた金額を入力してください。差額が両替のコストです。",
+    "delete": "振替を削除",
+    "confirmDelete": "この振替を削除しますか？ここからは元に戻せません。",
+    "in": "振替入金 · {{currency}}",
+    "out": "振替出金 · {{currency}}"
   }
 }

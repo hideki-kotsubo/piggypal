@@ -968,6 +968,18 @@
 .tx-amt.in {
   color: var(--accent);
 }
+/* docs/82 — a transfer moves money between the user's own accounts: not
+   spending, not income, so neither colour. */
+.tx-amt.xfer {
+  color: var(--ink-muted);
+}
+.transfer-mark {
+  display: inline-block;
+  vertical-align: -1px;
+  margin-right: 0.3rem;
+  color: var(--ink-muted);
+  flex-shrink: 0;
+}
 
 /* Accounts screen (docs/12); also used on <Link>s (e.g. the home app-bar's
    Insights icon) — text-decoration/display reset covers the anchor case,
@@ -2902,4 +2914,71 @@
 /* "Add starter categories": a new subcategory sits under its new group. */
 .import-row.starter-child {
   padding-left: 2.2rem;
+}
+
+/* docs/82 D339 — Expense | Income | Transfer on a record's screen. */
+.kind-switch {
+  display: flex;
+  align-self: center;
+  background: var(--surface-sunken);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px;
+  gap: 2px;
+}
+.kind-switch button {
+  min-height: 38px;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+.kind-switch button.on {
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+.kind-switch button:disabled {
+  color: var(--ink-faint);
+  cursor: default;
+}
+
+/* docs/82 T-D12 — the transfer screen. The amount is a button that opens
+   the keypad (docs/87 ER-D2). */
+.amount-tap {
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.amount-received {
+  font-family: inherit;
+  color: var(--ink-muted);
+  font-size: 0.95rem;
+  min-height: 44px;
+  padding: 0 0.4rem;
+}
+.transfer-sides {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.transfer-swap {
+  align-self: flex-start;
+  min-height: 44px;
+}
+.amount-tap.editing {
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+.transfer-delete {
+  margin-top: 1.5rem;
 }
