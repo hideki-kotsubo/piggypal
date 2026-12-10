@@ -202,14 +202,7 @@
     "voiceLogEmpty": "還沒有語音輸入紀錄。",
     "voiceLogCopy": "複製",
     "voiceLogCopied": "已複製",
-    "voiceLogClear": "清除",
-    "voiceClassicIntro": "經典語音（測試）：按最初版本的方式使用語音輸入，每次重複使用同一個辨識器，並在第一個結果時停止。只影響 Safari 和主畫面 App 中的語音輸入。",
-    "voiceClassicOn": "經典語音：開",
-    "voiceClassicOff": "經典語音：關",
-    "micTestIntro": "麥克風測試：點一下「測試麥克風」並說話，長條應該會動。請在語音輸入聽不到你之後立即試一下。最高音量會記錄到語音日誌中。",
-    "micTest": "測試麥克風",
-    "micTestStop": "停止測試",
-    "micTestFailed": "無法開啟麥克風（{{error}}）。"
+    "voiceLogClear": "清除"
   },
   "deleteAccount": {
     "title": "刪除帳號",

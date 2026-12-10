@@ -202,14 +202,7 @@
     "voiceLogEmpty": "还没有语音输入记录。",
     "voiceLogCopy": "复制",
     "voiceLogCopied": "已复制",
-    "voiceLogClear": "清除",
-    "voiceClassicIntro": "经典语音（测试）：按最初版本的方式使用语音输入，每次重复使用同一个识别器，并在第一个结果时停止。只影响 Safari 和主屏幕应用中的语音输入。",
-    "voiceClassicOn": "经典语音：开",
-    "voiceClassicOff": "经典语音：关",
-    "micTestIntro": "麦克风测试：点按“测试麦克风”并说话，条形应该会动。请在语音输入听不到你之后立即试一下。最高音量会记录到语音日志中。",
-    "micTest": "测试麦克风",
-    "micTestStop": "停止测试",
-    "micTestFailed": "无法打开麦克风（{{error}}）。"
+    "voiceLogClear": "清除"
   },
   "deleteAccount": {
     "title": "删除账号",

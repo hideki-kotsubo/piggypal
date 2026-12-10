@@ -12,8 +12,6 @@ import {
 } from '../lib/changelog';
 import { APP_COMMIT, APP_VERSION } from '../lib/version';
 import { clearVoiceLog, formatVoiceLog, readVoiceLog } from '../lib/voiceLog';
-import { isClassicVoice, setClassicVoice } from '../lib/speechInput';
-import { MicTest } from './MicTest';
 
 // docs/59 — the newest few releases from app/CHANGELOG.md. Dev builds also
 // show the not-yet-released notes, to preview how they read.
@@ -56,7 +54,6 @@ function VoiceLog() {
   const { t } = useTranslation();
   const [text, setText] = useState(() => formatVoiceLog(readVoiceLog()));
   const [copied, setCopied] = useState(false);
-  const [classic, setClassic] = useState(isClassicVoice);
   async function copy() {
     try {
       await navigator.clipboard.writeText(text);
@@ -91,22 +88,6 @@ function VoiceLog() {
       ) : (
         <p className="about-text">{t('about.voiceLogEmpty')}</p>
       )}
-      {/* A test switch, docs/16 D341: see startClassicSpeech(). */}
-      <p className="about-text">{t('about.voiceClassicIntro')}</p>
-      <div className="chip-row voice-log-actions">
-        <button
-          type="button"
-          className={classic ? 'chip picked' : 'chip'}
-          aria-pressed={classic}
-          onClick={() => {
-            setClassicVoice(!classic);
-            setClassic(!classic);
-          }}
-        >
-          {t(classic ? 'about.voiceClassicOn' : 'about.voiceClassicOff')}
-        </button>
-      </div>
-      <MicTest />
     </>
   );
 }
