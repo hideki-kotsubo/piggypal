@@ -281,6 +281,14 @@ preview as every other entry (docs/16, docs/22):
 - **Accounts:** every mention, longest name first; a name two accounts
   share is resolved only by its institution right next to it ("TD
   Visa"), else left unsaid. The parser never guesses an account.
+- **Partial names** (user report, same day: "moved 500 from Scotia to
+  Neo" came in as an expense — the real accounts are "Scotiabank - Visa",
+  "Neo - Checking"…): next to a side word, a Latin word that starts any
+  word of an account's name or institution names it; following words
+  narrow it ("Neo Checking", "Scotia Visa"; "Neo card" → Neo - Credit
+  Card). Several left → `fromCandidates`/`toCandidates`, and the preview
+  pre-picks the most-used one marked "guessed". Without a side word a
+  partial word means nothing, so "card" in "card payment" stays a note.
 - **Preview:** Type · ⇄ Transfer, From and To pickers (picking the other
   side's account swaps them), a side that wasn't said is defaulted and
   marked "default" (the default account, else the most-used other one).

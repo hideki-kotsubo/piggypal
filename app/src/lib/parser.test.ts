@@ -662,6 +662,35 @@ describe('Transfers', () => {
     expect(sides('transfer 100 from Scotia to Visa', 'en')).toEqual(['transfer', 'scotia', null, 10000]);
   });
 
+  // Real names are longer than what's said (user report, 2026-12-10).
+  it('a word starting an account name counts next to a side word', () => {
+    const real: Account[] = [
+      { id: 'sb-sav', institution: null, name: 'Scotiabank - Savings', kind: 'savings', archived: false, ownerUserId: null, updatedAt: '' },
+      { id: 'sb-visa', institution: null, name: 'Scotiabank - Visa', kind: 'credit', archived: false, ownerUserId: null, updatedAt: '' },
+      { id: 'neo-chq', institution: null, name: 'Neo - Checking', kind: 'checking', archived: false, ownerUserId: null, updatedAt: '' },
+      { id: 'neo-cc', institution: null, name: 'Neo - Credit Card', kind: 'credit', archived: false, ownerUserId: null, updatedAt: '' },
+    ];
+    const q = (text: string, language = 'en') => parse(text, language, { accounts: real, accountAliases: [] });
+    const r = q('moved 500 from Scotia to Neo for rent');
+    expect([r.kind, r.fromAccountId, r.toAccountId, r.amountCents]).toEqual(['transfer', null, null, 50000]);
+    expect(r.fromCandidates.sort()).toEqual(['sb-sav', 'sb-visa']);
+    expect(r.toCandidates.sort()).toEqual(['neo-cc', 'neo-chq']);
+    expect(r.unrecognized).toBe('for rent');
+    // "Neo card" reads as the Neo credit card; "card" leaves the note.
+    const c = q('moved 500 from Scotia to Neo card payment');
+    expect([c.toAccountId, c.unrecognized]).toEqual(['neo-cc', 'payment']);
+    // A word only one account starts with is that account.
+    const s1 = q('moved 500 from Savings to Neo Checking');
+    expect([s1.fromAccountId, s1.toAccountId]).toEqual(['sb-sav', 'neo-chq']);
+    expect(s1.unrecognized).toBeNull();
+    expect(q('transfer 80 from Scotia Visa to Neo credit').fromAccountId).toBe('sb-visa');
+    expect(q('transfer 80 from Scotia Visa to Neo credit').toAccountId).toBe('neo-cc');
+    expect(q('transferi 300 do Scotia pro Neo', 'pt-BR').kind).toBe('transfer');
+    expect(q('Scotia에서 Neo로 50만원 옮겼', 'ko').fromCandidates.sort()).toEqual(['sb-sav', 'sb-visa']);
+    // Without a side word, a partial word means nothing.
+    expect(q('moving Neo stuff 200').kind).toBe('transaction');
+  });
+
   it('ordinary entries are untouched', () => {
     const r = p('12 coffee yesterday', 'en');
     expect([r.kind, r.fromAccountId, r.toAccountId]).toEqual(['transaction', null, null]);

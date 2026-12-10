@@ -35,6 +35,10 @@ interface Preview {
   toAccountId: string;
   fromParsed: boolean;
   toParsed: boolean;
+  // Said as a word several accounts start with ("from Scotia"): the
+  // most-used of them is picked and marked as a guess.
+  fromGuessed: boolean;
+  toGuessed: boolean;
   amountCents: number; // already signed by direction
   currency: string;
   currencyParsed: boolean;
@@ -188,13 +192,17 @@ export function EntryZone({ onSubmitted }: Props) {
     // docs/82 phase 3 — a side that wasn't said falls back to the default
     // account, or the most-used other one. With a single account there's
     // nothing to transfer to, so it stays an ordinary entry.
-    let transferSides: { from: string; to: string } | null = null;
+    let transferSides: { from: string; to: string; fromGuessed: boolean; toGuessed: boolean } | null = null;
     if (result.kind === 'transfer') {
       const ranked = store.rankedAccounts().map((a) => a.id);
       const preferred = [store.defaultAccountId(), ...ranked];
-      const from = result.fromAccountId ?? preferred.find((id) => id && id !== result.toAccountId);
-      const to = result.toAccountId ?? ranked.find((id) => id !== from);
-      if (from && to && from !== to) transferSides = { from, to };
+      const mostUsed = (candidates: string[], not: string | null | undefined) =>
+        ranked.find((id) => candidates.includes(id) && id !== not) ?? candidates.find((id) => id !== not);
+      const fromGuess = result.fromAccountId ? undefined : mostUsed(result.fromCandidates, result.toAccountId);
+      const from = result.fromAccountId ?? fromGuess ?? preferred.find((id) => id && id !== result.toAccountId);
+      const toGuess = result.toAccountId ? undefined : mostUsed(result.toCandidates, from);
+      const to = result.toAccountId ?? toGuess ?? ranked.find((id) => id !== from);
+      if (from && to && from !== to) transferSides = { from, to, fromGuessed: fromGuess !== undefined, toGuessed: toGuess !== undefined };
     }
 
     const accountId = transferSides?.from ?? result.accountId ?? store.defaultAccountId();
@@ -210,6 +218,8 @@ export function EntryZone({ onSubmitted }: Props) {
       toAccountId: transferSides?.to ?? accountId,
       fromParsed: result.fromAccountId !== null,
       toParsed: result.toAccountId !== null,
+      fromGuessed: transferSides?.fromGuessed ?? false,
+      toGuessed: transferSides?.toGuessed ?? false,
       amountCents: transferSides || result.direction === 'income' ? result.amountCents : -result.amountCents,
       currency:
         result.currency ??
@@ -676,13 +686,22 @@ function TransferPreviewSides({ preview, onChange }: { preview: Preview; onChang
   const pick = (side: 'from' | 'to', accountId: string) => {
     const other = side === 'from' ? preview.toAccountId : preview.fromAccountId;
     if (accountId === other) {
-      onChange({ ...preview, fromAccountId: preview.toAccountId, toAccountId: preview.fromAccountId, accountId: preview.toAccountId, fromParsed: true, toParsed: true });
+      onChange({
+        ...preview,
+        fromAccountId: preview.toAccountId,
+        toAccountId: preview.fromAccountId,
+        accountId: preview.toAccountId,
+        fromParsed: true,
+        toParsed: true,
+        fromGuessed: false,
+        toGuessed: false,
+      });
       return;
     }
     onChange(
       side === 'from'
-        ? { ...preview, fromAccountId: accountId, accountId, fromParsed: true }
-        : { ...preview, toAccountId: accountId, toParsed: true },
+        ? { ...preview, fromAccountId: accountId, accountId, fromParsed: true, fromGuessed: false }
+        : { ...preview, toAccountId: accountId, toParsed: true, toGuessed: false },
     );
   };
   return (
@@ -697,13 +716,19 @@ function TransferPreviewSides({ preview, onChange }: { preview: Preview; onChang
       <div className="parse-field">
         <span className="k">{t('transfer.from')}</span>
         <AccountCurrencyPicker accountId={preview.fromAccountId} currency={preview.currency} showCurrency={false} onChange={(id) => pick('from', id)} />
-        {!preview.fromParsed && <span className="defaulted">{t('entry.default')}</span>}
+        <SideBadge parsed={preview.fromParsed} guessed={preview.fromGuessed} />
       </div>
       <div className="parse-field">
         <span className="k">{t('transfer.to')}</span>
         <AccountCurrencyPicker accountId={preview.toAccountId} currency={preview.currency} showCurrency={false} onChange={(id) => pick('to', id)} />
-        {!preview.toParsed && <span className="defaulted">{t('entry.default')}</span>}
+        <SideBadge parsed={preview.toParsed} guessed={preview.toGuessed} />
       </div>
     </>
   );
+}
+
+function SideBadge({ parsed, guessed }: { parsed: boolean; guessed: boolean }) {
+  const { t } = useTranslation();
+  if (guessed) return <span className="defaulted">{t('entry.guessed')}</span>;
+  return parsed ? null : <span className="defaulted">{t('entry.default')}</span>;
 }

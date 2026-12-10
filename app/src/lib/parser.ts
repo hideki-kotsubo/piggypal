@@ -60,6 +60,11 @@ export interface ParseResult {
   kind: 'transaction' | 'transfer';
   fromAccountId: string | null;
   toAccountId: string | null;
+  // A side named by a word several accounts start with ("from Scotia" with
+  // Scotiabank - Savings and Scotiabank - Visa): the id is null and these
+  // are the accounts it could be, for the caller to offer. Empty otherwise.
+  fromCandidates: string[];
+  toCandidates: string[];
   amountCents: number | null; // null = no amount found at all
   direction: 'expense' | 'income';
   currency: string | null; // null = caller applies its own default
@@ -831,6 +836,8 @@ interface AccountMention {
   start: number;
   end: number;
   accountId: string | null;
+  candidates: string[]; // every account the words could be; one = accountId
+  partial: boolean; // a word starting a name ("Neo" for "Neo - Checking"), only kept next to a side word
 }
 
 const NEAR = 24; // characters either side for an institution to count
@@ -885,7 +892,45 @@ function findAccountMentions(textLower: string, ctx: ParserContext, spans: Span[
         if (!taken(idx, idx + inst.length)) spans.push([idx, idx + inst.length]);
       }
     }
-    accepted.push({ start: c.start, end: c.end, accountId });
+    accepted.push({ start: c.start, end: c.end, accountId, candidates: accountId ? [accountId] : [...c.ids], partial: false });
+  }
+
+  // Real names are longer than what people say: "Scotia" for
+  // "Scotiabank - Visa", "Neo" for "Neo - Checking". A Latin word that
+  // starts any word of an account's name or institution is a partial
+  // mention; matchTransfer keeps it only with a side word next to it, so
+  // "card" in "card payment" never reads as "Neo - Credit Card".
+  const markers = new Set(
+    mergedWords(ctx.language, (p) => [...p.transferFromBefore, ...p.transferToBefore, ...p.transferTriggers, ...p.transferWeakTriggers]),
+  );
+  const nameWords = ctx.accounts.map((a) => ({
+    id: a.id,
+    words: `${a.name} ${a.institution ?? ''}`.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean),
+  }));
+  const tokens = [...textLower.matchAll(/[\p{Script=Latin}][\p{Script=Latin}\p{N}&'’.-]*/gu)].map((m) => {
+    const word = m[0].replace(/[.'’-]+$/, '');
+    return { word, start: m.index!, end: m.index! + word.length };
+  });
+  const free = (start: number, end: number) => !taken(start, end) && !accepted.some((x) => start < x.end && end > x.start);
+  const startsAWord = (ids: string[], word: string) =>
+    nameWords.filter((a) => ids.includes(a.id) && a.words.some((w) => w.startsWith(word))).map((a) => a.id);
+  for (let i = 0; i < tokens.length; i++) {
+    const { word, start } = tokens[i];
+    let end = tokens[i].end;
+    if (word.length < 2 || markers.has(word) || !free(start, end)) continue;
+    let ids = startsAWord(nameWords.map((a) => a.id), word);
+    if (ids.length === 0) continue;
+    // The next words narrow it down: "Neo Checking", "Scotia Visa".
+    while (ids.length > 1 && i + 1 < tokens.length) {
+      const next = tokens[i + 1];
+      if (next.word.length < 2 || markers.has(next.word) || !free(next.start, next.end)) break;
+      const narrowed = startsAWord(ids, next.word);
+      if (narrowed.length === 0 || narrowed.length === ids.length) break;
+      ids = narrowed;
+      end = next.end;
+      i++;
+    }
+    accepted.push({ start, end, accountId: ids.length === 1 ? ids[0] : null, candidates: ids, partial: true });
   }
   return accepted.sort((x, y) => x.start - y.start);
 }
@@ -921,6 +966,8 @@ function sideOf(textLower: string, m: AccountMention, language: string | undefin
 interface TransferMatch {
   fromAccountId: string | null;
   toAccountId: string | null;
+  fromCandidates: string[];
+  toCandidates: string[];
 }
 
 // A transfer needs one of the strong words ("transfer", 振替, 이체), or a
@@ -942,10 +989,15 @@ function matchTransfer(textLower: string, ctx: ParserContext, spans: Span[]): Tr
 
   const claimed: Span[] = [...spans, trigger];
   const mentions = findAccountMentions(textLower, ctx, claimed);
+  // Partial mentions only count next to a side word; an account named
+  // twice counts once.
   const seen = new Set<string>();
-  const resolved = mentions.filter((m) => m.accountId !== null && !seen.has(m.accountId) && seen.add(m.accountId));
-  const sided = resolved.map((m) => ({ m, s: sideOf(textLower, m, ctx.language) }));
-  if (!strong && resolved.length < 2 && !sided.some((x) => x.s)) return null;
+  const sided = mentions
+    .map((m) => ({ m, s: sideOf(textLower, m, ctx.language) }))
+    .filter((x) => !x.m.partial || x.s)
+    .filter((x) => x.m.accountId === null || (!seen.has(x.m.accountId) && seen.add(x.m.accountId)));
+  const resolvedCount = sided.filter((x) => x.m.accountId !== null).length;
+  if (!strong && resolvedCount < 2 && !sided.some((x) => x.s)) return null;
 
   let from = sided.find((x) => x.s?.side === 'from');
   let to = sided.find((x) => x.s?.side === 'to' && x !== from);
@@ -960,7 +1012,13 @@ function matchTransfer(textLower: string, ctx: ParserContext, spans: Span[]): Tr
     spans.push([x.m.start, x.m.end]);
     if (x.s) spans.push(x.s.span);
   }
-  return { fromAccountId: from?.m.accountId ?? null, toAccountId: to?.m.accountId ?? null };
+  const many = (x: typeof from) => (x && x.m.accountId === null ? x.m.candidates : []);
+  return {
+    fromAccountId: from?.m.accountId ?? null,
+    toAccountId: to?.m.accountId ?? null,
+    fromCandidates: many(from),
+    toCandidates: many(to),
+  };
 }
 
 // ---- direction ----
@@ -1144,6 +1202,8 @@ export function parseUtterance(rawText: string, ctx: ParserContext): ParseResult
       kind: 'transfer',
       fromAccountId: transfer.fromAccountId,
       toAccountId: transfer.toAccountId,
+      fromCandidates: transfer.fromCandidates,
+      toCandidates: transfer.toCandidates,
       amountCents,
       direction: 'expense',
       currency,
@@ -1174,6 +1234,8 @@ export function parseUtterance(rawText: string, ctx: ParserContext): ParseResult
     kind: 'transaction',
     fromAccountId: null,
     toAccountId: null,
+    fromCandidates: [],
+    toCandidates: [],
     amountCents,
     direction,
     currency,
