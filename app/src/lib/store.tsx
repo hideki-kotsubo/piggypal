@@ -1508,6 +1508,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               [sp.id, sp.transactionId, sp.accountId, sp.amountCents, sp.updatedAt],
             );
           }
+          // docs/82 T-D15 — imported transfers; an id already here (an
+          // earlier import, even deleted since) is left alone.
+          for (const tr of batch.transfers) {
+            if (await exists('transfers', tr.id)) continue;
+            await insertTransferRow(tx, tr);
+            written += 1;
+          }
         });
         return written;
       },

@@ -7,7 +7,7 @@
 
 import { CATEGORY_PATH_SEPARATOR, type ImportLine } from './importFormerApp';
 import type { CategorySuggestion } from './categoryMatch';
-import type { Account, AccountKind, Category, Transaction, TransactionSplit } from './types';
+import type { Account, AccountKind, Category, Transaction, TransactionSplit, Transfer } from './types';
 
 // ---- mapping (I-D8) ----
 
@@ -135,15 +135,17 @@ export type LineStatus =
   | 'new' // will be added
   | 'alreadyImported' // its id is already in Flowtab (a previous import)
   | 'matched' // looks like something already logged by hand
-  | 'transfer' // skipped until docs/82
   | 'problem'; // didn't pass the per-type checks; never written
 
-export type LineFlag = 'possibleDuplicate' | 'unusualCurrency';
+// sameAccount: a transfer whose two wallets were both mapped to the same
+// Flowtab account (docs/82 T-D15) — nothing moved, and the table refuses
+// it, so it's a problem line, never written.
+export type LineFlag = 'possibleDuplicate' | 'unusualCurrency' | 'sameAccount';
 
 export interface PlannedLine {
   line: ImportLine;
   status: LineStatus;
-  matchId: string | null; // the existing transaction, for alreadyImported/matched
+  matchId: string | null; // the existing transaction or transfer, for alreadyImported/matched
   flags: LineFlag[];
 }
 
@@ -201,13 +203,18 @@ function flagsFor(lines: ImportLine[]): Map<number, LineFlag[]> {
   return flags;
 }
 
+// docs/82 T-D15 — transfer lines are matched against transfers only: by
+// id (an earlier import), else a hand-logged transfer between the same
+// two accounts for the same amount within MATCH_DAYS.
 export function planImport(
   lines: ImportLine[],
   existing: Transaction[],
   splits: TransactionSplit[],
   accountIdFor: (walletName: string) => string | null, // existing accounts only; null = will be created
+  transfers: Transfer[] = [],
 ): PlannedLine[] {
   const byId = new Map(existing.map((t) => [t.id, t]));
+  const transferById = new Map(transfers.map((tr) => [tr.id, tr]));
   const splitAccounts = new Map<string, Set<string>>();
   for (const s of splits) {
     const set = splitAccounts.get(s.transactionId) ?? new Set<string>();
@@ -238,14 +245,22 @@ export function planImport(
     }
     // An id already present, even soft-deleted: a deleted row stays
     // deleted, re-importing never brings it back.
-    const prior = line.sourceId ? byId.get(line.sourceId) : undefined;
+    const prior = line.sourceId ? (line.kind === 'transfer' ? transferById.get(line.sourceId) : byId.get(line.sourceId)) : undefined;
     if (prior) {
       p.status = 'alreadyImported';
       p.matchId = prior.id;
       claimed.add(prior.id);
       continue;
     }
-    if (line.kind === 'transfer') p.status = 'transfer';
+    if (line.kind === 'transfer') {
+      const sides = transferSides(line);
+      const [from, to] = sides ? sides.map((g) => accountIdFor(g.accountName)) : [null, null];
+      if (!sides) p.status = 'problem';
+      else if (from !== null && from === to) {
+        p.status = 'problem';
+        p.flags = [...p.flags, 'sameAccount'];
+      }
+    }
   }
 
   // Closest date wins; each existing transaction matches at most once.
@@ -255,6 +270,25 @@ export function planImport(
     const accountIds = line.legs.map((g) => accountIdFor(g.accountName));
     if (accountIds.some((id) => id === null)) continue; // a new account has nothing logged yet
     const day = dayNumber(line.occurredAt);
+    if (line.kind === 'transfer') {
+      const [from, to] = transferSides(line)!.map((g) => accountIdFor(g.accountName));
+      const cents = Math.abs(line.amountCents);
+      let bestTr: { tr: Transfer; diff: number } | null = null;
+      for (const tr of transfers) {
+        if (tr.deletedAt || claimed.has(tr.id)) continue;
+        if (tr.fromAccountId !== from || tr.toAccountId !== to) continue;
+        if (tr.fromCurrency !== line.currency || tr.fromAmountCents !== cents) continue;
+        const diff = Math.abs(dayNumber(tr.occurredAt) - day);
+        if (diff > MATCH_DAYS) continue;
+        if (!bestTr || diff < bestTr.diff) bestTr = { tr, diff };
+      }
+      if (bestTr) {
+        p.status = 'matched';
+        p.matchId = bestTr.tr.id;
+        claimed.add(bestTr.tr.id);
+      }
+      continue;
+    }
     let best: { t: Transaction; diff: number } | null = null;
     for (const t of candidates.get(`${line.currency}|${line.amountCents}`) ?? []) {
       if (claimed.has(t.id)) continue;
@@ -272,6 +306,16 @@ export function planImport(
   return planned;
 }
 
+// A transfer line's [from, to] legs: the negative payment, then the
+// positive one. Null for any other shape (the parser flags those as
+// transferShape, so they never get this far as usable lines).
+type Leg = ImportLine['legs'][number];
+export function transferSides(line: ImportLine): [Leg, Leg] | null {
+  const out = line.legs.filter((g) => g.amountCents < 0);
+  const into = line.legs.filter((g) => g.amountCents > 0);
+  return line.legs.length === 2 && out.length === 1 && into.length === 1 ? [out[0], into[0]] : null;
+}
+
 // ---- building the rows ----
 
 export interface ImportBatch {
@@ -279,6 +323,7 @@ export interface ImportBatch {
   categories: Category[];
   transactions: Transaction[];
   splits: TransactionSplit[];
+  transfers: Transfer[];
 }
 
 export interface BuildContext {
@@ -293,7 +338,7 @@ export interface BuildContext {
 // add anyway). New accounts/categories are created only when a selected
 // line uses them.
 export function buildImportBatch(selected: ImportLine[], mapping: ImportMapping, ctx: BuildContext): ImportBatch {
-  const batch: ImportBatch = { accounts: [], categories: [], transactions: [], splits: [] };
+  const batch: ImportBatch = { accounts: [], categories: [], transactions: [], splits: [], transfers: [] };
   const accountIds = new Map<string, string>();
   const categoryIds = new Map<string, string | null>();
   const createdCategories: (Category & { labels: string[] })[] = [];
@@ -359,7 +404,35 @@ export function buildImportBatch(selected: ImportLine[], mapping: ImportMapping,
   };
 
   for (const line of selected) {
-    if (line.kind === 'transfer' || line.issues.length > 0) continue;
+    if (line.issues.length > 0) continue;
+    // docs/82 T-D15 — one transfers row, the file's id kept twice: as the
+    // row id (so a re-import finds it) and as import_source_id.
+    if (line.kind === 'transfer') {
+      const sides = transferSides(line);
+      if (!sides) continue;
+      const [fromLeg, toLeg] = sides;
+      const fromAccountId = accountFor(fromLeg.accountName);
+      const toAccountId = accountFor(toLeg.accountName);
+      if (fromAccountId === toAccountId) continue; // nothing moved; the table refuses it
+      batch.transfers.push({
+        id: line.sourceId ?? ctx.newId(),
+        fromAccountId,
+        fromAmountCents: Math.abs(fromLeg.amountCents),
+        fromCurrency: line.currency,
+        toAccountId,
+        toAmountCents: toLeg.amountCents,
+        toCurrency: line.currency,
+        occurredAt: line.occurredAt,
+        note: line.note ?? line.merchant,
+        source: 'import',
+        importSourceId: line.sourceId,
+        createdByUserId: ctx.localUserId,
+        privateToProfileId: null,
+        deletedAt: null,
+        updatedAt: ctx.now,
+      });
+      continue;
+    }
     const legAccounts = line.legs.map((g) => accountFor(g.accountName));
     const id = line.sourceId ?? ctx.newId();
     const isSplit = line.legs.length > 1;

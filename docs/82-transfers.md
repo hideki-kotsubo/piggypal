@@ -231,5 +231,34 @@ never signed in, so dates never round-tripped there.
 ### Not in phase 1
 
 - CSV export (docs/08) doesn't include transfers yet.
-- Import (phase 2), typed/voice (phase 3), scheduled transfers and the
-  statement audit (phase 4).
+- Import (phase 2, built below), typed/voice (phase 3), scheduled
+  transfers and the statement audit (phase 4).
+
+## Built — phase 2 (2026-12-10, `feat/transfer-import`, not released)
+
+Former-app import of transfers (T-D15), in `importPlan.ts`:
+
+- `type: 3` lines are ordinary import lines now (the "skipped for now"
+  status and note are gone). `transferSides()` reads the negative payment
+  as From and the positive one as To; any other shape stays a problem.
+- **Re-import:** a transfer whose file id is already a `transfers` id
+  (even deleted since) is "Imported before". Transfers are looked up only
+  among transfers, transactions only among transactions.
+- **Matching:** a hand-logged transfer between the same two accounts,
+  same currency and amount, within `MATCH_DAYS` (3) is "Looks already
+  logged", closest date first, each used once. A hand-logged *expense*
+  for the same card payment is not matched (left for the audit, T-D4).
+- **Same account:** both wallets mapped to one Flowtab account → "Can't
+  import" with the `sameAccount` flag; the builder never writes it.
+- **Rows:** one `transfers` row, `id` = `import_source_id` = the file id,
+  `source = 'import'`, note = the file's `what` (else `where`), both
+  sides in the record's currency. New accounts it needs are created like
+  for expenses. `store.importBatch` writes them, skipping ids it has.
+- Review rows show transfers as "⇄ Note", "From → To", neutral amount.
+- Strings: `import.summaryTransfer`/`import.transferNote` removed,
+  `import.flagSameAccount` added, all 8 languages.
+
+Checked: 378 unit tests (7 new); headless Chromium, local-only, a
+two-line file (expense + transfer) imported, shown as
+"Chequing → Visa" in the list, and a second import of the same file
+finds both as "Imported before". Not yet run with the real file.
