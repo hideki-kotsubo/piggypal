@@ -401,11 +401,13 @@
     "empty": "Rien d’enregistré pour l’instant."
   },
   "filter": {
+    "type": "Type",
     "category": "Catégorie",
     "account": "Compte",
     "location": "Lieu",
     "dateRange": "Période",
     "custom": "Personnalisée",
+    "allTypes": "Tous les types",
     "allCategories": "Toutes les catégories",
     "allAccounts": "Tous les comptes",
     "anyLocation": "Tous les lieux",

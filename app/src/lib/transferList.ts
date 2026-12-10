@@ -27,6 +27,7 @@ export function filterTransfers(
   accountName: (accountId: string) => string,
 ): Transfer[] {
   if (f.categoryId || f.merchant) return [];
+  if (f.types.length > 0 && !f.types.includes('transfer')) return [];
   const q = f.q.trim().toLowerCase();
   return all.filter((tr) => {
     if (q) {

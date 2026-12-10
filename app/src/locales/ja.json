@@ -350,11 +350,13 @@
     "empty": "まだ記録がありません。"
   },
   "filter": {
+    "type": "種類",
     "category": "カテゴリ",
     "account": "口座",
     "location": "場所",
     "dateRange": "期間",
     "custom": "指定",
+    "allTypes": "すべての種類",
     "allCategories": "すべてのカテゴリ",
     "allAccounts": "すべての口座",
     "anyLocation": "すべての場所",

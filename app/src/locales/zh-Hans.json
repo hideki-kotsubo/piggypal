@@ -350,11 +350,13 @@
     "empty": "还没有记录。"
   },
   "filter": {
+    "type": "类型",
     "category": "分类",
     "account": "账户",
     "location": "地点",
     "dateRange": "日期范围",
     "custom": "自定义",
+    "allTypes": "全部类型",
     "allCategories": "所有分类",
     "allAccounts": "所有账户",
     "anyLocation": "所有地点",

@@ -350,11 +350,13 @@
     "empty": "아직 기록이 없습니다."
   },
   "filter": {
+    "type": "유형",
     "category": "카테고리",
     "account": "계좌",
     "location": "장소",
     "dateRange": "기간",
     "custom": "직접 지정",
+    "allTypes": "모든 유형",
     "allCategories": "모든 카테고리",
     "allAccounts": "모든 계좌",
     "anyLocation": "모든 장소",
