@@ -16,7 +16,7 @@ How to write an entry (docs/59):
   and Play Store release notes.
 -->
 
-## Unreleased
+## 0.17.0 — 2026-12-10
 
 - **Filter the transaction list by type.** A new **Type** filter shows
   expenses, income, transfers, or any mix of them, together with the
