@@ -78,6 +78,16 @@ streams:
     auto_subscribe: true
     query: SELECT * FROM transaction_splits WHERE user_id = auth.user_id() AND private_to_profile_id = auth.parameter('profile_id')
 
+  # docs/82 D337 — transfers between own accounts, own table. Same
+  # shared / "Only me" split as transactions above (docs/77).
+  transfers:
+    auto_subscribe: true
+    query: SELECT * FROM transfers WHERE user_id = auth.user_id() AND private_to_profile_id IS NULL
+
+  private_transfers:
+    auto_subscribe: true
+    query: SELECT * FROM transfers WHERE user_id = auth.user_id() AND private_to_profile_id = auth.parameter('profile_id')
+
   # docs/57 — scheduled-payment rules. Small and low-churn (one row per
   # rent/lease/installment plan, not per occurrence — occurrences are
   # projected on-device), so synced whole, no windowing concern.

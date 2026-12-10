@@ -6,6 +6,7 @@ import { connectSync, db } from '../lib/db';
 import { formatDateTime, nowUtc } from '../lib/format';
 import { getLocalUserId } from '../lib/identity';
 import { isUntouchedSeedAccount, referencedAccountIds } from '../lib/seed';
+import { transferAccountRefs } from '../lib/transferList';
 import {
   claimDeviceLink,
   ensureSessionProfile,
@@ -192,7 +193,10 @@ export function AuthVerifyScreen() {
         const txRefs = await db.getAll<{ accountId: string | null }>(
           'SELECT account_id AS accountId FROM transactions UNION ALL SELECT account_id AS accountId FROM scheduled_payments',
         );
-        const splitRefs = await db.getAll<{ accountId: string }>('SELECT account_id AS accountId FROM transaction_splits');
+        // docs/82 — an account used only in transfers counts as used too.
+            const splitRefs = await db.getAll<{ accountId: string }>(
+              'SELECT account_id AS accountId FROM transaction_splits UNION ALL SELECT from_account_id AS accountId FROM transfers UNION ALL SELECT to_account_id AS accountId FROM transfers',
+            );
         const referenced = referencedAccountIds(txRefs, splitRefs);
         const existingAccounts = localAccounts.filter((a) => !isUntouchedSeedAccount(a, referenced)).length;
         const [{ count: existingTransactions }] = await db.getAll<{ count: number }>(
@@ -297,7 +301,7 @@ export function AuthVerifyScreen() {
       // device would be left with none).
       const localOwn = store.accounts.filter((a) => a.ownerUserId === getLocalUserId());
       const serverOwn = picked.kind === 'existing' ? snapshot.accounts.filter((a) => a.ownerUserId === picked.profile.id) : [];
-      const referenced = referencedAccountIds([...store.transactions, ...store.scheduledPayments], store.transactionSplits);
+      const referenced = referencedAccountIds([...store.transactions, ...store.scheduledPayments], [...store.transactionSplits, ...transferAccountRefs(store.transfers)]);
       const discardAccountIds =
         serverOwn.length > 0 ? localOwn.filter((a) => isUntouchedSeedAccount(a, referenced)).map((a) => a.id) : [];
       const accountMatch =

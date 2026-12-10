@@ -1,9 +1,13 @@
 # 82 — Transfers between own accounts
 
-Status: stub, 2026-11-07. **Proposals only (T-D numbers), nothing
-decided or built.** Pulled forward by statement import (docs/81): the
-user's former app has about 3 years of transfers, and account balances
-can't be right without them.
+Status: design, 2026-12-10, branch `feat/transfers`. Stub written
+2026-11-07 (T-D1–T-D4); concrete design added 2026-12-10 (T-D5–T-D16).
+**Proposals until the user confirms them**; confirmed ones get D numbers
+(D337–D339 confirmed 2026-12-10; next free: D340).
+
+Transfers now block three things: the former-app re-import (docs/81,
+about 3 years of transfers), transit cards in precise mode and benefit
+cards (docs/88).
 
 ## Why not two plain transactions
 
@@ -22,32 +26,210 @@ Two plain transactions (−$500 Scotiabank, +$500 Neo) fail in three ways:
 
 - Moving money between banks for perks.
 - Paying debts, credit cards included, from a bank account.
-- Probably cross-currency (Wise CAD → Itaú BRL); to confirm whether the
-  former app ever recorded one (its records hold a single `currency`).
+- Loading a transit or benefit card (docs/88 BEN-D6).
+- Probably cross-currency (Wise CAD → Itaú BRL); the design supports it
+  either way.
 
-## Proposals
+## Proposals from the stub (2026-11-07)
 
 - **T-D1. One record, two sides.** Shared fields (date, time, note) are
   stored once, following docs/50's rule. Each side has its own account,
-  signed amount (from negative, to positive) and currency.
+  amount and currency.
 - **T-D2. No category; kept out of budgets, spending, Insights and the
   trend chart.** Counts in account balances (docs/12).
 - **T-D3. Cross-currency without conversion.** Each side keeps its own
-  currency (docs/10's never-convert rule); the gap is the real FX cost,
-  shown, never computed into a rate.
+  currency (docs/10's never-convert rule); the gap is shown as is, never
+  turned into a rate.
 - **T-D4. Statement audit matches each side separately** against its
-  own account's statement (docs/81).
+  own account's statement (docs/81). Later phase.
 
-## To design
+## Design (2026-12-10)
 
-- Schema: a `transactions` row with `kind = 'transfer'` plus two legs
-  (reuse `transaction_splits`, which today has no per-leg currency), or
-  a separate table. Must fit the one-write-path rule (locked decision 3)
-  and the private-records streams (docs/77).
-- Entry UI: tap entry, typed/voice ("moved 500 from Scotia to Neo"),
-  and the edit screen.
-- Lists: how a transfer row looks, and under which account filter.
-- Scheduled transfers (docs/57), e.g. a monthly card payment.
-- Household: transfers between two people's accounts.
-- Import mapping from the former app's `type: 3` (two `payments`, one
-  negative one positive, summing to 0; docs/81).
+### Storage
+
+- **T-D5. Own table `transfers`, not a kind of transaction.**
+  ```
+  transfers (
+    id uuid pk, user_id uuid not null,
+    from_account_id uuid not null references accounts(id),
+    from_amount_cents bigint not null check (from_amount_cents > 0),
+    from_currency char(3) not null,
+    to_account_id uuid not null references accounts(id),
+    to_amount_cents bigint not null check (to_amount_cents > 0),
+    to_currency char(3) not null,
+    occurred_at timestamp not null, note text,
+    source text not null default 'manual',      -- manual | import
+    import_source_id text,                      -- re-import safety, docs/81
+    created_by_user_id uuid not null,
+    private_to_profile_id uuid,                 -- docs/77, see T-D13
+    deleted_at timestamptz,
+    created_at, updated_at,
+    check (from_account_id <> to_account_id)
+  )
+  ```
+  Why a table and not `transactions.kind = 'transfer'` + two
+  `transaction_splits` legs: every existing reader of `transactions`
+  (Inbox = no category, day subtotals, trend, budgets, category totals,
+  duplicates, CSV export, import matching) would need a new filter, and
+  any one forgotten counts transfers as spending — the exact bug this
+  doc exists to prevent. A separate table means existing spending code
+  is correct by construction; only the places that *should* see
+  transfers (balances, account page, transaction list) add them.
+  Exactly two sides, so no legs table. Amounts stored positive; the
+  side says the direction.
+
+- **T-D6. Same currency = one amount.** When both sides use the same
+  currency the screen shows one amount and saves it to both sides; the
+  server rejects unequal amounts in the same currency. Different
+  currencies show two amounts.
+
+- **T-D7. Fees are not part of a transfer.** A wire or Wise fee is its
+  own expense (Bank fees). Keeps T-D6 simple and fees visible in
+  spending. In cross-currency the gap between the two amounts is the
+  exchange cost and is only shown, never stored as a fee.
+
+- **T-D8. Sync and upload like any other synced table.** One write path
+  (locked decision 3): local insert → upload queue → `/api/sync/upload`,
+  added to the table allowlist with an ownership check on both
+  accounts. Two streams (shared + private) like transactions. Soft
+  delete (locked decision 6). Migration `2026-12-xx-transfers.sql`, also
+  in `schema.sql`'s list (docs/58 D220).
+
+### Money maths
+
+- **T-D9. Balances.** `computeBalances` adds `−from_amount` to the from
+  account in `from_currency` and `+to_amount` to the to account in
+  `to_currency`. `accountMonthFlow` (account page in/out) counts them
+  too, shown as their own "Transfers" line so in/out doesn't look like
+  income and spending.
+- **T-D10. Nowhere else.** Budgets, Insights, trend, category totals,
+  Inbox, duplicates: unchanged, they never read the table.
+
+### Screens
+
+- **T-D11. Starting a transfer.** On the transaction screen the
+  direction control gets a third option: Expense | Income | Transfer
+  (today's "−" key area; becomes docs/87 ER-D3's switch when that's
+  built). Picking Transfer on a transaction turns it into a transfer:
+  a new transfer with that amount, date, note and its account as From,
+  the transaction soft-deleted, the screen replaced by
+  `/transfers/:id`. Works for a blank "+" record and for an existing
+  expense that was really a card payment (common after import).
+  Going back the other way (transfer → expense) the same.
+- **T-D12. Transfer screen** `/transfers/:id`, built in docs/87's style
+  (first screen in that style, a pilot): amount (+ second amount when
+  currencies differ), From and To account rows with currency, When,
+  Note, Only me, Delete at the bottom. Autosave, Done, zero-amount
+  cleanup on leave (docs/23) like transactions.
+- **T-D13. Only me works like on transactions** (docs/77): only the
+  creator, only with a PIN; the upload guard extended to `transfers`.
+  The account-balance note (`onlyMeAccountNote`) applies.
+- **T-D14. Lists.** A transfer is a row in Home's recent list, the
+  transaction list and the account page: "Scotiabank → Neo", neutral
+  amount colour, a ⇄ mark. Under an account filter it shows that side's
+  signed amount (−500 on Scotiabank, +500 on Neo). **Not counted in day
+  subtotals** (docs/35), since it isn't spending. Search matches note
+  and both account names. Category filter hides transfers.
+
+### Import and later phases
+
+- **T-D15. Former-app import.** `type: 3` lines (two payments, one
+  negative, one positive) become transfers with `source = 'import'` and
+  `import_source_id`, so re-importing the same file only adds what's
+  missing (docs/81). Replaces today's "Transfers come in a later
+  import" note.
+- **T-D16. Phases.**
+  1. Table, sync, store, balances, transfer screen, convert from/to
+     transaction, lists. (This branch.)
+  2. Former-app import of transfers; the user's re-import.
+  3. Typed/voice: "moved 500 from Scotia to Neo", "transferi 500 do
+     Itaú pro Nubank", in every parser language.
+  4. Scheduled transfers (docs/57, e.g. monthly card payment), statement
+     audit (T-D4), docs/88's "Update balance".
+
+## Confirmed by the user (2026-12-10)
+
+- **D337 = T-D5.** Own `transfers` table, not a kind of transaction.
+- **D338 = T-D7.** Fees are separate expenses, never part of a transfer.
+- **D339 = T-D11.** Transfer is a third option next to Expense / Income
+  on the transaction screen, which also converts an existing record.
+
+The other T-D items are the working design for phase 1; flag any change
+while building.
+
+## Open questions
+
+- Household: a transfer between two people's accounts (paying back a
+  spouse) is allowed as a normal transfer. Any settle-up meaning stays
+  out of scope (docs/24 is track-and-report only).
+
+## Built — phase 1 (2026-12-10, `feat/transfers`, not released)
+
+- Migration `2026-12-10-transfers.sql` + `schema.sql`: the T-D5 table.
+  Amounts `>= 0` (0 only for a blank record from "+", removed on leave
+  like docs/23), not `> 0` as first drafted: a `> 0` check would have
+  made the server refuse a blank transfer's first upload and every edit
+  after it. Checks: from ≠ to; same currency ⇒ equal amounts (T-D6).
+- `deploy/powersync/sync-config.yaml`: `transfers` + `private_transfers`
+  streams. **PowerSync must be restarted after the api release**, or a
+  signed-in device's transfers upload but never come back down, and the
+  next sync clears them locally (the docs/50 splits bug class).
+- `/api/sync/upload`: `transfers` allowlist; validators (whole cents
+  `>= 0`, `[A-Z]{3}`); `privateGuard` covers transfers (docs/77 rules);
+  check-constraint violations (23514) are skipped per op like FK ones,
+  not a 500; DELETEs run child rows first (transfers, splits, then
+  transactions, then the rest), so an account merge's account DELETE
+  never hits a transfer that's deleted later in the same batch.
+  `delete-account` removes transfers.
+- App: `Transfer` type, local table, store (`addTransfer`,
+  `updateTransfer`, `deleteTransfer`, `transactionToTransfer`,
+  `transferToTransaction`), balances (`computeBalances`), account merge
+  (a transfer between the two merged accounts is deleted, others
+  repointed), identity rewrite, P2P datasets (private ones only to own
+  devices), "untouched starter account" checks count transfer sides.
+- Screens: `RecordKindSwitch` (Expense | Income | Transfer) on the
+  transaction screen and the transfer screen; at $0 the switch keeps the
+  picked direction (fixes Income on a blank "+", which the "−" key
+  couldn't do either). `TransferScreen` at `/transactions/transfers/:id`
+  (inside the transactions list's detail pane on wide screens): keypad
+  on demand with an OK key (docs/87 ER-D2), From/To with currency, Swap,
+  "Received" amount when currencies differ (starts empty, its keypad
+  open), Only me, date/time, note, Done, Delete at the bottom.
+  `TransferRow` in Home's recent list, `/transactions` and the account
+  page; `lib/transferList.ts` merges and filters; day subtotals and the
+  totals row leave transfers out except inside one account's list,
+  where that account's side counts. Account page: "Transfers in/out"
+  tiles apart from In/Out.
+- i18n: `recordKind.*`, `transfer.*` in all eight full languages.
+- Checked: unit tests (balances, transferList, activity); the final
+  table's constraints in a rolled-back transaction on the dev Postgres
+  (7/7, nothing saved; PGlite can't start on this machine, out of
+  memory); headless Chromium on the dev app in a fresh local-only
+  context, 12/12 plus a cross-currency run. Not checked: the upload
+  handler end to end, PowerSync, a phone.
+
+### Dev database note
+
+The running dev api applied the *first draft* of the migration (amounts
+`> 0`, no equal-amounts check) before it was corrected; migrations don't
+re-run. Fixed by hand on dev 2026-12-10 (table empty): the amount checks
+are now `>= 0` and `transfers_check1` adds the equal-amounts rule, same
+names a fresh install gets. Staging and production get the final file.
+
+### Found on first signed-in use (2026-12-10)
+
+Turning a synced record into a transfer made the transfer vanish
+("deleted or doesn't exist"). PowerSync edition 3 sends `timestamp`
+columns as `2026-12-10T14:41:35.000000`; the conversion copied that into
+the new row and the upload endpoint, which only accepts
+`YYYY-MM-DDTHH:MM:SS`, skipped it as `invalid-occurred_at`. The next
+checkpoint then dropped it locally. Fixed in the app:
+`normalizeOccurredAt()` (format.ts) on every transaction and transfer row
+read, so anything copied from a synced row is valid. The headless check
+never signed in, so dates never round-tripped there.
+
+### Not in phase 1
+
+- CSV export (docs/08) doesn't include transfers yet.
+- Import (phase 2), typed/voice (phase 3), scheduled transfers and the
+  statement audit (phase 4).

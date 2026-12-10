@@ -9,7 +9,6 @@ import {
   filterTransactions,
   hasActiveFilters,
   presetRange,
-  totalsByCurrency,
   type DatePreset,
   type TransactionFilters,
 } from '../lib/filterTransactions';
@@ -19,6 +18,8 @@ import { hasHousehold, personLabel, useHouseholdPeers } from '../lib/household';
 import { PayerBadge } from './PayerBadge';
 import { PrivateMark } from './PrivateMark';
 import type { Transaction } from '../lib/types';
+import { entryTotals, filterTransfers, mergeEntries } from '../lib/transferList';
+import { TransferRow } from './TransferRow';
 
 const MERCHANT_CAP = 8;
 // Rows rendered at first, and added each time the end comes into view.
@@ -99,16 +100,30 @@ export function TransactionList() {
     [store.transactionSplits, accountFilter],
   );
   const amountOf = useCallback((tx: Transaction) => shares?.get(tx.id) ?? tx.amountCents, [shares]);
-  const totals = useMemo(() => totalsByCurrency(filtered, amountOf), [filtered, amountOf]);
+  // docs/82 — transfers join the list. They count in totals only inside
+  // one account's list (that account's side), never as spending.
+  const accountById = useMemo(() => new Map(store.accounts.map((a) => [a.id, a])), [store.accounts]);
+  const filteredTransfers = useMemo(() => {
+    const name = (id: string) => {
+      const a = accountById.get(id);
+      return a ? accountLabel(a) : '';
+    };
+    return filterTransfers(
+      store.transfers.filter((tr) => !tr.deletedAt),
+      filters,
+      name,
+    );
+  }, [store.transfers, filters, accountById]);
+  const entries = useMemo(() => mergeEntries(filtered, filteredTransfers), [filtered, filteredTransfers]);
+  const totals = useMemo(() => entryTotals(entries, amountOf, accountFilter), [entries, amountOf, accountFilter]);
   // Day subtotals come from the whole day, even when the page ends midway
   // through it (docs/35).
   const dayTotals = useMemo(() => {
-    const m = new Map<string, ReturnType<typeof totalsByCurrency>>();
-    for (const g of groupByDay(filtered)) m.set(g.key, totalsByCurrency(g.items, amountOf));
+    const m = new Map<string, ReturnType<typeof entryTotals>>();
+    for (const g of groupByDay(entries)) m.set(g.key, entryTotals(g.items, amountOf, accountFilter));
     return m;
-  }, [filtered, amountOf]);
+  }, [entries, amountOf, accountFilter]);
   const categoryById = useMemo(() => new Map(store.categories.map((c) => [c.id, c])), [store.categories]);
-  const accountById = useMemo(() => new Map(store.accounts.map((a) => [a.id, a])), [store.accounts]);
   const splitCounts = useMemo(() => {
     const m = new Map<string, number>();
     for (const s of store.transactionSplits) m.set(s.transactionId, (m.get(s.transactionId) ?? 0) + 1);
@@ -125,8 +140,8 @@ export function TransactionList() {
   useEffect(() => {
     shownByQuery.set(queryKey, shown);
   }, [queryKey, shown]);
-  const visible = filtered.length > shown ? filtered.slice(0, shown) : filtered;
-  const hasMore = visible.length < filtered.length;
+  const visible = entries.length > shown ? entries.slice(0, shown) : entries;
+  const hasMore = visible.length < entries.length;
   const sentinel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = sentinel.current;
@@ -326,7 +341,7 @@ export function TransactionList() {
         )}
       </div>
 
-      {filtered.length > 0 && (
+      {entries.length > 0 && (
         <div className="totals-row">
           <span>{t('transactions.count', { count: filtered.length })}</span>
           {totals.map((tx) => (
@@ -335,7 +350,7 @@ export function TransactionList() {
         </div>
       )}
 
-      {filtered.length === 0 ? (
+      {entries.length === 0 ? (
         <p className="empty-note">{filtersActive ? t('transactions.noMatches') : t('transactions.empty')}</p>
       ) : (
         <div className="recent" style={{ marginTop: '0.5rem' }}>
@@ -350,7 +365,19 @@ export function TransactionList() {
                 </span>
               </div>
               <div className="day-card">
-                {group.items.map((tx) => {
+                {group.items.map((entry) => {
+                  if (entry.kind === 'transfer') {
+                    return (
+                      <TransferRow
+                        key={entry.id}
+                        transfer={entry.transfer}
+                        accountId={accountFilter}
+                        showTime
+                        search={searchParams.size ? `?${searchParams}` : ''}
+                      />
+                    );
+                  }
+                  const tx = entry.tx;
                   const category = tx.categoryId ? categoryById.get(tx.categoryId) : undefined;
                   const account = tx.accountId ? accountById.get(tx.accountId) : undefined;
                   // docs/50 — a split transaction has no single account;

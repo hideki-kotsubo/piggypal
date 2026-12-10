@@ -807,5 +807,26 @@
       "fromTransactions": "내용으로 판단",
       "sameAsOther": "파일의 다른 이름과 비슷함"
     }
+  },
+  "recordKind": {
+    "label": "내역 유형",
+    "expense": "지출",
+    "income": "수입",
+    "transfer": "이체"
+  },
+  "transfer": {
+    "label": "이체",
+    "title": "이체",
+    "missing": "이 이체는 삭제되었거나 존재하지 않습니다.",
+    "from": "보내는 계좌",
+    "to": "받는 계좌",
+    "swap": "바꾸기",
+    "received": "받은 금액: {{amount}}",
+    "next": "확인",
+    "crossCurrencyHint": "통화가 다릅니다. 나간 금액과 들어온 금액을 입력하세요. 차액이 환전 비용입니다.",
+    "delete": "이체 삭제",
+    "confirmDelete": "이 이체를 삭제할까요? 여기서는 되돌릴 수 없습니다.",
+    "in": "이체 입금 · {{currency}}",
+    "out": "이체 출금 · {{currency}}"
   }
 }

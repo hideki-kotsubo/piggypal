@@ -807,5 +807,26 @@
       "fromTransactions": "根据其中的内容",
       "sameAsOther": "与文件中另一个名称相似"
     }
+  },
+  "recordKind": {
+    "label": "记录类型",
+    "expense": "支出",
+    "income": "收入",
+    "transfer": "转账"
+  },
+  "transfer": {
+    "label": "转账",
+    "title": "转账",
+    "missing": "这笔转账已被删除或不存在。",
+    "from": "转出",
+    "to": "转入",
+    "swap": "对调",
+    "received": "到账：{{amount}}",
+    "next": "确定",
+    "crossCurrencyHint": "币种不同：请输入转出金额和到账金额，差额就是换汇成本。",
+    "delete": "删除转账",
+    "confirmDelete": "删除这笔转账吗？在这里无法撤销。",
+    "in": "转入 · {{currency}}",
+    "out": "转出 · {{currency}}"
   }
 }

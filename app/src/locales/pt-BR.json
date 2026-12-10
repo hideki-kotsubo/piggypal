@@ -871,5 +871,26 @@
       "fromTransactions": "Pelo que tem dentro",
       "sameAsOther": "Parece outro nome deste arquivo"
     }
+  },
+  "recordKind": {
+    "label": "Tipo de lançamento",
+    "expense": "Despesa",
+    "income": "Receita",
+    "transfer": "Transferência"
+  },
+  "transfer": {
+    "label": "Transferência",
+    "title": "Transferência",
+    "missing": "Esta transferência foi excluída ou não existe.",
+    "from": "De",
+    "to": "Para",
+    "swap": "Inverter",
+    "received": "Recebido: {{amount}}",
+    "next": "OK",
+    "crossCurrencyHint": "Moedas diferentes: informe o que saiu e o que chegou. A diferença é o custo do câmbio.",
+    "delete": "Excluir transferência",
+    "confirmDelete": "Excluir esta transferência? Não dá para desfazer daqui.",
+    "in": "Transferências recebidas · {{currency}}",
+    "out": "Transferências enviadas · {{currency}}"
   }
 }

@@ -13,7 +13,9 @@ import { locationSuggestions } from '../lib/locationSuggestions';
 import { useAuthAccount, useVerifiedProfileId } from '../lib/auth';
 import { getLocalUserId } from '../lib/identity';
 import type { Transaction } from '../lib/types';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { RecordKindSwitch, type RecordKind } from './RecordKindSwitch';
+import { isFreshBlank, markFreshBlank } from '../lib/freshBlankTransactions';
 import { PrivateMark } from './PrivateMark';
 
 // occurredAt is "YYYY-MM-DDTHH:MM:SS" — split for the two native inputs,
@@ -84,7 +86,11 @@ export function TransactionEditForm({ transaction, onDone }: { transaction: Tran
   // starts at exactly $0, which a real, already-entered transaction never
   // is; treating that as expense (the common case) rather than income
   // gives digit entry the right sign from the first tap.
-  const direction: 'expense' | 'income' = amountCentsLocal <= 0 ? 'expense' : 'income';
+  // At exactly $0 the sign can't carry the direction, so the switch's pick
+  // is kept here until the first digit (docs/82: Income on a blank "+").
+  const [zeroDirection, setZeroDirection] = useState<'expense' | 'income'>('expense');
+  const direction: 'expense' | 'income' = amountCentsLocal < 0 ? 'expense' : amountCentsLocal > 0 ? 'income' : zeroDirection;
+  const navigate = useNavigate();
 
   // docs/50 — a split purchase's per-account breakdown. accountId is null
   // exactly when 2+ of these exist for this transaction (see db/schema.sql).
@@ -129,9 +135,33 @@ export function TransactionEditForm({ transaction, onDone }: { transaction: Tran
   }
 
   function toggleDirection() {
+    if (amountCentsLocal === 0) {
+      setZeroDirection((d) => (d === 'expense' ? 'income' : 'expense'));
+      return;
+    }
     const next = -amountCentsLocal;
     setAmountCentsLocal(next);
     commit({ amountCents: next });
+  }
+
+  // docs/82 D339 — Transfer turns this record into a transfer, keeping its
+  // amount, date, note and account (as From). Not offered on a split
+  // purchase or without a second account.
+  const canTransfer = !isSplit && store.rankedAccounts().some((a) => a.id !== transaction.accountId);
+  function pickKind(kind: RecordKind) {
+    if (kind !== 'transfer') {
+      if (kind !== direction) toggleDirection();
+      return;
+    }
+    const wasBlank = transaction.amountCents === 0 && isFreshBlank(transaction.id);
+    store
+      .transactionToTransfer(transaction.id)
+      .then((id) => {
+        if (!id) return;
+        if (wasBlank) markFreshBlank(id);
+        navigate(`/transactions/transfers/${id}`, { replace: true });
+      })
+      .catch((err) => console.error('flowtab: transactionToTransfer failed', err));
   }
 
   function remove() {
@@ -251,6 +281,8 @@ export function TransactionEditForm({ transaction, onDone }: { transaction: Tran
         onChange={(accountId, currency) => commit({ accountId, currency })}
         showAccount={!isSplit}
       />
+
+      <RecordKindSwitch value={direction} onPick={pickKind} transferDisabled={!canTransfer} />
 
       {/* docs/50 (revised) — while split, the total is derived from the
           legs below, not directly editable, so the keypad is replaced by
@@ -485,14 +517,15 @@ export function TransactionEditForm({ transaction, onDone }: { transaction: Tran
 // usable once their profile has a PIN and this device is verified as them
 // (the server enforces both; this only explains what's missing). Turning
 // it off is always allowed.
-function OnlyMeToggle({
+export function OnlyMeToggle({
   transaction,
   accountIds,
   signedIn,
   verified,
   onChange,
 }: {
-  transaction: Transaction;
+  // docs/82 — a transfer uses this too; only the flag is read.
+  transaction: Pick<Transaction, 'privateToProfileId'>;
   accountIds: string[];
   signedIn: boolean;
   verified: boolean;

@@ -16,6 +16,15 @@ How to write an entry (docs/59):
   and Play Store release notes.
 -->
 
+## Unreleased
+
+- **Transfers between your own accounts.** Moving money from one account
+  to another, or paying off a credit card, is now a transfer instead of
+  an expense: account balances stay right, and it never counts as
+  spending or income in budgets and Insights. On any record, pick
+  **Transfer** next to Expense and Income. It works across currencies
+  too: type what left and what arrived.
+
 ## 0.15.12 — 2026-12-10
 
 - **iPhone on iOS 27: Flowtab explains when voice stops hearing.** A bug

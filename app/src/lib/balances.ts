@@ -1,4 +1,4 @@
-import type { Transaction, TransactionSplit } from './types';
+import type { Transaction, TransactionSplit, Transfer } from './types';
 
 // docs/50 — pure so it's directly unit-testable, unlike the rest of
 // store.tsx (which has no test coverage today). A split transaction's own
@@ -16,6 +16,9 @@ export function computeBalances(
   transactions: Transaction[],
   splits: TransactionSplit[],
   accountId: string,
+  // docs/82 T-D9 — active (non-deleted) transfers: the from side loses its
+  // amount in its own currency, the to side gains its amount in its own.
+  transfers: Transfer[] = [],
 ): { currency: string; cents: number }[] {
   const totals = new Map<string, number>();
   const byId = new Map(transactions.map((t) => [t.id, t]));
@@ -30,6 +33,11 @@ export function computeBalances(
     const parent = byId.get(s.transactionId);
     if (!parent) continue; // defensive; the real FK guarantees this shouldn't happen
     totals.set(parent.currency, (totals.get(parent.currency) ?? 0) + s.amountCents);
+  }
+
+  for (const tr of transfers) {
+    if (tr.fromAccountId === accountId) totals.set(tr.fromCurrency, (totals.get(tr.fromCurrency) ?? 0) - tr.fromAmountCents);
+    if (tr.toAccountId === accountId) totals.set(tr.toCurrency, (totals.get(tr.toCurrency) ?? 0) + tr.toAmountCents);
   }
 
   return [...totals.entries()].map(([currency, cents]) => ({ currency, cents }));

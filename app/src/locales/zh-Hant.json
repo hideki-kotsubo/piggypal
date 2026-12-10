@@ -807,5 +807,26 @@
       "fromTransactions": "根據其中的內容",
       "sameAsOther": "與檔案中另一個名稱相似"
     }
+  },
+  "recordKind": {
+    "label": "記錄類型",
+    "expense": "支出",
+    "income": "收入",
+    "transfer": "轉帳"
+  },
+  "transfer": {
+    "label": "轉帳",
+    "title": "轉帳",
+    "missing": "這筆轉帳已被刪除或不存在。",
+    "from": "轉出",
+    "to": "轉入",
+    "swap": "對調",
+    "received": "到帳：{{amount}}",
+    "next": "確定",
+    "crossCurrencyHint": "幣別不同：請輸入轉出金額和到帳金額，差額就是換匯成本。",
+    "delete": "刪除轉帳",
+    "confirmDelete": "刪除這筆轉帳嗎？在這裡無法撤銷。",
+    "in": "轉入 · {{currency}}",
+    "out": "轉出 · {{currency}}"
   }
 }

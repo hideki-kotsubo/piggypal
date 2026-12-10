@@ -557,6 +557,7 @@ authRouter.post('/devices/:deviceId/revoke', requireAccessToken, async (req: Aut
 // one access-token lifetime, and requireAccessToken turns away the access
 // tokens still live until then.
 const ACCOUNT_TABLES = [
+  'transfers', // docs/82
   'transaction_splits',
   'transactions',
   'budgets',

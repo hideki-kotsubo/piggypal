@@ -871,5 +871,26 @@
       "fromTransactions": "Por lo que contiene",
       "sameAsOther": "Se parece a otro nombre del archivo"
     }
+  },
+  "recordKind": {
+    "label": "Tipo de movimiento",
+    "expense": "Gasto",
+    "income": "Ingreso",
+    "transfer": "Transferencia"
+  },
+  "transfer": {
+    "label": "Transferencia",
+    "title": "Transferencia",
+    "missing": "Esta transferencia fue eliminada o no existe.",
+    "from": "Desde",
+    "to": "Hacia",
+    "swap": "Invertir",
+    "received": "Recibido: {{amount}}",
+    "next": "OK",
+    "crossCurrencyHint": "Monedas distintas: escribe lo que salió y lo que llegó. La diferencia es el costo del cambio.",
+    "delete": "Eliminar transferencia",
+    "confirmDelete": "¿Eliminar esta transferencia? No se puede deshacer desde aquí.",
+    "in": "Transferencias recibidas · {{currency}}",
+    "out": "Transferencias enviadas · {{currency}}"
   }
 }
