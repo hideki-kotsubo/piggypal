@@ -16,7 +16,7 @@ How to write an entry (docs/59):
   and Play Store release notes.
 -->
 
-## Unreleased
+## 0.16.0 — 2026-12-10
 
 - **Transfers between your own accounts.** Moving money from one account
   to another, or paying off a credit card, is now a transfer instead of
