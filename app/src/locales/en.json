@@ -378,11 +378,13 @@
     "empty": "Nothing logged yet."
   },
   "filter": {
+    "type": "Type",
     "category": "Category",
     "account": "Account",
     "location": "Location",
     "dateRange": "Date range",
     "custom": "Custom",
+    "allTypes": "All types",
     "allCategories": "All categories",
     "allAccounts": "All accounts",
     "anyLocation": "Any location",

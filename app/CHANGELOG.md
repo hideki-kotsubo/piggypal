@@ -16,6 +16,12 @@ How to write an entry (docs/59):
   and Play Store release notes.
 -->
 
+## Unreleased
+
+- **Filter the transaction list by type.** A new **Type** filter shows
+  expenses, income, transfers, or any mix of them, together with the
+  other filters, so you can list every transfer between your accounts.
+
 ## 0.16.0 — 2026-12-10
 
 - **Transfers between your own accounts.** Moving money from one account

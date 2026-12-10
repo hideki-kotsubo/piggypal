@@ -76,3 +76,23 @@ already use.
 | D89 | `.chip`/`.chip.picked`/`.chip-row`/`.pill-tap` reused throughout; only new CSS is the search input row and filter-section label | No search-input or "active filter" pill styling existed before this pass; everything else was already in place |
 
 **Implemented 2026-08-12.**
+
+## Type filter (2026-12-10)
+
+Asked for by the user once transfers existed (docs/82): a **Type** chip,
+first in the filter row, with Expense, Income and Transfer, any
+combination.
+
+- A transaction's type is its sign: above $0 is income, $0 or less is an
+  expense (a blank "+" record counts as an expense). Transfers are their
+  own rows.
+- URL `type=expense,transfer`; `parseTypes()` keeps it canonical (known
+  values, fixed order) and all three collapse to no filter, as do none.
+- Picking a type keeps the panel open (it's multi-select, unlike the
+  other chips); "All types" clears it and closes the panel.
+- Combines with the other filters; a category or location still hides
+  transfers, since they have neither.
+- The count line now counts every row shown, transfers included, so
+  "Transfer" alone doesn't read "0 transactions".
+- On a phone the filter row wraps to a second line.
+

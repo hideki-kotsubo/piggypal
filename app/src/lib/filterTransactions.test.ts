@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accountShares, EMPTY_FILTERS, filterTransactions, totalsByCurrency } from './filterTransactions';
+import { accountShares, EMPTY_FILTERS, filterTransactions, hasActiveFilters, parseTypes, toggleType, totalsByCurrency } from './filterTransactions';
 import type { Transaction, TransactionSplit } from './types';
 
 function tx(overrides: Partial<Transaction>): Transaction {
@@ -80,5 +80,37 @@ describe('totalsByCurrency', () => {
 
   it('counts full amounts by default', () => {
     expect(totalsByCurrency([groceries, coffee])).toEqual([{ currency: 'CAD', cents: -10525 }]);
+  });
+});
+
+describe('Type filter', () => {
+  const spend = tx({ id: 'spend', amountCents: -1000 });
+  const pay = tx({ id: 'pay', amountCents: 250000 });
+  const blank = tx({ id: 'blank', amountCents: 0 });
+
+  it('keeps expenses, income or both', () => {
+    const ids = (types: ('expense' | 'income' | 'transfer')[]) =>
+      filterTransactions([spend, pay, blank], { ...EMPTY_FILTERS, types }).map((t) => t.id);
+    expect(ids(['expense'])).toEqual(['spend', 'blank']);
+    expect(ids(['income'])).toEqual(['pay']);
+    expect(ids(['expense', 'income'])).toEqual(['spend', 'pay', 'blank']);
+    expect(ids(['transfer'])).toEqual([]);
+  });
+
+  it('reads the URL value canonically: known values, fixed order, all three = none', () => {
+    expect(parseTypes(null)).toEqual([]);
+    expect(parseTypes('transfer,expense,bogus')).toEqual(['expense', 'transfer']);
+    expect(parseTypes('income,transfer,expense')).toEqual([]);
+  });
+
+  it('toggles one type on and off, and turning on the third clears the filter', () => {
+    expect(toggleType([], 'transfer')).toEqual(['transfer']);
+    expect(toggleType(['transfer'], 'transfer')).toEqual([]);
+    expect(toggleType(['expense', 'income'], 'transfer')).toEqual([]);
+  });
+
+  it('counts as an active filter', () => {
+    expect(hasActiveFilters({ ...EMPTY_FILTERS, types: ['transfer'] })).toBe(true);
+    expect(hasActiveFilters(EMPTY_FILTERS)).toBe(false);
   });
 });

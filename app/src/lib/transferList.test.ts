@@ -61,6 +61,10 @@ describe('filterTransfers', () => {
   it('hides transfers under a category or location filter', () => {
     expect(filterTransfers([transfer({})], { ...EMPTY_FILTERS, categoryId: 'groceries' }, nameOf)).toEqual([]);
     expect(filterTransfers([transfer({})], { ...EMPTY_FILTERS, merchant: 'Costco' }, nameOf)).toEqual([]);
+    // Type filter: transfers only when Transfer is one of the picked types.
+    expect(filterTransfers([transfer({})], { ...EMPTY_FILTERS, types: ['expense', 'income'] }, nameOf)).toEqual([]);
+    expect(filterTransfers([transfer({})], { ...EMPTY_FILTERS, types: ['transfer'] }, nameOf)).toHaveLength(1);
+    expect(filterTransfers([transfer({})], { ...EMPTY_FILTERS, types: ['income', 'transfer'] }, nameOf)).toHaveLength(1);
   });
 
   it('keeps a transfer under either side’s account', () => {

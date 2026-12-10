@@ -400,11 +400,13 @@
     "empty": "Nada registrado ainda."
   },
   "filter": {
+    "type": "Tipo",
     "category": "Categoria",
     "account": "Conta",
     "location": "Local",
     "dateRange": "Período",
     "custom": "Personalizado",
+    "allTypes": "Todos os tipos",
     "allCategories": "Todas as categorias",
     "allAccounts": "Todas as contas",
     "anyLocation": "Qualquer local",

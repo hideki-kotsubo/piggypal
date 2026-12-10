@@ -8,8 +8,12 @@ import {
   accountShares,
   filterTransactions,
   hasActiveFilters,
+  parseTypes,
   presetRange,
+  RECORD_TYPES,
+  toggleType,
   type DatePreset,
+  type RecordType,
   type TransactionFilters,
 } from '../lib/filterTransactions';
 import { CategoryPicker } from './CategoryPicker';
@@ -35,7 +39,7 @@ const DATE_PRESETS: { id: DatePreset; labelKey: string }[] = [
   { id: 'lastMonth', labelKey: 'filter.lastMonth' },
 ];
 
-type FilterKey = 'category' | 'account' | 'merchant' | 'date';
+type FilterKey = 'type' | 'category' | 'account' | 'merchant' | 'date';
 
 export function TransactionList() {
   const store = useStore();
@@ -58,6 +62,7 @@ export function TransactionList() {
   const filters: TransactionFilters = useMemo(
     () => ({
       q: deferredSearch,
+      types: parseTypes(searchParams.get('type')),
       categoryId: searchParams.get('category'),
       accountId: searchParams.get('account'),
       merchant: searchParams.get('merchant'),
@@ -186,6 +191,15 @@ export function TransactionList() {
   const activePreset = DATE_PRESETS.find((p) => isPresetActive(p.id));
   const showCustomInputs = customDateOpen || (Boolean(filters.dateFrom || filters.dateTo) && !matchesPreset);
 
+  // Type filter: several can be on at once, so picking one keeps the
+  // panel open. Expense/Income/Transfer use the same words as the record
+  // switch (docs/82 RecordKindSwitch).
+  const typeLabel = (type: RecordType) => t(`recordKind.${type}`);
+  function pickType(type: RecordType | null) {
+    setParam('type', type === null ? null : toggleType(filters.types, type).join(','));
+  }
+  const typeTriggerLabel = filters.types.length > 0 ? filters.types.map(typeLabel).join(' + ') : t('filter.type');
+
   const selectedCategory = filters.categoryId ? store.categories.find((c) => c.id === filters.categoryId) : undefined;
   const selectedAccount = filters.accountId ? store.accounts.find((a) => a.id === filters.accountId) : undefined;
   const dateTriggerLabel = activePreset
@@ -234,6 +248,9 @@ export function TransactionList() {
             happens by reopening its panel and tapping "All
             categories"/"Any location"/etc, already the first option there. */}
         <div className="pill-row filter-trigger-row">
+          <button className={`pill-tap ${filters.types.length > 0 ? 'active' : ''}`} onClick={() => toggleFilter('type')}>
+            {typeTriggerLabel} ▾
+          </button>
           <button className={`pill-tap ${selectedCategory ? 'active' : ''}`} onClick={() => toggleFilter('category')}>
             {selectedCategory ? categoryLabel(selectedCategory) : t('filter.category')} ▾
           </button>
@@ -249,6 +266,24 @@ export function TransactionList() {
             {dateTriggerLabel} ▾
           </button>
         </div>
+
+        {openFilter === 'type' && (
+          <div className="chip-row" role="group" aria-label={t('filter.type')}>
+            <button className={`chip ${filters.types.length === 0 ? 'picked' : ''}`} onClick={() => { pickType(null); setOpenFilter(null); }}>
+              {t('filter.allTypes')}
+            </button>
+            {RECORD_TYPES.map((type) => (
+              <button
+                key={type}
+                className={`chip ${filters.types.includes(type) ? 'picked' : ''}`}
+                aria-pressed={filters.types.includes(type)}
+                onClick={() => pickType(type)}
+              >
+                {typeLabel(type)}
+              </button>
+            ))}
+          </div>
+        )}
 
         {openFilter === 'category' && (
           <div className="chip-row">
@@ -343,7 +378,7 @@ export function TransactionList() {
 
       {entries.length > 0 && (
         <div className="totals-row">
-          <span>{t('transactions.count', { count: filtered.length })}</span>
+          <span>{t('transactions.count', { count: entries.length })}</span>
           {totals.map((tx) => (
             <b key={tx.currency}>{formatAmount(tx.cents, tx.currency)}</b>
           ))}

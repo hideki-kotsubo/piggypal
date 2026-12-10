@@ -4,8 +4,17 @@ import type { Transaction, TransactionSplit } from './types';
 // easy to reason about (and test later) independent of the UI that drives
 // it. TransactionList owns turning URL search params into this shape.
 
+// Record types for the Type filter: a transaction is an expense or income
+// by its sign ($0 counts as an expense, like a blank "+" record); a
+// transfer is its own row (docs/82).
+export type RecordType = 'expense' | 'income' | 'transfer';
+export const RECORD_TYPES: readonly RecordType[] = ['expense', 'income', 'transfer'];
+
 export interface TransactionFilters {
   q: string;
+  // Any combination; empty means all (no filter). parseTypes() keeps it
+  // canonical: known values, fixed order, and all three collapse to [].
+  types: RecordType[];
   categoryId: string | null;
   accountId: string | null;
   merchant: string | null;
@@ -15,6 +24,7 @@ export interface TransactionFilters {
 
 export const EMPTY_FILTERS: TransactionFilters = {
   q: '',
+  types: [],
   categoryId: null,
   accountId: null,
   merchant: null,
@@ -22,8 +32,25 @@ export const EMPTY_FILTERS: TransactionFilters = {
   dateTo: null,
 };
 
+// URL form: "expense,transfer". Unknown values are dropped; all three is
+// the same as none.
+export function parseTypes(param: string | null): RecordType[] {
+  const wanted = new Set((param ?? '').split(','));
+  const types = RECORD_TYPES.filter((t) => wanted.has(t));
+  return types.length === RECORD_TYPES.length ? [] : types;
+}
+
+export function toggleType(types: RecordType[], type: RecordType): RecordType[] {
+  const next = types.includes(type) ? types.filter((t) => t !== type) : [...types, type];
+  return parseTypes(next.join(','));
+}
+
+export function recordTypeOf(t: Pick<Transaction, 'amountCents'>): 'expense' | 'income' {
+  return t.amountCents > 0 ? 'income' : 'expense';
+}
+
 export function hasActiveFilters(f: TransactionFilters): boolean {
-  return f.q !== '' || f.categoryId !== null || f.accountId !== null || f.merchant !== null || f.dateFrom !== null || f.dateTo !== null;
+  return f.q !== '' || f.types.length > 0 || f.categoryId !== null || f.accountId !== null || f.merchant !== null || f.dateFrom !== null || f.dateTo !== null;
 }
 
 // docs/50 — a split purchase has no accountId of its own; it reaches an
@@ -45,6 +72,7 @@ export function filterTransactions(all: Transaction[], f: TransactionFilters, sp
       const haystack = `${t.note ?? ''} ${t.merchant ?? ''}`.toLowerCase();
       if (!haystack.includes(q)) return false;
     }
+    if (f.types.length > 0 && !f.types.includes(recordTypeOf(t))) return false;
     if (f.categoryId && t.categoryId !== f.categoryId) return false;
     if (f.accountId && t.accountId !== f.accountId && !shares?.has(t.id)) return false;
     if (f.merchant && t.merchant !== f.merchant) return false;
