@@ -16,15 +16,18 @@ How to write an entry (docs/59):
   and Play Store release notes.
 -->
 
+## Unreleased
+
+- **Type or say a transfer.** "Moved 500 from Scotia to Neo",
+  "transferi 500 do Itaú pro Nubank" or "ScotiaからNeoへ5万円振替" now
+  becomes a transfer between your accounts, in every language Flowtab
+  understands. Check From and To in the preview before saving.
+
 ## 0.17.0 — 2026-12-10
 
 - **Filter the transaction list by type.** A new **Type** filter shows
   expenses, income, transfers, or any mix of them, together with the
   other filters, so you can list every transfer between your accounts.
-- **Type or say a transfer.** "Moved 500 from Scotia to Neo",
-  "transferi 500 do Itaú pro Nubank" or "ScotiaからNeoへ5万円振替" now
-  becomes a transfer between your accounts, in every language Flowtab
-  understands. Check From and To in the preview before saving.
 
 ## 0.16.0 — 2026-12-10
 
