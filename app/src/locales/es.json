@@ -422,6 +422,7 @@
     "noAmount": "No encontré un monto: intenta decirlo de otra forma o toca + abajo",
     "added": "Agregado",
     "addedToInbox": "Agregado a tu bandeja de entrada: necesita categoría",
+    "transferAdded": "Transferencia agregada",
     "addTransaction": "Agregar movimiento",
     "placeholder": "escribe o di lo que gastaste…",
     "listeningPlaceholder": "escuchando…",

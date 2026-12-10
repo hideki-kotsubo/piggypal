@@ -422,6 +422,7 @@
     "noAmount": "Não encontrei um valor — tente dizer de outro jeito ou toque em + abaixo",
     "added": "Adicionado",
     "addedToInbox": "Adicionado à caixa de entrada — precisa de categoria",
+    "transferAdded": "Transferência adicionada",
     "addTransaction": "Adicionar lançamento",
     "placeholder": "digite ou fale o que você gastou…",
     "listeningPlaceholder": "ouvindo…",

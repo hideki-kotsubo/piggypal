@@ -30,6 +30,22 @@ export interface LanguagePack {
   incomeTriggers: string[];
   // Single words right before a new merchant's name ("at Costco").
   merchantConnectors: string[];
+  // docs/82 T-D16 phase 3 — a word that makes the utterance a transfer
+  // between the user's own accounts ("moved", "transferi", 振替).
+  transferTriggers: string[];
+  // Everyday verbs that only mean a transfer when the sentence also names
+  // two accounts, or one with a side word ("moved 500 to Savings"):
+  // "passei no mercado", "pasé por el súper", "moving truck 200" are not.
+  transferWeakTriggers: string[];
+  // Words right before an account's name that mark its side: "from Scotia
+  // to Neo", "do Itaú pro Nubank", 从招商到支付宝. Checked as the last one
+  // or two words before the name.
+  transferFromBefore: string[];
+  transferToBefore: string[];
+  // Particles right after the name, for languages that put them there:
+  // ScotiaからNeoへ, Scotia에서 Neo로.
+  transferFromAfter?: string[];
+  transferToAfter?: string[];
   // Connector words trimmed from the edges of the leftover note.
   edgeFillers: string[];
   // Built-in keywords for starter categories (seed.ts ids), so existing
@@ -106,6 +122,10 @@ export const PACKS: Record<PackId, LanguagePack> = {
     dateStyle: 'monthDay',
     incomeTriggers: ['salary', 'deposit', 'received', 'got paid', 'paycheck', 'income'],
     merchantConnectors: ['at'],
+    transferTriggers: ['transfer', 'transferred', 'transfered', 'transferring'],
+    transferWeakTriggers: ['moved', 'move', 'moving'],
+    transferFromBefore: ['from'],
+    transferToBefore: ['to', 'into', 'onto'],
     edgeFillers: ['at', 'on', 'in'],
     categoryKeywords: {
       'cat-food-groceries': ['grocery', 'groceries', 'supermarket'],
@@ -145,6 +165,10 @@ export const PACKS: Record<PackId, LanguagePack> = {
     dateStyle: 'dayDeMonth',
     incomeTriggers: ['recebi', 'salário', 'salario', 'depósito', 'deposito'],
     merchantConnectors: ['no', 'na'],
+    transferTriggers: ['transferi', 'transferir', 'transferiu', 'transfere', 'transferência', 'transferencia', 'transferimos'],
+    transferWeakTriggers: ['movi', 'passei', 'mandei'],
+    transferFromBefore: ['de', 'do', 'da', 'desde'],
+    transferToBefore: ['para', 'pra', 'pro', 'para o', 'para a', 'ao', 'à'],
     edgeFillers: ['de', 'em', 'no', 'na'],
     categoryKeywords: {
       'cat-food-groceries': ['mercado', 'supermercado', 'feira'],
@@ -188,6 +212,10 @@ export const PACKS: Record<PackId, LanguagePack> = {
     dateStyle: 'dayDeMonth',
     incomeTriggers: ['recibí', 'recibi', 'cobré', 'sueldo', 'nómina', 'nomina', 'me pagaron', 'ingreso'],
     merchantConnectors: ['en'],
+    transferTriggers: ['transferí', 'transferi', 'transferir', 'transfirió', 'transfirio', 'transfiero', 'transferencia'],
+    transferWeakTriggers: ['moví', 'movi', 'pasé', 'pase', 'mandé', 'mande'],
+    transferFromBefore: ['de', 'del', 'desde'],
+    transferToBefore: ['a', 'al', 'para', 'hacia', 'a la'],
     edgeFillers: ['de', 'en', 'el', 'la', 'del', 'al', 'por'],
     categoryKeywords: {
       'cat-food-groceries': ['supermercado', 'súper', 'super', 'mercado'],
@@ -228,6 +256,10 @@ export const PACKS: Record<PackId, LanguagePack> = {
     dateStyle: 'dayMonth',
     incomeTriggers: ['reçu', 'salaire', 'paie', 'paye', 'dépôt', 'revenu'],
     merchantConnectors: ['chez', 'au'],
+    transferTriggers: ['virement', 'viré', 'transféré', 'transférer', 'transfert', 'transfère', 'transfere'],
+    transferWeakTriggers: ['déplacé', 'mis', 'envoyé'],
+    transferFromBefore: ['de', 'du', 'des', 'depuis'],
+    transferToBefore: ['à', 'a', 'au', 'vers', 'sur'],
     edgeFillers: ['à', 'au', 'le', 'la', 'chez', 'du', 'de', 'pour'],
     categoryKeywords: {
       'cat-food-groceries': ['épicerie', 'epicerie', 'courses', 'supermarché', 'supermarche'],
@@ -263,6 +295,12 @@ export const PACKS: Record<PackId, LanguagePack> = {
     dateStyle: 'cjk',
     incomeTriggers: ['給料', '給与', '収入', '入金', 'ボーナス', '賞与', '売上'],
     merchantConnectors: [],
+    transferTriggers: ['振替', '振り替え'],
+    transferWeakTriggers: ['移動', '移した', '入れた'],
+    transferFromBefore: [],
+    transferToBefore: [],
+    transferFromAfter: ['から', 'より'],
+    transferToAfter: ['へ', 'に', 'まで'],
     edgeFillers: [],
     categoryKeywords: {
       'cat-food-groceries': ['スーパー', '食料品', '食材', '買い出し'],
@@ -317,6 +355,12 @@ export const PACKS: Record<PackId, LanguagePack> = {
     dateStyle: 'cjk',
     incomeTriggers: ['월급', '급여', '수입', '입금', '보너스', '상여금'],
     merchantConnectors: [],
+    transferTriggers: ['이체'],
+    transferWeakTriggers: ['옮겼', '옮김', '보냈', '넣었'],
+    transferFromBefore: [],
+    transferToBefore: [],
+    transferFromAfter: ['에서'],
+    transferToAfter: ['으로', '로', '에'],
     edgeFillers: [],
     categoryKeywords: {
       'cat-food-groceries': ['마트', '장보기', '식료품', '이마트', '홈플러스'],
@@ -371,6 +415,10 @@ export const PACKS: Record<PackId, LanguagePack> = {
     dateStyle: 'cjk',
     incomeTriggers: ['工资', '工資', '薪水', '收入', '奖金', '獎金', '入账', '入帳', '到账', '到帳'],
     merchantConnectors: [],
+    transferTriggers: ['转账', '轉帳', '轉賬'],
+    transferWeakTriggers: ['转到', '轉到', '转入', '轉入', '转', '轉'],
+    transferFromBefore: ['从', '從', '由'],
+    transferToBefore: ['转到', '轉到', '转入', '轉入', '到', '至'],
     edgeFillers: [],
     categoryKeywords: {
       'cat-food-groceries': ['超市', '买菜', '買菜', '菜市场', '菜市場', '生鲜', '生鮮'],

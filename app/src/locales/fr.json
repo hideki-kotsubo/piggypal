@@ -423,6 +423,7 @@
     "noAmount": "Montant introuvable — reformulez ou touchez + ci-dessous",
     "added": "Ajouté",
     "addedToInbox": "Ajouté à la boîte de réception — à catégoriser",
+    "transferAdded": "Virement ajouté",
     "addTransaction": "Ajouter une opération",
     "placeholder": "écrivez ou dites ce que vous avez dépensé…",
     "listeningPlaceholder": "écoute…",

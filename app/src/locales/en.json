@@ -400,6 +400,7 @@
     "noAmount": "Couldn't find an amount — try rephrasing, or tap + below",
     "added": "Added",
     "addedToInbox": "Added to your inbox — needs a category",
+    "transferAdded": "Transfer added",
     "addTransaction": "Add a transaction",
     "placeholder": "type or say what you spent…",
     "listeningPlaceholder": "listening…",

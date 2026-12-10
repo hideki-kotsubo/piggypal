@@ -14,7 +14,7 @@ import { APP_STORE_URL } from '../lib/storeLinks';
 import { useVoicePreference, voiceLanguage, type VoicePreference } from '../lib/voiceLanguage';
 import { readDollarPreference, resolveDollar } from '../lib/dollar';
 import { AccountCurrencyPicker } from './AccountCurrencyPicker';
-import type { Transaction } from '../lib/types';
+import type { Transaction, Transfer } from '../lib/types';
 
 interface Props {
   onSubmitted: (message: string, onUndo?: () => void) => void;
@@ -27,6 +27,14 @@ interface Props {
 // defaulted account as though they'd said it.
 interface Preview {
   text: string;
+  // docs/82 phase 3 — a transfer between two own accounts: amountCents is
+  // then unsigned, and fromAccountId/toAccountId replace accountId (which
+  // still holds fromAccountId, for the currency picker).
+  kind: 'transaction' | 'transfer';
+  fromAccountId: string;
+  toAccountId: string;
+  fromParsed: boolean;
+  toParsed: boolean;
   amountCents: number; // already signed by direction
   currency: string;
   currencyParsed: boolean;
@@ -177,7 +185,19 @@ export function EntryZone({ onSubmitted }: Props) {
       return;
     }
 
-    const accountId = result.accountId ?? store.defaultAccountId();
+    // docs/82 phase 3 — a side that wasn't said falls back to the default
+    // account, or the most-used other one. With a single account there's
+    // nothing to transfer to, so it stays an ordinary entry.
+    let transferSides: { from: string; to: string } | null = null;
+    if (result.kind === 'transfer') {
+      const ranked = store.rankedAccounts().map((a) => a.id);
+      const preferred = [store.defaultAccountId(), ...ranked];
+      const from = result.fromAccountId ?? preferred.find((id) => id && id !== result.toAccountId);
+      const to = result.toAccountId ?? ranked.find((id) => id !== from);
+      if (from && to && from !== to) transferSides = { from, to };
+    }
+
+    const accountId = transferSides?.from ?? result.accountId ?? store.defaultAccountId();
     const accountCurrency = store.defaultCurrencyFor(accountId);
     const recentCurrencies = store.transactions
       .filter((tx) => !tx.deletedAt)
@@ -185,7 +205,12 @@ export function EntryZone({ onSubmitted }: Props) {
       .map((tx) => tx.currency);
     setPreview({
       text,
-      amountCents: result.direction === 'expense' ? -result.amountCents : result.amountCents,
+      kind: transferSides ? 'transfer' : 'transaction',
+      fromAccountId: transferSides?.from ?? accountId,
+      toAccountId: transferSides?.to ?? accountId,
+      fromParsed: result.fromAccountId !== null,
+      toParsed: result.toAccountId !== null,
+      amountCents: transferSides || result.direction === 'income' ? result.amountCents : -result.amountCents,
       currency:
         result.currency ??
         (result.dollarFamily ? resolveDollar(accountCurrency, recentCurrencies, readDollarPreference()) : accountCurrency),
@@ -209,6 +234,31 @@ export function EntryZone({ onSubmitted }: Props) {
 
   function confirmPreview() {
     if (!preview) return;
+
+    if (preview.kind === 'transfer') {
+      const transfer: Transfer = {
+        id: crypto.randomUUID(),
+        fromAccountId: preview.fromAccountId,
+        fromAmountCents: preview.amountCents,
+        fromCurrency: preview.currency,
+        toAccountId: preview.toAccountId,
+        toAmountCents: preview.amountCents,
+        toCurrency: preview.currency,
+        occurredAt: preview.occurredAt,
+        note: preview.unrecognized,
+        source: 'manual',
+        importSourceId: null,
+        createdByUserId: getLocalUserId(),
+        privateToProfileId: null,
+        deletedAt: null,
+        updatedAt: nowUtc(),
+      };
+      store.addTransfer(transfer);
+      setPreview(null);
+      setTypedText('');
+      onSubmitted(t('entry.transferAdded'), () => store.deleteTransfer(transfer.id));
+      return;
+    }
 
     const tx: Transaction = {
       id: crypto.randomUUID(),
@@ -500,6 +550,10 @@ export function EntryZone({ onSubmitted }: Props) {
                   !preview.currencyParsed && <span className="defaulted">{t('entry.defaultCurrency')}</span>
                 )}
               </div>
+              {preview.kind === 'transfer' && (
+                <TransferPreviewSides preview={preview} onChange={setPreview} />
+              )}
+              {preview.kind === 'transaction' && (
               <div className="parse-field">
                 <span className="k">{t('entry.category')}</span>
                 {preview.categoryId ? (
@@ -513,11 +567,13 @@ export function EntryZone({ onSubmitted }: Props) {
                   <span className="v v-warn">{t('entry.uncategorizedToInbox')}</span>
                 )}
               </div>
+              )}
               <div className="parse-field">
                 <span className="k">{t('entry.when')}</span>
                 <span className="v">{formatRelativeDate(preview.occurredAt)}</span>
                 {!preview.dateParsed && <span className="defaulted">{t('entry.default')}</span>}
               </div>
+              {preview.kind === 'transaction' && (
               <div className="parse-field">
                 <span className="k">{t('entry.account')}</span>
                 <AccountCurrencyPicker
@@ -537,7 +593,8 @@ export function EntryZone({ onSubmitted }: Props) {
                 />
                 {!preview.accountParsed && <span className="defaulted">{t('entry.default')}</span>}
               </div>
-              {preview.merchant && (
+              )}
+              {preview.kind === 'transaction' && preview.merchant && (
                 <div className="parse-field">
                   <span className="k">{t('entry.merchant')}</span>
                   <span className="v">{preview.merchant}</span>
@@ -607,5 +664,46 @@ function MicIcon({ size = 14 }: { size?: number }) {
       <path d="M2.5 6.5C2.5 9 4.5 11 7 11C9.5 11 11.5 9 11.5 6.5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
       <path d="M7 11V13" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
     </svg>
+  );
+}
+
+// docs/82 phase 3 — From and To in place of Category and Account. Picking
+// the other side's account swaps the two, so they never end up the same
+// (the transfers table refuses that). A side that wasn't said is marked
+// as defaulted, like an unsaid account.
+function TransferPreviewSides({ preview, onChange }: { preview: Preview; onChange: (p: Preview) => void }) {
+  const { t } = useTranslation();
+  const pick = (side: 'from' | 'to', accountId: string) => {
+    const other = side === 'from' ? preview.toAccountId : preview.fromAccountId;
+    if (accountId === other) {
+      onChange({ ...preview, fromAccountId: preview.toAccountId, toAccountId: preview.fromAccountId, accountId: preview.toAccountId, fromParsed: true, toParsed: true });
+      return;
+    }
+    onChange(
+      side === 'from'
+        ? { ...preview, fromAccountId: accountId, accountId, fromParsed: true }
+        : { ...preview, toAccountId: accountId, toParsed: true },
+    );
+  };
+  return (
+    <>
+      <div className="parse-field">
+        <span className="k">{t('filter.type')}</span>
+        <span className="v">
+          <span className="transfer-mark" aria-hidden="true">⇄ </span>
+          {t('recordKind.transfer')}
+        </span>
+      </div>
+      <div className="parse-field">
+        <span className="k">{t('transfer.from')}</span>
+        <AccountCurrencyPicker accountId={preview.fromAccountId} currency={preview.currency} showCurrency={false} onChange={(id) => pick('from', id)} />
+        {!preview.fromParsed && <span className="defaulted">{t('entry.default')}</span>}
+      </div>
+      <div className="parse-field">
+        <span className="k">{t('transfer.to')}</span>
+        <AccountCurrencyPicker accountId={preview.toAccountId} currency={preview.currency} showCurrency={false} onChange={(id) => pick('to', id)} />
+        {!preview.toParsed && <span className="defaulted">{t('entry.default')}</span>}
+      </div>
+    </>
   );
 }
