@@ -372,6 +372,7 @@
     "noAmount": "金額が見つかりませんでした — 言い方を変えるか、下の＋をタップしてください",
     "added": "追加しました",
     "addedToInbox": "未分類に追加しました — カテゴリを選んでください",
+    "transferAdded": "振替を追加しました",
     "addTransaction": "記録を追加",
     "placeholder": "使った金額を入力するか話してください…",
     "listeningPlaceholder": "聞き取り中…",

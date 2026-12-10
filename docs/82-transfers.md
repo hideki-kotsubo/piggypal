@@ -262,3 +262,46 @@ Checked: 378 unit tests (7 new); headless Chromium, local-only, a
 two-line file (expense + transfer) imported, shown as
 "Chequing → Visa" in the list, and a second import of the same file
 finds both as "Imported before". Not yet run with the real file.
+
+## Built — phase 3 (2026-12-10, `feat/transfer-entry`, not released)
+
+Typed and spoken transfers, through the same on-device parser and
+preview as every other entry (docs/16, docs/22):
+
+- **Words** (`parserVocab.ts`, every pack): strong `transferTriggers`
+  always mean a transfer ("transfer", "transferi", "virement", 振替,
+  이체, 转账); `transferWeakTriggers` ("moved", "passei", "pasé", 移した,
+  옮겼, 转到) only with two accounts named, or one with a side word, so
+  "passei no mercado 45" and "moving truck 200" stay expenses.
+- **Sides:** a word right before the account ("from"/"to", "do"/"pro",
+  "de"/"a", "de"/"vers", 从/到) or a particle right after it (から/へ,
+  에서/로). One side marked → the other account named is the other side;
+  none marked → first named is From. Account names glued to a CJK
+  particle still count ("Neo로").
+- **Accounts:** every mention, longest name first; a name two accounts
+  share is resolved only by its institution right next to it ("TD
+  Visa"), else left unsaid. The parser never guesses an account.
+- **Partial names** (user report, same day: "moved 500 from Scotia to
+  Neo" came in as an expense — the real accounts are "Scotiabank - Visa",
+  "Neo - Checking"…): next to a side word, a Latin word that starts any
+  word of an account's name or institution names it; following words
+  narrow it ("Neo Checking", "Scotia Visa"; "Neo card" → Neo - Credit
+  Card). Several left → `fromCandidates`/`toCandidates`, and the preview
+  pre-picks the most-used one marked "guessed". Without a side word a
+  partial word means nothing, so "card" in "card payment" stays a note.
+- **Preview:** Type · ⇄ Transfer, From and To pickers (picking the other
+  side's account swaps them), a side that wasn't said is defaulted and
+  marked "default" (the default account, else the most-used other one).
+  With one account only, it stays an ordinary entry.
+- **Save:** one transfer, same currency both sides, the leftover words
+  as its note; "Transfer added" with Undo.
+
+Checked: 392 unit tests (10 new parser cases across en, pt, es, fr, ja,
+ko, zh); headless Chromium, local-only: "moved 500 from Cash to Checking
+card payment" → preview, Save, row "Cash → Checking" on Home; "transfer
+40 to Checking" marks From as default; "12 coffee" unchanged. Not yet
+tried with real speech.
+
+Not in phase 3: two amounts in one sentence ("500 CAD that arrived as
+1850 BRL") — the transfer screen handles cross-currency after saving.
+

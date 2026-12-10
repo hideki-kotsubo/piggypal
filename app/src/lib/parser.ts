@@ -53,6 +53,18 @@ export interface ParserContext {
 }
 
 export interface ParseResult {
+  // docs/82 phase 3 — 'transfer' when the utterance moves money between
+  // two of the user's own accounts. Then fromAccountId/toAccountId carry
+  // the sides (null = not said, the caller defaults it) and accountId,
+  // categoryId, direction and merchant are unused.
+  kind: 'transaction' | 'transfer';
+  fromAccountId: string | null;
+  toAccountId: string | null;
+  // A side named by a word several accounts start with ("from Scotia" with
+  // Scotiabank - Savings and Scotiabank - Visa): the id is null and these
+  // are the accounts it could be, for the caller to offer. Empty otherwise.
+  fromCandidates: string[];
+  toCandidates: string[];
   amountCents: number | null; // null = no amount found at all
   direction: 'expense' | 'income';
   currency: string | null; // null = caller applies its own default
@@ -814,6 +826,201 @@ function guessNewMerchant(text: string, spans: Span[], language: string | undefi
   return { merchant: candidate, leadIn: text.slice(match.index, end) };
 }
 
+// ---- transfers (docs/82 T-D16 phase 3) ----
+
+// Every place an account is named, longest name first so "Neo - Checking"
+// isn't also read as "Checking". A name two accounts share is a mention
+// with no account (null), unless exactly one of them has its institution
+// named right next to it ("TD Visa", "Visa do TD").
+interface AccountMention {
+  start: number;
+  end: number;
+  accountId: string | null;
+  candidates: string[]; // every account the words could be; one = accountId
+  partial: boolean; // a word starting a name ("Neo" for "Neo - Checking"), only kept next to a side word
+}
+
+const NEAR = 24; // characters either side for an institution to count
+
+function allWordIndexes(textLower: string, phrase: string): number[] {
+  const out: number[] = [];
+  if (!phrase) return out;
+  if (CJK_SCRIPT.test(phrase)) {
+    for (let i = textLower.indexOf(phrase); i !== -1; i = textLower.indexOf(phrase, i + 1)) out.push(i);
+    return out;
+  }
+  const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // Bounded by Latin letters and digits only: "Neo로", "Scotiaから" still
+  // count, since the particle glued on is not part of the name.
+  for (const m of textLower.matchAll(new RegExp(`(?<![\\p{Script=Latin}\\p{N}])${escaped}(?![\\p{Script=Latin}\\p{N}])`, 'gu'))) out.push(m.index!);
+  return out;
+}
+
+function findAccountMentions(textLower: string, ctx: ParserContext, spans: Span[]): AccountMention[] {
+  const bySpan = new Map<string, { start: number; end: number; ids: Set<string> }>();
+  const add = (start: number, length: number, id: string) => {
+    const key = `${start}:${length}`;
+    const entry = bySpan.get(key) ?? { start, end: start + length, ids: new Set<string>() };
+    entry.ids.add(id);
+    bySpan.set(key, entry);
+  };
+  for (const a of ctx.accounts) {
+    const name = a.name.trim().toLowerCase();
+    if (!name) continue;
+    for (const i of allWordIndexes(textLower, name)) add(i, name.length, a.id);
+  }
+  for (const al of ctx.accountAliases ?? []) {
+    const alias = al.alias.trim().toLowerCase();
+    for (const i of allWordIndexes(textLower, alias)) add(i, alias.length, al.accountId);
+  }
+  const taken = (start: number, end: number) => spans.some(([s, e]) => start < e && end > s);
+  const accepted: AccountMention[] = [];
+  const candidates = [...bySpan.values()].sort((x, y) => y.end - y.start - (x.end - x.start) || x.start - y.start);
+  for (const c of candidates) {
+    if (taken(c.start, c.end) || accepted.some((m) => c.start < m.end && c.end > m.start)) continue;
+    let accountId: string | null = c.ids.size === 1 ? [...c.ids][0] : null;
+    if (accountId === null) {
+      const window = textLower.slice(Math.max(0, c.start - NEAR), c.end + NEAR);
+      const hits = ctx.accounts.filter(
+        (a) => c.ids.has(a.id) && a.institution?.trim() && window.includes(a.institution.trim().toLowerCase()),
+      );
+      if (hits.length === 1) {
+        accountId = hits[0].id;
+        const inst = hits[0].institution!.trim().toLowerCase();
+        const offset = Math.max(0, c.start - NEAR);
+        const idx = window.indexOf(inst) + offset;
+        if (!taken(idx, idx + inst.length)) spans.push([idx, idx + inst.length]);
+      }
+    }
+    accepted.push({ start: c.start, end: c.end, accountId, candidates: accountId ? [accountId] : [...c.ids], partial: false });
+  }
+
+  // Real names are longer than what people say: "Scotia" for
+  // "Scotiabank - Visa", "Neo" for "Neo - Checking". A Latin word that
+  // starts any word of an account's name or institution is a partial
+  // mention; matchTransfer keeps it only with a side word next to it, so
+  // "card" in "card payment" never reads as "Neo - Credit Card".
+  const markers = new Set(
+    mergedWords(ctx.language, (p) => [...p.transferFromBefore, ...p.transferToBefore, ...p.transferTriggers, ...p.transferWeakTriggers]),
+  );
+  const nameWords = ctx.accounts.map((a) => ({
+    id: a.id,
+    words: `${a.name} ${a.institution ?? ''}`.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean),
+  }));
+  const tokens = [...textLower.matchAll(/[\p{Script=Latin}][\p{Script=Latin}\p{N}&'’.-]*/gu)].map((m) => {
+    const word = m[0].replace(/[.'’-]+$/, '');
+    return { word, start: m.index!, end: m.index! + word.length };
+  });
+  const free = (start: number, end: number) => !taken(start, end) && !accepted.some((x) => start < x.end && end > x.start);
+  const startsAWord = (ids: string[], word: string) =>
+    nameWords.filter((a) => ids.includes(a.id) && a.words.some((w) => w.startsWith(word))).map((a) => a.id);
+  for (let i = 0; i < tokens.length; i++) {
+    const { word, start } = tokens[i];
+    let end = tokens[i].end;
+    if (word.length < 2 || markers.has(word) || !free(start, end)) continue;
+    let ids = startsAWord(nameWords.map((a) => a.id), word);
+    if (ids.length === 0) continue;
+    // The next words narrow it down: "Neo Checking", "Scotia Visa".
+    while (ids.length > 1 && i + 1 < tokens.length) {
+      const next = tokens[i + 1];
+      if (next.word.length < 2 || markers.has(next.word) || !free(next.start, next.end)) break;
+      const narrowed = startsAWord(ids, next.word);
+      if (narrowed.length === 0 || narrowed.length === ids.length) break;
+      ids = narrowed;
+      end = next.end;
+      i++;
+    }
+    accepted.push({ start, end, accountId: ids.length === 1 ? ids[0] : null, candidates: ids, partial: true });
+  }
+  return accepted.sort((x, y) => x.start - y.start);
+}
+
+// The side word right before a mention ("from", "pro", 从) or the particle
+// right after it (から, 에서). All candidates checked longest first, so
+// Korean 에서 (from) wins over 에 (to), Portuguese "para o" over "para".
+function sideOf(textLower: string, m: AccountMention, language: string | undefined): { side: 'from' | 'to'; span: Span } | null {
+  const tag = (side: 'from' | 'to') => (w: string) => ({ w, side });
+  const before = [
+    ...mergedWords(language, (p) => p.transferFromBefore).map(tag('from')),
+    ...mergedWords(language, (p) => p.transferToBefore).map(tag('to')),
+  ].sort((a, b) => b.w.length - a.w.length);
+  const head = textLower.slice(0, m.start);
+  for (const { w, side } of before) {
+    const escaped = w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = CJK_SCRIPT.test(w) ? new RegExp(`${escaped}\\s*$`, 'u') : new RegExp(`(?<![\\p{L}\\p{N}])${escaped}\\s+$`, 'u');
+    const hit = re.exec(head);
+    if (hit) return { side, span: [hit.index, hit.index + w.length] };
+  }
+  const after = [
+    ...mergedWords(language, (p) => p.transferFromAfter ?? []).map(tag('from')),
+    ...mergedWords(language, (p) => p.transferToAfter ?? []).map(tag('to')),
+  ].sort((a, b) => b.w.length - a.w.length);
+  const tail = textLower.slice(m.end);
+  for (const { w, side } of after) {
+    const lead = /^\s*/.exec(tail)![0].length;
+    if (tail.startsWith(w, lead)) return { side, span: [m.end + lead, m.end + lead + w.length] };
+  }
+  return null;
+}
+
+interface TransferMatch {
+  fromAccountId: string | null;
+  toAccountId: string | null;
+  fromCandidates: string[];
+  toCandidates: string[];
+}
+
+// A transfer needs one of the strong words ("transfer", 振替, 이체), or a
+// weak one ("moved", "passei") backed by two accounts or one with a side
+// word. Returns null for an ordinary expense or income; spans are only
+// claimed when it's a transfer.
+function matchTransfer(textLower: string, ctx: ParserContext, spans: Span[]): TransferMatch | null {
+  const find = (words: string[]) => {
+    for (const w of [...words].sort((a, b) => b.length - a.length)) {
+      const idx = findWord(textLower, w);
+      if (idx !== -1) return [idx, idx + w.length] as Span;
+    }
+    return null;
+  };
+  const strong = find(mergedWords(ctx.language, (p) => p.transferTriggers));
+  const weak = strong ? null : find(mergedWords(ctx.language, (p) => p.transferWeakTriggers));
+  const trigger = strong ?? weak;
+  if (!trigger) return null;
+
+  const claimed: Span[] = [...spans, trigger];
+  const mentions = findAccountMentions(textLower, ctx, claimed);
+  // Partial mentions only count next to a side word; an account named
+  // twice counts once.
+  const seen = new Set<string>();
+  const sided = mentions
+    .map((m) => ({ m, s: sideOf(textLower, m, ctx.language) }))
+    .filter((x) => !x.m.partial || x.s)
+    .filter((x) => x.m.accountId === null || (!seen.has(x.m.accountId) && seen.add(x.m.accountId)));
+  const resolvedCount = sided.filter((x) => x.m.accountId !== null).length;
+  if (!strong && resolvedCount < 2 && !sided.some((x) => x.s)) return null;
+
+  let from = sided.find((x) => x.s?.side === 'from');
+  let to = sided.find((x) => x.s?.side === 'to' && x !== from);
+  const unmarked = sided.filter((x) => !x.s);
+  if (from && !to) to = unmarked.find((x) => x !== from);
+  else if (to && !from) from = unmarked.find((x) => x !== to);
+  else if (!from && !to && sided.length >= 2) [from, to] = sided;
+
+  spans.push(...claimed.slice(spans.length));
+  for (const x of [from, to]) {
+    if (!x) continue;
+    spans.push([x.m.start, x.m.end]);
+    if (x.s) spans.push(x.s.span);
+  }
+  const many = (x: typeof from) => (x && x.m.accountId === null ? x.m.candidates : []);
+  return {
+    fromAccountId: from?.m.accountId ?? null,
+    toAccountId: to?.m.accountId ?? null,
+    fromCandidates: many(from),
+    toCandidates: many(to),
+  };
+}
+
 // ---- direction ----
 
 function matchDirection(textLower: string, spans: Span[], language: string | undefined): 'expense' | 'income' {
@@ -985,6 +1192,31 @@ export function parseUtterance(rawText: string, ctx: ParserContext): ParseResult
   const wordAmount = digitAmount === null ? extractWordAmount(tokens, spans, ctx.language) : null;
   const amountCents = digitAmount !== null ? digitAmount : wordAmount !== null ? wordAmount * 100 : null;
 
+  // docs/82 phase 3 — a transfer has no category, direction, single
+  // account or merchant; only its two sides, currency and the leftover
+  // note.
+  const transfer = matchTransfer(textLower, ctx, spans);
+  if (transfer) {
+    const { currency, dollarFamily } = extractCurrency(text, spans, ctx);
+    return {
+      kind: 'transfer',
+      fromAccountId: transfer.fromAccountId,
+      toAccountId: transfer.toAccountId,
+      fromCandidates: transfer.fromCandidates,
+      toCandidates: transfer.toCandidates,
+      amountCents,
+      direction: 'expense',
+      currency,
+      occurredAt,
+      categoryId: null,
+      accountId: null,
+      merchant: null,
+      merchantGuessed: false,
+      dollarFamily,
+      unrecognized: computeUnrecognized(text, spans, null, ctx.language),
+    };
+  }
+
   // Category before direction: an income word that is also a keyword
   // ("salary", 給料) would otherwise be claimed by matchDirection first,
   // and matchCategory skips claimed text.
@@ -999,6 +1231,11 @@ export function parseUtterance(rawText: string, ctx: ParserContext): ParseResult
   const guess = confirmedMerchant === null ? guessNewMerchant(text, spans, ctx.language) : null;
 
   return {
+    kind: 'transaction',
+    fromAccountId: null,
+    toAccountId: null,
+    fromCandidates: [],
+    toCandidates: [],
     amountCents,
     direction,
     currency,

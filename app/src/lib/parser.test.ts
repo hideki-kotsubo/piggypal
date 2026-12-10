@@ -593,3 +593,107 @@ describe('starter categories added 2026-11-25', () => {
     expect(parse('20 carpet cleaner', 'en').categoryId).not.toBe('cat-personal-pets');
   });
 });
+
+// docs/82 phase 3 — transfers typed or said, every parser language.
+describe('Transfers', () => {
+  const own: Account[] = [
+    { id: 'scotia', institution: null, name: 'Scotia', kind: 'checking', archived: false, ownerUserId: null, updatedAt: '' },
+    { id: 'neo', institution: null, name: 'Neo', kind: 'credit', archived: false, ownerUserId: null, updatedAt: '' },
+    { id: 'itau', institution: null, name: 'Itaú', kind: 'checking', archived: false, ownerUserId: null, updatedAt: '' },
+    { id: 'nubank', institution: null, name: 'Nubank', kind: 'checking', archived: false, ownerUserId: null, updatedAt: '' },
+    { id: 'td-visa', institution: 'TD', name: 'Visa', kind: 'credit', archived: false, ownerUserId: null, updatedAt: '' },
+    { id: 'rbc-visa', institution: 'RBC', name: 'Visa', kind: 'credit', archived: false, ownerUserId: null, updatedAt: '' },
+    { id: 'cmb', institution: null, name: '招商', kind: 'checking', archived: false, ownerUserId: null, updatedAt: '' },
+    { id: 'alipay', institution: null, name: '支付宝', kind: 'checking', archived: false, ownerUserId: null, updatedAt: '' },
+    { id: 'kb', institution: null, name: '국민', kind: 'checking', archived: false, ownerUserId: null, updatedAt: '' },
+  ];
+  const p = (text: string, language: string) => parse(text, language, { accounts: own, accountAliases: [] });
+  const sides = (text: string, language: string) => {
+    const r = p(text, language);
+    return [r.kind, r.fromAccountId, r.toAccountId, r.amountCents];
+  };
+
+  it('English: from/to in either order, and the note keeps what is left', () => {
+    expect(sides('moved 500 from Scotia to Neo', 'en')).toEqual(['transfer', 'scotia', 'neo', 50000]);
+    expect(sides('transfer 500 to Neo from Scotia', 'en')).toEqual(['transfer', 'scotia', 'neo', 50000]);
+    expect(p('transferred 500 from Scotia to Neo card payment', 'en').unrecognized).toBe('card payment');
+  });
+
+  it('one side named: the other is left for the caller', () => {
+    expect(sides('transfer 200 to Neo', 'en')).toEqual(['transfer', null, 'neo', 20000]);
+    expect(sides('transfer 200', 'en')).toEqual(['transfer', null, null, 20000]);
+  });
+
+  it('two accounts and no side words: first is From', () => {
+    expect(sides('transfer 300 Scotia Neo', 'en')).toEqual(['transfer', 'scotia', 'neo', 30000]);
+  });
+
+  it('weak words need accounts behind them', () => {
+    expect(p('moving truck 200', 'en').kind).toBe('transaction');
+    expect(sides('moved 500 to Neo', 'en')).toEqual(['transfer', null, 'neo', 50000]);
+    expect(p('passei no mercado 45', 'pt-BR').kind).toBe('transaction');
+    expect(p('pasé por el súper 30', 'es').kind).toBe('transaction');
+  });
+
+  it('Portuguese', () => {
+    expect(sides('transferi 500 do Itaú pro Nubank', 'pt-BR')).toEqual(['transfer', 'itau', 'nubank', 50000]);
+    expect(sides('passei 200 do Nubank para o Itaú', 'pt-BR')).toEqual(['transfer', 'nubank', 'itau', 20000]);
+    expect(p('transferência de R$ 300 do Itaú pro Nubank', 'pt-BR').currency).toBe('BRL');
+  });
+
+  it('Spanish and French', () => {
+    expect(sides('transferí 500 de Itaú a Nubank', 'es')).toEqual(['transfer', 'itau', 'nubank', 50000]);
+    expect(sides('virement de 500 de Scotia vers Neo', 'fr-CA')).toEqual(['transfer', 'scotia', 'neo', 50000]);
+  });
+
+  it('Japanese and Korean: particles after the name', () => {
+    expect(sides('ScotiaからNeoへ5万円振替', 'ja')).toEqual(['transfer', 'scotia', 'neo', 5_000_000]);
+    expect(sides('Scotia에서 Neo로 50만원 이체', 'ko')).toEqual(['transfer', 'scotia', 'neo', 50_000_000]);
+    expect(sides('국민에서 Neo로 이체 10000원', 'ko')).toEqual(['transfer', 'kb', 'neo', 1_000_000]);
+  });
+
+  it('Chinese', () => {
+    expect(sides('从招商转到支付宝500元', 'zh-Hans')).toEqual(['transfer', 'cmb', 'alipay', 50000]);
+    expect(sides('从招商转账500元到支付宝', 'zh-Hans')).toEqual(['transfer', 'cmb', 'alipay', 50000]);
+  });
+
+  it('a shared name is resolved by its institution, else left out', () => {
+    expect(sides('transfer 100 from Scotia to TD Visa', 'en')).toEqual(['transfer', 'scotia', 'td-visa', 10000]);
+    expect(sides('transfer 100 from Scotia to Visa', 'en')).toEqual(['transfer', 'scotia', null, 10000]);
+  });
+
+  // Real names are longer than what's said (user report, 2026-12-10).
+  it('a word starting an account name counts next to a side word', () => {
+    const real: Account[] = [
+      { id: 'sb-sav', institution: null, name: 'Scotiabank - Savings', kind: 'savings', archived: false, ownerUserId: null, updatedAt: '' },
+      { id: 'sb-visa', institution: null, name: 'Scotiabank - Visa', kind: 'credit', archived: false, ownerUserId: null, updatedAt: '' },
+      { id: 'neo-chq', institution: null, name: 'Neo - Checking', kind: 'checking', archived: false, ownerUserId: null, updatedAt: '' },
+      { id: 'neo-cc', institution: null, name: 'Neo - Credit Card', kind: 'credit', archived: false, ownerUserId: null, updatedAt: '' },
+    ];
+    const q = (text: string, language = 'en') => parse(text, language, { accounts: real, accountAliases: [] });
+    const r = q('moved 500 from Scotia to Neo for rent');
+    expect([r.kind, r.fromAccountId, r.toAccountId, r.amountCents]).toEqual(['transfer', null, null, 50000]);
+    expect(r.fromCandidates.sort()).toEqual(['sb-sav', 'sb-visa']);
+    expect(r.toCandidates.sort()).toEqual(['neo-cc', 'neo-chq']);
+    expect(r.unrecognized).toBe('for rent');
+    // "Neo card" reads as the Neo credit card; "card" leaves the note.
+    const c = q('moved 500 from Scotia to Neo card payment');
+    expect([c.toAccountId, c.unrecognized]).toEqual(['neo-cc', 'payment']);
+    // A word only one account starts with is that account.
+    const s1 = q('moved 500 from Savings to Neo Checking');
+    expect([s1.fromAccountId, s1.toAccountId]).toEqual(['sb-sav', 'neo-chq']);
+    expect(s1.unrecognized).toBeNull();
+    expect(q('transfer 80 from Scotia Visa to Neo credit').fromAccountId).toBe('sb-visa');
+    expect(q('transfer 80 from Scotia Visa to Neo credit').toAccountId).toBe('neo-cc');
+    expect(q('transferi 300 do Scotia pro Neo', 'pt-BR').kind).toBe('transfer');
+    expect(q('Scotia에서 Neo로 50만원 옮겼', 'ko').fromCandidates.sort()).toEqual(['sb-sav', 'sb-visa']);
+    // Without a side word, a partial word means nothing.
+    expect(q('moving Neo stuff 200').kind).toBe('transaction');
+  });
+
+  it('ordinary entries are untouched', () => {
+    const r = p('12 coffee yesterday', 'en');
+    expect([r.kind, r.fromAccountId, r.toAccountId]).toEqual(['transaction', null, null]);
+    expect(p('got paid 2000', 'en').direction).toBe('income');
+  });
+});

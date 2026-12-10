@@ -372,6 +372,7 @@
     "noAmount": "没找到金额 — 换个说法试试，或点按下方的 +",
     "added": "已添加",
     "addedToInbox": "已加入待分类 — 需要选择分类",
+    "transferAdded": "已添加转账",
     "addTransaction": "添加记录",
     "placeholder": "输入或说出你花了多少钱…",
     "listeningPlaceholder": "正在聆听…",
