@@ -216,6 +216,18 @@ re-run. Fixed by hand on dev 2026-12-10 (table empty): the amount checks
 are now `>= 0` and `transfers_check1` adds the equal-amounts rule, same
 names a fresh install gets. Staging and production get the final file.
 
+### Found on first signed-in use (2026-12-10)
+
+Turning a synced record into a transfer made the transfer vanish
+("deleted or doesn't exist"). PowerSync edition 3 sends `timestamp`
+columns as `2026-12-10T14:41:35.000000`; the conversion copied that into
+the new row and the upload endpoint, which only accepts
+`YYYY-MM-DDTHH:MM:SS`, skipped it as `invalid-occurred_at`. The next
+checkpoint then dropped it locally. Fixed in the app:
+`normalizeOccurredAt()` (format.ts) on every transaction and transfer row
+read, so anything copied from a synced row is valid. The headless check
+never signed in, so dates never round-tripped there.
+
 ### Not in phase 1
 
 - CSV export (docs/08) doesn't include transfers yet.

@@ -5,7 +5,7 @@ import { connectSync, db } from './db';
 import { clearAuthAccount, getAuthAccount, setKeptData } from './auth';
 import { clearLocalUserId, getDeviceId, getLocalUserId, setLocalUserId } from './identity';
 import { clearPairedPeers } from './peers';
-import { nowUtc, setDollarCurrenciesInUse } from './format';
+import { normalizeOccurredAt, nowUtc, setDollarCurrenciesInUse } from './format';
 import { computeBalances } from './balances';
 import type { AccountRewrite, CategoryRewrite } from './mergeMatch';
 import type { ImportBatch } from './importPlan';
@@ -122,7 +122,7 @@ function rowToTransaction(r: TransactionRow): Transaction {
     categoryId: r.category_id,
     amountCents: centsFromRow(r.amount_cents),
     currency: r.currency,
-    occurredAt: r.occurred_at ?? '1970-01-01T00:00:00',
+    occurredAt: normalizeOccurredAt(r.occurred_at ?? '1970-01-01T00:00:00'),
     note: r.note,
     merchant: r.merchant,
     source: r.source as Transaction['source'],
@@ -189,7 +189,7 @@ function rowToTransfer(r: TransferRow): Transfer {
     toAccountId: r.to_account_id,
     toAmountCents: centsFromRow(r.to_amount_cents),
     toCurrency: r.to_currency,
-    occurredAt: r.occurred_at,
+    occurredAt: normalizeOccurredAt(r.occurred_at),
     note: r.note ?? null,
     source: r.source === 'import' ? 'import' : 'manual',
     importSourceId: r.import_source_id ?? null,

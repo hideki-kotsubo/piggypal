@@ -131,6 +131,17 @@ export function nowLocal(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
 
+// Synced rows come down from PowerSync as "2026-12-10T14:41:35.000000"
+// (edition 3 ISO timestamps), while the app writes "2026-12-10T14:41:35"
+// and the upload endpoint accepts only that. Anything copied from a synced
+// row into a new one (a record turned into a transfer and back, docs/82)
+// was skipped by the server and then vanished. Normalized on read, so
+// every copy is valid. Also accepts a space instead of the "T".
+export function normalizeOccurredAt(value: string): string {
+  const m = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(?::(\d{2}))?/.exec(value);
+  return m ? `${m[1]}T${m[2]}:${m[3] ?? '00'}` : value;
+}
+
 // docs/46 D170 — real UTC bookkeeping timestamp for the new `updatedAt`
 // field on Account/Category/Transaction/Budget. Deliberately separate
 // from nowLocal() above: that one is the user-facing wall-clock semantic
