@@ -213,14 +213,7 @@
     "voiceLogEmpty": "No voice attempts yet.",
     "voiceLogCopy": "Copy",
     "voiceLogCopied": "Copied",
-    "voiceLogClear": "Clear",
-    "voiceClassicIntro": "Classic voice (test): uses voice the way the first versions did, one recognizer reused for every try and stopping at the first result. Affects only voice in Safari and the home-screen app.",
-    "voiceClassicOn": "Classic voice: on",
-    "voiceClassicOff": "Classic voice: off",
-    "micTestIntro": "Mic test: tap Test mic and talk; the bar should move. Try it right after voice stops hearing you. The loudest level goes to the voice log.",
-    "micTest": "Test mic",
-    "micTestStop": "Stop test",
-    "micTestFailed": "Couldn't open the mic ({{error}})."
+    "voiceLogClear": "Clear"
   },
   "deleteAccount": {
     "title": "Delete account",
