@@ -693,8 +693,8 @@
     "network": "지금은 음성 입력에 인터넷 연결이 필요합니다 — 다시 시도하거나 입력하세요.",
     "failed": "잘 알아듣지 못했습니다 — 다시 시도하거나 입력하세요.",
     "noSpeech": "아무 소리도 들리지 않았습니다 — 마이크를 누르고 다시 말해 보세요.",
-    "noAudio": "음성 입력이 아무것도 듣지 못하고 있어요. Flowtab을 새로고침하면 보통 해결돼요.",
-    "reload": "새로고침",
+    "noAudio": "음성 입력이 듣지 못하고 있어요. iOS 27 버그로 Safari와 홈 화면 앱에서는 처음 한 번 사용한 뒤 음성 입력이 멈춰요. Safari나 Flowtab을 완전히 종료했다가 다시 열면 다시 작동해요. App Store의 Flowtab 앱은 영향을 받지 않아요.",
+    "getIphoneApp": "앱 받기",
     "unsupportedBrowser": "이 브라우저에서는 음성 입력을 사용할 수 없습니다 — Chrome, Edge, Safari를 사용하거나 입력하세요."
   },
   "pin": {

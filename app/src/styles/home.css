@@ -369,6 +369,9 @@
 .voice-deaf span {
   flex: 1 1 100%;
 }
+.voice-deaf a.chip {
+  text-decoration: none;
+}
 .listening-heard {
   margin: 0;
   max-width: 100%;

@@ -16,6 +16,14 @@ How to write an entry (docs/59):
   and Play Store release notes.
 -->
 
+## Unreleased
+
+- **iPhone on iOS 27: Flowtab explains when voice stops hearing.** A bug
+  in iOS 27 stops voice in Safari and home-screen apps after the first
+  use. Flowtab now says so, and how to get it back, instead of offering
+  a reload that didn't help, with a link to the Flowtab app on the App
+  Store, which isn't affected.
+
 ## 0.15.11 — 2026-12-09
 
 - **Voice works again on the next try.** After a recognized entry, a
