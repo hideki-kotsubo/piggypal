@@ -16,7 +16,7 @@ How to write an entry (docs/59):
   and Play Store release notes.
 -->
 
-## Unreleased
+## 0.15.12 — 2026-12-10
 
 - **iPhone on iOS 27: Flowtab explains when voice stops hearing.** A bug
   in iOS 27 stops voice in Safari and home-screen apps after the first
