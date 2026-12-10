@@ -16,7 +16,7 @@ How to write an entry (docs/59):
   and Play Store release notes.
 -->
 
-## Unreleased
+## 0.18.0 — 2026-12-10
 
 - **Type or say a transfer.** "Moved 500 from Scotia to Neo",
   "transferi 500 do Itaú pro Nubank" or "ScotiaからNeoへ5万円振替" now
