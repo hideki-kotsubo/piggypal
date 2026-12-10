@@ -693,7 +693,8 @@
     "network": "语音输入现在需要网络连接 — 请重试，或直接输入。",
     "failed": "没听清 — 请重试，或直接输入。",
     "noSpeech": "没有听到声音 — 点按麦克风再试一次。",
-    "noAudio": "语音输入听不到你。iOS 27 的一个问题会让 Safari 和主屏幕应用中的语音输入在第一次使用后停止工作；完全关闭 Safari 或 Flowtab 再重新打开即可恢复。iPhone 版 Flowtab 应用不受影响。",
+    "noAudio": "语音输入听不到你。iOS 27 的一个问题会让 Safari 和主屏幕应用中的语音输入在第一次使用后停止工作；完全关闭 Safari 或 Flowtab 再重新打开即可恢复。App Store 上的 Flowtab 应用不受影响。",
+    "getIphoneApp": "获取应用",
     "unsupportedBrowser": "此浏览器不支持语音输入 — 请使用 Chrome、Edge 或 Safari，或直接输入。"
   },
   "pin": {

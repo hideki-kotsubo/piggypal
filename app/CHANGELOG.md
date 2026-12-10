@@ -21,7 +21,8 @@ How to write an entry (docs/59):
 - **iPhone on iOS 27: Flowtab explains when voice stops hearing.** A bug
   in iOS 27 stops voice in Safari and home-screen apps after the first
   use. Flowtab now says so, and how to get it back, instead of offering
-  a reload that didn't help. The Flowtab iPhone app isn't affected.
+  a reload that didn't help, with a link to the Flowtab app on the App
+  Store, which isn't affected.
 
 ## 0.15.11 — 2026-12-09
 

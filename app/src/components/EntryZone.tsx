@@ -10,6 +10,7 @@ import { markFreshBlank } from '../lib/freshBlankTransactions';
 import { parseUtterance } from '../lib/parser';
 import { SESSION_TIMEOUT_MS, isSpeechInputSupported, startSpeechInput } from '../lib/speechInput';
 import i18n, { LANGUAGES } from '../lib/i18n';
+import { APP_STORE_URL } from '../lib/storeLinks';
 import { useVoicePreference, voiceLanguage, type VoicePreference } from '../lib/voiceLanguage';
 import { readDollarPreference, resolveDollar } from '../lib/dollar';
 import { AccountCurrencyPicker } from './AccountCurrencyPicker';
@@ -467,7 +468,12 @@ export function EntryZone({ onSubmitted }: Props) {
         {voiceDeaf && !voicePanelOpen && (
           <div className="voice-deaf" role="status">
             <span>{t('voice.noAudio')}</span>
-            <button type="button" className="chip picked" onClick={() => setVoiceDeaf(false)}>
+            {/* On iPhone this opens the App Store app, whose Flowtab
+                uses Apple's own recognizer and isn't affected (D339). */}
+            <a className="chip picked" href={APP_STORE_URL} target="_blank" rel="noopener noreferrer" onClick={() => setVoiceDeaf(false)}>
+              {t('voice.getIphoneApp')}
+            </a>
+            <button type="button" className="chip ghost" onClick={() => setVoiceDeaf(false)}>
               {t('common.ok')}
             </button>
           </div>

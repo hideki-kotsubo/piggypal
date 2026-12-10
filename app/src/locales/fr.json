@@ -754,7 +754,8 @@
     "network": "La saisie vocale a besoin d’une connexion — réessayez, ou tapez-le.",
     "failed": "Je n’ai pas compris — réessayez, ou tapez-le.",
     "noSpeech": "Je n’ai rien entendu — touchez le micro et réessayez.",
-    "noAudio": "La voix ne vous entend pas. Un bug d’iOS 27 arrête la voix dans Safari et les apps de l’écran d’accueil après la première utilisation ; elle refonctionne une fois Safari ou Flowtab complètement fermé puis rouvert. L’app Flowtab pour iPhone n’est pas touchée.",
+    "noAudio": "La voix ne vous entend pas. Un bug d’iOS 27 arrête la voix dans Safari et les apps de l’écran d’accueil après la première utilisation ; elle refonctionne une fois Safari ou Flowtab complètement fermé puis rouvert. L’app Flowtab de l’App Store n’est pas touchée.",
+    "getIphoneApp": "Télécharger l’app",
     "unsupportedBrowser": "La saisie vocale n’est pas disponible dans ce navigateur — essayez Chrome, Edge ou Safari, ou tapez-le."
   },
   "pin": {

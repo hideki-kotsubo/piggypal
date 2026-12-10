@@ -753,7 +753,8 @@
     "network": "A entrada por voz precisa de conexão agora — tente de novo ou digite.",
     "failed": "Não entendi — tente de novo ou digite.",
     "noSpeech": "Não ouvi nada — toque no microfone e tente de novo.",
-    "noAudio": "A voz não está ouvindo você. Um bug do iOS 27 faz a voz parar no Safari e nos apps da tela de início depois do primeiro uso; volta a funcionar depois de fechar por completo o Safari ou o Flowtab e abrir de novo. O app Flowtab para iPhone não é afetado.",
+    "noAudio": "A voz não está ouvindo você. Um bug do iOS 27 faz a voz parar no Safari e nos apps da tela de início depois do primeiro uso; volta a funcionar depois de fechar por completo o Safari ou o Flowtab e abrir de novo. O app Flowtab da App Store não é afetado.",
+    "getIphoneApp": "Baixar o app",
     "unsupportedBrowser": "A entrada por voz não está disponível neste navegador — use o Chrome, o Edge ou o Safari, ou digite."
   },
   "pin": {
