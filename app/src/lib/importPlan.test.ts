@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ImportLine } from './importFormerApp';
 import { buildImportBatch, categoryPaths, guessAccountKind, planImport, suggestMapping, type ImportMapping } from './importPlan';
+import type { Transfer } from './types';
 import type { Category, Transaction, TransactionSplit } from './types';
 
 let n = 0;
@@ -40,6 +41,42 @@ function tx(over: Partial<Transaction> = {}): Transaction {
     scheduleId: null,
     occurrenceDate: null,
     privateToProfileId: null,
+    updatedAt: '2026-11-07T10:00:00Z',
+    ...over,
+  };
+}
+
+function xferLine(over: Partial<ImportLine> = {}): ImportLine {
+  return line({
+    kind: 'transfer',
+    amountCents: 50000,
+    merchant: null,
+    note: 'Card payment',
+    categoryName: null,
+    legs: [
+      { accountName: 'Card A', amountCents: -50000 },
+      { accountName: 'Card B', amountCents: 50000 },
+    ],
+    ...over,
+  });
+}
+
+function transfer(over: Partial<Transfer> = {}): Transfer {
+  return {
+    id: crypto.randomUUID(),
+    fromAccountId: 'acc-a',
+    fromAmountCents: 50000,
+    fromCurrency: 'CAD',
+    toAccountId: 'acc-b',
+    toAmountCents: 50000,
+    toCurrency: 'CAD',
+    occurredAt: '2026-11-07T10:00:00',
+    note: null,
+    source: 'manual',
+    importSourceId: null,
+    createdByUserId: 'me',
+    privateToProfileId: null,
+    deletedAt: null,
     updatedAt: '2026-11-07T10:00:00Z',
     ...over,
   };
@@ -151,9 +188,38 @@ describe('planImport', () => {
     expect(planImport([l], [t], splits, accountIdFor)[0].status).toBe('matched');
   });
 
-  it('skips transfers and never writes problem lines', () => {
-    const plan = planImport([line({ kind: 'transfer' }), line({ issues: ['legsDontSum'] })], [], [], accountIdFor);
-    expect(plan.map((p) => p.status)).toEqual(['transfer', 'problem']);
+  it('plans transfers as new lines and never writes problem lines', () => {
+    const plan = planImport([xferLine(), line({ issues: ['legsDontSum'] })], [], [], accountIdFor);
+    expect(plan.map((p) => p.status)).toEqual(['new', 'problem']);
+  });
+
+  // docs/82 T-D15
+  it('finds a transfer imported before by its id, even deleted since', () => {
+    const l = xferLine();
+    const prior = transfer({ id: l.sourceId!, deletedAt: '2026-11-08T00:00:00Z' });
+    const [p] = planImport([l], [], [], accountIdFor, [prior]);
+    expect(p).toMatchObject({ status: 'alreadyImported', matchId: prior.id });
+  });
+
+  it('a transaction with the same id does not count as the transfer', () => {
+    const l = xferLine();
+    expect(planImport([l], [tx({ id: l.sourceId! })], [], accountIdFor)[0].status).toBe('new');
+  });
+
+  it('matches a hand-logged transfer between the same accounts, same amount, within a few days', () => {
+    const l = xferLine();
+    const near = transfer({ occurredAt: '2026-11-08T09:00:00' });
+    const reversed = transfer({ fromAccountId: 'acc-b', toAccountId: 'acc-a' });
+    const far = transfer({ occurredAt: '2026-11-20T09:00:00' });
+    const [p] = planImport([l], [], [], accountIdFor, [reversed, far, near]);
+    expect(p).toMatchObject({ status: 'matched', matchId: near.id });
+  });
+
+  it('a transfer whose two wallets map to one account is a problem', () => {
+    const same = (name: string) => (name === 'Card A' || name === 'Card B' ? 'acc-a' : null);
+    const [p] = planImport([xferLine()], [], [], same);
+    expect(p.status).toBe('problem');
+    expect(p.flags).toEqual(['sameAccount']);
   });
 
   it('flags the same charge twice a minute apart', () => {
@@ -202,8 +268,8 @@ describe('buildImportBatch', () => {
     const hers = line({ legs: [{ accountName: 'Adriana', amountCents: -1000 }] });
     const split = line({ categoryName: 'Pets › Toys', legs: [{ accountName: 'Card A', amountCents: -400 }, { accountName: 'New Card', amountCents: -600 }] });
     const inbox = line({ categoryName: 'Skip' });
-    const transfer = line({ kind: 'transfer' });
-    const batch = buildImportBatch([plain, hers, split, inbox, transfer], mapping, ctx);
+    const badTransfer = line({ kind: 'transfer' }); // one leg: never written
+    const batch = buildImportBatch([plain, hers, split, inbox, badTransfer], mapping, ctx);
 
     expect(batch.accounts.map((a) => a.name)).toEqual(['New Card']);
     expect(batch.categories.map((c) => [c.name, c.parentId === null])).toEqual([['Pets', true], ['Toys', false]]);
@@ -215,6 +281,40 @@ describe('buildImportBatch', () => {
     expect(t3.categoryId).toBe(batch.categories[1].id);
     expect(t4.categoryId).toBeNull();
     expect(batch.splits.map((s) => [s.transactionId, s.amountCents])).toEqual([[t3.id, -400], [t3.id, -600]]);
+    expect(batch.transfers).toEqual([]);
+  });
+
+  // docs/82 T-D15
+  it('builds a transfer row with the file id kept, creating a new account it needs', () => {
+    const mapping: ImportMapping = {
+      accounts: { 'Card A': { type: 'existing', accountId: 'acc-a' }, Savings: { type: 'create', name: 'Savings', kind: 'savings' } },
+      categories: {},
+    };
+    const l = xferLine({ legs: [{ accountName: 'Card A', amountCents: -50000 }, { accountName: 'Savings', amountCents: 50000 }] });
+    const batch = buildImportBatch([l], mapping, ctx);
+    expect(batch.accounts.map((a) => a.name)).toEqual(['Savings']);
+    expect(batch.transactions).toEqual([]);
+    expect(batch.transfers).toHaveLength(1);
+    expect(batch.transfers[0]).toMatchObject({
+      id: l.sourceId,
+      importSourceId: l.sourceId,
+      source: 'import',
+      fromAccountId: 'acc-a',
+      fromAmountCents: 50000,
+      toAccountId: batch.accounts[0].id,
+      toAmountCents: 50000,
+      fromCurrency: 'CAD',
+      toCurrency: 'CAD',
+      note: 'Card payment',
+    });
+  });
+
+  it('never writes a transfer whose sides land on one account', () => {
+    const mapping: ImportMapping = {
+      accounts: { 'Card A': { type: 'existing', accountId: 'acc-a' }, 'Card B': { type: 'existing', accountId: 'acc-a' } },
+      categories: {},
+    };
+    expect(buildImportBatch([xferLine()], mapping, ctx).transfers).toEqual([]);
   });
 
   it('"same as" puts both names in one category, and a loop falls back to create', () => {

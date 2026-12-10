@@ -14,10 +14,12 @@ import {
   guessAccountKind,
   planImport,
   suggestMapping,
+  transferSides,
   walletNames,
   type AccountChoice,
   type CategoryChoice,
   type ImportMapping,
+  type LineFlag,
   type PlannedLine,
 } from '../lib/importPlan';
 
@@ -139,8 +141,8 @@ export function ImportScreen() {
       const c = mapping.accounts[name];
       return c?.type === 'existing' ? c.accountId : null;
     };
-    return planImport(lines, store.transactions, store.transactionSplits, idFor);
-  }, [lines, mapping, store.transactions, store.transactionSplits]);
+    return planImport(lines, store.transactions, store.transactionSplits, idFor, store.transfers);
+  }, [lines, mapping, store.transactions, store.transactionSplits, store.transfers]);
 
   // New lines are in unless unticked; matched lines are out unless ticked.
   const isPicked = (p: PlannedLine) => picked[p.line.index] ?? p.status === 'new';
@@ -332,10 +334,8 @@ export function ImportScreen() {
             <SummaryLine label={t('import.summaryNew')} value={count('new')} />
             <SummaryLine label={t('import.summaryMatched')} value={count('matched')} />
             <SummaryLine label={t('import.summaryAlready')} value={count('alreadyImported')} />
-            <SummaryLine label={t('import.summaryTransfer')} value={count('transfer')} />
             <SummaryLine label={t('import.summaryProblem')} value={count('problem')} />
           </div>
-          {count('transfer') > 0 && <p className="import-text import-hint">{t('import.transferNote')}</p>}
 
           <ReviewSection
             title={t('import.sectionFlagged')}
@@ -405,6 +405,12 @@ const ISSUE_KEYS: Record<ImportIssue, string> = {
   amountsNotEmpty: 'import.issueAmountsNotEmpty',
 };
 
+const FLAG_KEYS: Record<LineFlag, string> = {
+  possibleDuplicate: 'import.flagDuplicate',
+  unusualCurrency: 'import.flagCurrency',
+  sameAccount: 'import.flagSameAccount',
+};
+
 const PREVIEW_ROWS = 50;
 
 function ReviewSection({
@@ -452,20 +458,31 @@ function ReviewRow({ p, picked, onToggle }: { p: PlannedLine; picked?: boolean; 
   const { t } = useTranslation();
   const { line } = p;
   const notes = [
-    ...p.flags.map((f) => t(f === 'possibleDuplicate' ? 'import.flagDuplicate' : 'import.flagCurrency')),
+    ...p.flags.map((f) => t(FLAG_KEYS[f])),
     ...line.issues.map((i) => t(ISSUE_KEYS[i])),
   ];
+  // docs/82 T-D15 — a transfer reads "From → To", neutral amount, like
+  // TransferRow in the lists.
+  const sides = line.kind === 'transfer' ? transferSides(line) : null;
+  const isTransfer = sides !== null;
+  const title = isTransfer ? (line.note ?? line.merchant ?? t('transfer.label')) : (line.merchant ?? line.note ?? t('category.uncategorized'));
+  const wallets = sides ? sides.map((g) => g.accountName).join(' → ') : line.legs.map((g) => g.accountName).join(' + ');
   const body = (
     <>
       <span className="import-row-main">
-        <span className="import-row-title">{line.merchant ?? line.note ?? t('category.uncategorized')}</span>
+        <span className="import-row-title">
+          {isTransfer && <span className="transfer-mark" aria-hidden="true">⇄ </span>}
+          {title}
+        </span>
         <span className="import-row-meta">
-          {line.occurredAt ? formatDateTime(line.occurredAt) : '—'} · {line.legs.map((g) => g.accountName).join(' + ')}
-          {line.categoryName ? ` · ${line.categoryName}` : ''}
+          {line.occurredAt ? formatDateTime(line.occurredAt) : '—'} · {wallets}
+          {line.categoryName && !isTransfer ? ` · ${line.categoryName}` : ''}
         </span>
         {notes.length > 0 && <span className="import-row-flag">{notes.join(' · ')}</span>}
       </span>
-      <span className={`tx-amt ${line.amountCents < 0 ? 'out' : 'in'}`}>{line.currency ? formatAmount(line.amountCents, line.currency) : '—'}</span>
+      <span className={`tx-amt ${isTransfer ? 'xfer' : line.amountCents < 0 ? 'out' : 'in'}`}>
+        {line.currency ? formatAmount(isTransfer ? Math.abs(line.amountCents) : line.amountCents, line.currency) : '—'}
+      </span>
     </>
   );
   if (!onToggle) return <div className="import-row">{body}</div>;
