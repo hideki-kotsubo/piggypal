@@ -5,7 +5,7 @@ import { isAdjustment } from './balanceAdjustment';
 // the currency with the most expenses in the window, CAD when there are
 // none, ties to the larger total.
 export function trendCurrency(
-  transactions: { currency: string; amountCents: number; occurredAt: string; deletedAt?: string | null }[],
+  transactions: { currency: string; amountCents: number; occurredAt: string; deletedAt?: string | null; categoryId?: string | null }[],
   fromDate: string, // local "YYYY-MM-DD", inclusive
   fallback = 'CAD',
 ): string {
