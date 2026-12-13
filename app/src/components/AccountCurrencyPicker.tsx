@@ -20,6 +20,8 @@ interface Props {
   // site's behavior.
   showAccount?: boolean;
   showCurrency?: boolean;
+  // docs/87 ER-D1 — inside a sheet: no pills, just that one list, open.
+  listOnly?: 'account' | 'currency';
 }
 
 // A real report: two household members' accounts sharing the same
@@ -78,11 +80,12 @@ function countByInstitution(accounts: Account[]): Map<string, number> {
 // no currency of its own (see Account), so picking one only re-defaults
 // currency to whatever's typical for that account, never resolves or
 // creates anything.
-export function AccountCurrencyPicker({ accountId, currency, onChange, showAccount = true, showCurrency = true }: Props) {
+export function AccountCurrencyPicker({ accountId, currency, onChange, showAccount = true, showCurrency = true, listOnly }: Props) {
   const store = useStore();
   const { t } = useTranslation();
   const peers = useHouseholdPeers();
-  const [pickerOpen, setPickerOpen] = useState<'account' | 'currency' | null>(null);
+  const [pickerOpenState, setPickerOpen] = useState<'account' | 'currency' | null>(null);
+  const pickerOpen = listOnly ?? pickerOpenState;
   const [pickerMode] = useAccountPickerMode();
   const [expandedInstitutions, setExpandedInstitutions] = useState<Set<string> | null>(null);
   const [cappedExpanded, setCappedExpanded] = useState(false);
@@ -163,7 +166,7 @@ export function AccountCurrencyPicker({ accountId, currency, onChange, showAccou
 
   return (
     <>
-      <div className="pill-row">
+      {!listOnly && <div className="pill-row">
         {showAccount && (
           <button type="button" className="pill-tap" onClick={() => setPickerOpen(pickerOpen === 'account' ? null : 'account')}>
             {account ? (ownerPrefixFor(account) ? `${ownerPrefixFor(account)} — ` : '') + accountLabel(account) : '—'} ▾
@@ -174,7 +177,7 @@ export function AccountCurrencyPicker({ accountId, currency, onChange, showAccou
             {currency} ▾
           </button>
         )}
-      </div>
+      </div>}
 
       {showAccount && pickerOpen === 'account' && (
         <div className="chip-row">

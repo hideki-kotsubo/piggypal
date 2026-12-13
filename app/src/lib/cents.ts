@@ -47,3 +47,19 @@ export function dropDigit(cents: number, currency: string): number {
   const digits = String(Math.floor(Math.abs(cents) / unit)).slice(0, -1);
   return (digits === '' ? 0 : Number(digits)) * unit;
 }
+
+// docs/87 ER-D10 — the wide layout's typed amount. "12.5", "12,50" and
+// "1 234.56" all read; anything else is ignored until it parses.
+export function amountToText(abs: number, currency: string): string {
+  if (abs === 0) return '';
+  const decimals = 2 - Math.round(Math.log10(centsPerUnit(currency)));
+  return (abs / 100).toFixed(decimals);
+}
+export function textToCents(text: string, currency: string): number | null {
+  const cleaned = text.replace(/[\s\u00a0]/g, '');
+  if (cleaned === '') return 0;
+  const normalized = /^\d+,\d{1,2}$/.test(cleaned) ? cleaned.replace(',', '.') : cleaned.replace(/,/g, '');
+  if (!/^\d+(\.\d*)?$/.test(normalized)) return null;
+  const unit = centsPerUnit(currency);
+  return Math.round((Number.parseFloat(normalized) * 100) / unit) * unit;
+}

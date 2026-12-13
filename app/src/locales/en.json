@@ -874,5 +874,20 @@
     "confirmDelete": "Delete this transfer? This can't be undone from here.",
     "in": "Transfers in · {{currency}}",
     "out": "Transfers out · {{currency}}"
+  },
+  "record": {
+    "amount": "Amount",
+    "payment": "Payment",
+    "details": "Details",
+    "people": "People",
+    "account": "Account",
+    "currency": "Currency",
+    "category": "Category",
+    "when": "When",
+    "loggedBy": "Logged by",
+    "next": "Next",
+    "expense": "Expense",
+    "income": "Income",
+    "newRecord": "New record"
   }
 }

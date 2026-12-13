@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appendDigit, centsFromRow, centsPerUnit, dropDigit } from './cents';
+import { amountToText, appendDigit, centsFromRow, centsPerUnit, dropDigit, textToCents } from './cents';
 import { formatAmount } from './format';
 import { installmentAmount } from './schedules';
 
@@ -66,5 +66,28 @@ describe('installments in whole units', () => {
 
   it('keeps cent splitting for other currencies', () => {
     expect([1, 2, 3].map((n) => installmentAmount(100000, 3, n))).toEqual([33334, 33333, 33333]);
+  });
+});
+
+describe('typed amounts (docs/87 ER-D10)', () => {
+  it('reads dot, comma and spaced amounts into cents', () => {
+    expect(textToCents('12.5', 'CAD')).toBe(1250);
+    expect(textToCents('12,50', 'BRL')).toBe(1250);
+    expect(textToCents('1 234.56', 'CAD')).toBe(123456);
+    expect(textToCents('1,234.56', 'USD')).toBe(123456);
+    expect(textToCents('', 'CAD')).toBe(0);
+    expect(textToCents('12.', 'CAD')).toBe(1200);
+    expect(textToCents('abc', 'CAD')).toBeNull();
+  });
+
+  it('keeps yen whole', () => {
+    expect(textToCents('1500', 'JPY')).toBe(150000);
+    expect(textToCents('1500.4', 'JPY')).toBe(150000);
+  });
+
+  it('shows the stored amount with the currency\'s decimals', () => {
+    expect(amountToText(1250, 'CAD')).toBe('12.50');
+    expect(amountToText(150000, 'JPY')).toBe('1500');
+    expect(amountToText(0, 'CAD')).toBe('');
   });
 });

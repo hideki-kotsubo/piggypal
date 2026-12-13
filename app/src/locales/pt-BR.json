@@ -903,5 +903,20 @@
     "confirmDelete": "Excluir esta transferência? Não dá para desfazer daqui.",
     "in": "Transferências recebidas · {{currency}}",
     "out": "Transferências enviadas · {{currency}}"
+  },
+  "record": {
+    "amount": "Valor",
+    "payment": "Pagamento",
+    "details": "Detalhes",
+    "people": "Pessoas",
+    "account": "Conta",
+    "currency": "Moeda",
+    "category": "Categoria",
+    "when": "Quando",
+    "loggedBy": "Registrado por",
+    "next": "Próximo",
+    "expense": "Despesa",
+    "income": "Receita",
+    "newRecord": "Novo registro"
   }
 }

@@ -839,5 +839,20 @@
     "confirmDelete": "이 이체를 삭제할까요? 여기서는 되돌릴 수 없습니다.",
     "in": "이체 입금 · {{currency}}",
     "out": "이체 출금 · {{currency}}"
+  },
+  "record": {
+    "amount": "금액",
+    "payment": "결제",
+    "details": "세부 정보",
+    "people": "사람",
+    "account": "계좌",
+    "currency": "통화",
+    "category": "카테고리",
+    "when": "날짜",
+    "loggedBy": "기록한 사람",
+    "next": "다음",
+    "expense": "지출",
+    "income": "수입",
+    "newRecord": "새 기록"
   }
 }

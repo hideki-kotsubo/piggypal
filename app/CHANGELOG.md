@@ -16,6 +16,14 @@ How to write an entry (docs/59):
   and Play Store release notes.
 -->
 
+## Unreleased
+
+- **A cleaner record screen.** Amount on top, then Payment, Details and
+  People in tidy groups. The keypad opens when you tap the amount and
+  closes with **Next**, so everything else fits on screen. Account,
+  category and date open in their own panel, Done is at the top and
+  Delete at the bottom. On a computer, type the amount with the keyboard.
+
 ## 0.20.0 — 2026-12-13
 
 - **Update an account's balance.** On an account's page, tap **Update

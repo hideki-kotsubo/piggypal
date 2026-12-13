@@ -1,7 +1,8 @@
 # 87 — Edit record redesign
 
 Status: design agreed in principle with the user, 2026-12-10 ("your
-suggestions look great"). **Proposals ER-D1–ER-D10, not built.** Mockups
+suggestions look great"). **Built 2026-12-12 on `feat/edit-record`**,
+see "Built" at the end. Mockups
 on the private design canvas "Flowtab — health insurance flow", bottom
 row (A existing record, B new record from +, C health record with
 Insurance).
@@ -94,3 +95,42 @@ Delete sits top right, close to Back.
   languages; key-parity test (docs/73 D264).
 - Headless screenshots in every locale: longer French and Portuguese
   labels must still fit left of their values.
+
+## Built (2026-12-12, `feat/edit-record`)
+
+`TransactionEditForm.tsx` rewritten to ER-D1–ER-D10; every field from the
+table above kept, all writes unchanged (autosave, split rules, Only me,
+the fresh-blank cleanup in `TransactionScreen`).
+
+- **Top:** the amount, then Expense / Income / Transfer. Phones: tap the
+  amount for the keypad, docked at the bottom (`.record-keypad-dock`, the
+  form gets bottom padding so it scrolls above it, safe-area aware);
+  its last key is **Next** and only closes it (the "open Category when
+  empty" variant is not tried yet). It opens by itself while the amount
+  is 0. Wide windows (`useWidthClass() !== 'compact'`, so tablets too):
+  a plain field, `textToCents` / `amountToText` in `lib/cents.ts`
+  ("12.5", "12,50", "1 234.56"; yen stays whole).
+- **Title** follows the record: Expense / Income, "New record" while the
+  amount is 0 (not "New expense": at 0 the kind can still be Income).
+  **Done** moved to the top bar, right.
+- **Payment card:** Account and Currency rows open sheets
+  (`AccountCurrencyPicker` got `listOnly`); split legs, Add account,
+  Cancel split inside the card, each leg still with its own keypad.
+- **Details card:** Category (sheet with `CategoryPicker`), When (one
+  row, sheet with date + time), Note and Location typed in place;
+  location chips under it while it has focus or is empty.
+- **People card** only with a household or Only me: Paid by chips,
+  Logged by (read-only), Only me with today's hints.
+- **Delete** at the bottom, same confirm.
+- Strings: `record.*` in all 8 languages.
+
+Not changed: the transfer screen (`TransferScreen.tsx`) keeps its own
+layout; bringing it into the same cards is a follow-up.
+
+Checked: `tsc -b`; 402 unit tests (3 new for typed amounts); headless
+Chromium on a temporary local-only dev server, 18/18 at 390px and
+1280px: "+" opens "New record" with the keypad, typing, Next, Category /
+When / Account sheets, note, Income title, Delete at the bottom, amount
+tap reopens the keypad, Done saves; desktop typed "45.60" saved. French
+and Portuguese labels fit at 390px. Not on a phone yet (keypad vs the
+iOS home indicator).

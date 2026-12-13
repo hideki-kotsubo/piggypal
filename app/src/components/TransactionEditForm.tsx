@@ -1,4 +1,4 @@
-import { appendDigit, dropDigit } from '../lib/cents';
+import { amountToText, appendDigit, dropDigit, textToCents } from '../lib/cents';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '../lib/store';
@@ -8,7 +8,9 @@ import { AmountKeypad } from './AmountKeypad';
 import { CategoryPicker } from './CategoryPicker';
 import { PayerBadge } from './PayerBadge';
 import { hasHousehold, householdMembers, personLabel, useHouseholdPeers } from '../lib/household';
-import { formatAmount, nowUtc } from '../lib/format';
+import { accountLabel, formatAmount, formatDateTime, nowUtc } from '../lib/format';
+import { useWidthClass } from '../lib/layout';
+import { BottomSheet } from './BottomSheet';
 import { locationSuggestions } from '../lib/locationSuggestions';
 import { useAuthAccount, useVerifiedProfileId } from '../lib/auth';
 import { getLocalUserId } from '../lib/identity';
@@ -39,7 +41,12 @@ export function TransactionEditForm({ transaction, onDone }: { transaction: Tran
   const showHousehold = hasHousehold(peers);
   const [authAccount] = useAuthAccount();
   const verifiedProfileId = useVerifiedProfileId();
-  const [categoryPickerOpen, setCategoryPickerOpen] = useState(false);
+  // docs/87 — which picker sheet is open, and the keypad on demand: open
+  // for a record still at 0 (a new one from "+"), closed otherwise.
+  const [sheet, setSheet] = useState<'account' | 'currency' | 'category' | 'when' | null>(null);
+  const [keypadOpen, setKeypadOpen] = useState(() => transaction.amountCents === 0);
+  const [locationFocused, setLocationFocused] = useState(false);
+  const wide = useWidthClass() !== 'compact';
   // Local mirror of the Note field — `transaction.note` comes straight
   // from the store, and commit() writes through an async DB round-trip
   // (PowerSync live query), so binding the input's value directly to it
@@ -61,6 +68,8 @@ export function TransactionEditForm({ transaction, onDone }: { transaction: Tran
   // locally (not just its digits) also keeps direction consistent through
   // a rapid toggle-then-digit sequence.
   const [amountCentsLocal, setAmountCentsLocal] = useState(() => transaction.amountCents);
+  // ER-D10 — wide windows type the amount as text; same signed cents.
+  const [amountText, setAmountText] = useState(() => amountToText(Math.abs(transaction.amountCents), transaction.currency));
   // docs/50 — same local-mirror pattern as amountCentsLocal above, but for
   // whichever one split leg's keypad is currently open (only one at a
   // time, matching this form's existing tap-to-reveal convention).
@@ -122,6 +131,15 @@ export function TransactionEditForm({ transaction, onDone }: { transaction: Tran
   // other field in this form (no separate "save" step for existing rows).
   function pressDigit(d: string) {
     const abs = appendDigit(amountCentsLocal, d, transaction.currency);
+    const next = direction === 'expense' ? -abs : abs;
+    setAmountCentsLocal(next);
+    commit({ amountCents: next });
+  }
+
+  function typeAmount(text: string) {
+    setAmountText(text);
+    const abs = textToCents(text, transaction.currency);
+    if (abs === null) return;
     const next = direction === 'expense' ? -abs : abs;
     setAmountCentsLocal(next);
     commit({ amountCents: next });
@@ -269,246 +287,316 @@ export function TransactionEditForm({ transaction, onDone }: { transaction: Tran
     syncTotalFromLegs(legs.map((l) => (l.id === openLegId ? { ...l, amountCents: next } : l)));
   }
 
+  const account = store.accounts.find((a) => a.id === transaction.accountId);
+  const showOnlyMe = (showHousehold || transaction.privateToProfileId !== null) && transaction.createdByUserId === getLocalUserId();
+  const showKeypad = keypadOpen && !wide && !isSplit;
+
   return (
-    <div className="account-form">
-      <div className="form-actions edit-form-top-actions">
-        <button className="text-link delete-link" onClick={remove}>{t('transaction.delete')}</button>
+    <div className={`record-form${showKeypad ? ' with-keypad' : ''}`}>
+      {/* docs/87 ER-D2/ER-D3/ER-D10 — the amount on top, Expense / Income /
+          Transfer under it. Phones type with the keypad (on demand);
+          wide windows type into a plain field. While split, the total is
+          the legs' sum and isn't edited here (docs/50). */}
+      <div className="record-amount-block">
+        {isSplit ? (
+          <div className="record-amount">{formatAmount(Math.abs(transaction.amountCents), transaction.currency)}</div>
+        ) : wide ? (
+          <input
+            className="record-amount record-amount-input"
+            inputMode="decimal"
+            aria-label={t('record.amount')}
+            value={amountText}
+            onChange={(e) => typeAmount(e.target.value)}
+          />
+        ) : (
+          <button
+            type="button"
+            className={`record-amount record-amount-tap${keypadOpen ? ' editing' : ''}`}
+            aria-label={t('record.amount')}
+            onClick={() => setKeypadOpen((o) => !o)}
+          >
+            {formatAmount(Math.abs(amountCentsLocal), transaction.currency)}
+          </button>
+        )}
+        <RecordKindSwitch value={direction} onPick={pickKind} transferDisabled={!canTransfer} />
       </div>
 
-      <AccountCurrencyPicker
-        accountId={transaction.accountId}
-        currency={transaction.currency}
-        onChange={(accountId, currency) => commit({ accountId, currency })}
-        showAccount={!isSplit}
-      />
+      {/* ER-D1/ER-D5 — Payment: account, currency, split. */}
+      <section className="record-card">
+        <div className="record-card-title">{t('record.payment')}</div>
+        {!isSplit && (
+          <button type="button" className="record-row" onClick={() => setSheet('account')}>
+            <span className="record-row-label">{t('record.account')}</span>
+            <span className="record-row-value">{account ? accountLabel(account) : '—'}</span>
+          </button>
+        )}
+        <button type="button" className="record-row" onClick={() => setSheet('currency')}>
+          <span className="record-row-label">{t('record.currency')}</span>
+          <span className="record-row-value">{transaction.currency}</span>
+        </button>
 
-      <RecordKindSwitch value={direction} onPick={pickKind} transferDisabled={!canTransfer} />
+        {isSplit && legs.length === 0 ? (
+          // Should never happen — startSplit is atomic and always seeds 2
+          // legs — but a failure partway through could still land here.
+          // Never leave the account genuinely unset with no way back.
+          <div className="split-editor">
+            <p className="split-remaining-note">{t('transaction.noAccount')}</p>
+            <AccountCurrencyPicker
+              accountId={null}
+              currency={transaction.currency}
+              onChange={(accountId) => {
+                setAmountCentsLocal(legsTotal);
+                store.endSplit(transaction.id, accountId).catch((err) => {
+                  console.error('flowtab: endSplit (recovery) failed', err);
+                });
+              }}
+            />
+          </div>
+        ) : isSplit ? (
+          <div className="split-editor">
+            {legs.map((leg) => (
+              <div className="split-leg-row" key={leg.id}>
+                <AccountCurrencyPicker
+                  accountId={leg.accountId}
+                  currency={transaction.currency}
+                  onChange={(accountId) => store.updateTransactionSplit(leg.id, { accountId })}
+                  showCurrency={false}
+                />
+                <button className="split-leg-amount" onClick={() => toggleLegKeypad(leg.id, leg.amountCents)}>
+                  {formatAmount(leg.amountCents, transaction.currency)}
+                </button>
+                {legs.length > 2 && (
+                  <button
+                    className="split-leg-remove"
+                    aria-label={t('transaction.removeLeg')}
+                    onClick={() => {
+                      if (openLegId === leg.id) setOpenLegId(null);
+                      store.removeTransactionSplit(leg.id);
+                      syncTotalFromLegs(legs.filter((l) => l.id !== leg.id));
+                    }}
+                  >
+                    ×
+                  </button>
+                )}
+                {openLegId === leg.id && (
+                  <AmountKeypad
+                    amountCents={Math.abs(legAmountLocal)}
+                    currency={transaction.currency}
+                    direction={legAmountLocal <= 0 ? 'expense' : 'income'}
+                    onDigit={legPressDigit}
+                    onBackspace={legBackspace}
+                    onToggleDirection={legToggleDirection}
+                  />
+                )}
+              </div>
+            ))}
+            {canAddLeg && (
+              <button className="text-link" onClick={addLeg}>{t('transaction.addLeg')}</button>
+            )}
+            <button className="text-link delete-link" onClick={cancelSplit}>{t('transaction.cancelSplit')}</button>
+          </div>
+        ) : (
+          <button type="button" className="record-row record-row-action" onClick={beginSplit}>
+            <span className="record-row-label">{t('transaction.split')}</span>
+          </button>
+        )}
+      </section>
 
-      {/* docs/50 (revised) — while split, the total is derived from the
-          legs below, not directly editable, so the keypad is replaced by
-          a plain read-out of the live sum. */}
-      {isSplit ? (
-        <div className="amount-preview">{formatAmount(transaction.amountCents, transaction.currency)}</div>
-      ) : (
-        <AmountKeypad
-          amountCents={Math.abs(amountCentsLocal)}
-          currency={transaction.currency}
-          direction={direction}
-          onDigit={pressDigit}
-          onBackspace={backspace}
-          onToggleDirection={toggleDirection}
-        />
-      )}
-
-      {/* docs/50 — the split-across-accounts editor. The total above is
-          derived from these legs, never edited directly while split. */}
-      {isSplit && legs.length === 0 ? (
-        // Should never happen — startSplit is atomic and always seeds 2
-        // legs — but a real failure partway through (e.g. a stale local
-        // schema from before transaction_splits existed) could still land
-        // here if it slipped past startSplit's own error handling above.
-        // Never leave the account genuinely unset with no way back.
-        <div className="split-editor">
-          <p className="split-remaining-note">
-            {t('transaction.noAccount')}
-          </p>
-          <AccountCurrencyPicker
-            accountId={null}
-            currency={transaction.currency}
-            onChange={(accountId) => {
-              setAmountCentsLocal(legsTotal);
-              store.endSplit(transaction.id, accountId).catch((err) => {
-                console.error('flowtab: endSplit (recovery) failed', err);
-              });
+      {/* ER-D1/ER-D7/ER-D8 — Details. */}
+      <section className="record-card">
+        <div className="record-card-title">{t('record.details')}</div>
+        <button type="button" className="record-row" onClick={() => setSheet('category')}>
+          <span className="record-row-label">{t('record.category')}</span>
+          <span className={`record-row-value${category ? '' : ' muted'}`}>
+            {category ? categoryLabel(category) : t('category.uncategorized')}
+          </span>
+        </button>
+        <button type="button" className="record-row" onClick={() => setSheet('when')}>
+          <span className="record-row-label">{t('record.when')}</span>
+          <span className="record-row-value">{formatDateTime(transaction.occurredAt)}</span>
+        </button>
+        <label className="record-row">
+          <span className="record-row-label">{t('transaction.note')}</span>
+          <input
+            className="record-row-input"
+            placeholder={t('transaction.optional')}
+            value={noteStr}
+            onChange={(e) => {
+              const v = e.target.value;
+              setNoteStr(v);
+              commit({ note: v || null });
             }}
           />
-        </div>
-      ) : isSplit ? (
-        <div className="split-editor">
-          {legs.map((leg) => (
-            <div className="split-leg-row" key={leg.id}>
-              <AccountCurrencyPicker
-                accountId={leg.accountId}
-                currency={transaction.currency}
-                onChange={(accountId) => store.updateTransactionSplit(leg.id, { accountId })}
-                showCurrency={false}
-              />
-              <button className="split-leg-amount" onClick={() => toggleLegKeypad(leg.id, leg.amountCents)}>
-                {formatAmount(leg.amountCents, transaction.currency)}
+        </label>
+        <label className="record-row">
+          <span className="record-row-label">{t('transaction.location')}</span>
+          <input
+            className="record-row-input"
+            placeholder={t('transaction.optional')}
+            value={merchantStr}
+            onFocus={() => setLocationFocused(true)}
+            onBlur={() => setTimeout(() => setLocationFocused(false), 150)}
+            onChange={(e) => {
+              const v = e.target.value;
+              setMerchantStr(v);
+              setMerchantTyping(true);
+              commit({ merchant: v || null });
+            }}
+          />
+        </label>
+        {(locationFocused || !merchantStr) && merchantSuggestions.length > 0 && (
+          <div className="chip-row record-chips">
+            {merchantSuggestions.map((m) => (
+              <button
+                key={m}
+                className={`chip ${m === merchantStr ? 'picked' : ''}`}
+                onClick={() => {
+                  setMerchantStr(m);
+                  setMerchantTyping(false);
+                  commit({ merchant: m });
+                }}
+              >
+                {m}
               </button>
-              {legs.length > 2 && (
-                <button
-                  className="split-leg-remove"
-                  aria-label={t('transaction.removeLeg')}
-                  onClick={() => {
-                    if (openLegId === leg.id) setOpenLegId(null);
-                    store.removeTransactionSplit(leg.id);
-                    syncTotalFromLegs(legs.filter((l) => l.id !== leg.id));
-                  }}
-                >
-                  ×
-                </button>
-              )}
-              {openLegId === leg.id && (
-                <AmountKeypad
-                  amountCents={Math.abs(legAmountLocal)}
-                  currency={transaction.currency}
-                  direction={legAmountLocal <= 0 ? 'expense' : 'income'}
-                  onDigit={legPressDigit}
-                  onBackspace={legBackspace}
-                  onToggleDirection={legToggleDirection}
-                />
-              )}
-            </div>
-          ))}
+            ))}
+          </div>
+        )}
+      </section>
 
-          {canAddLeg && (
-            <button className="text-link" onClick={addLeg}>{t('transaction.addLeg')}</button>
+      {/* ER-D6 — People, only when it has something to show. */}
+      {(showHousehold || showOnlyMe) && (
+        <section className="record-card">
+          <div className="record-card-title">{t('record.people')}</div>
+          {showHousehold && (
+            <>
+              <div className="record-row record-row-stacked">
+                <span className="record-row-label">{t('transaction.paidBy')}</span>
+                <div className="chip-row">
+                  {householdMembers(peers, store.profiles).map((m) => (
+                    <button
+                      key={m.userId}
+                      className={`chip chip-payer ${m.userId === transaction.paidByUserId ? 'picked' : ''}`}
+                      onClick={() => commit({ paidByUserId: m.userId })}
+                    >
+                      <PayerBadge label={m.label} mine={m.isYou} />
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {/* createdByUserId is immutable (docs/24 D110): read-only. */}
+              <div className="record-row">
+                <span className="record-row-label">{t('record.loggedBy')}</span>
+                <span className="record-row-value muted">{personLabel(transaction.createdByUserId, peers, store.profiles)}</span>
+              </div>
+            </>
           )}
-
-          <button className="text-link delete-link" onClick={cancelSplit}>{t('transaction.cancelSplit')}</button>
-        </div>
-      ) : (
-        <button className="text-link" onClick={beginSplit}>{t('transaction.split')}</button>
+          {showOnlyMe && (
+            <div className="record-row record-row-stacked">
+              <OnlyMeToggle
+                transaction={transaction}
+                accountIds={isSplit ? legs.map((l) => l.accountId) : transaction.accountId ? [transaction.accountId] : []}
+                signedIn={authAccount !== null}
+                verified={verifiedProfileId === getLocalUserId()}
+                onChange={(privateToProfileId) => commit({ privateToProfileId })}
+              />
+            </div>
+          )}
+        </section>
       )}
 
-      <div>
-        <button className="pill-tap" onClick={() => setCategoryPickerOpen((o) => !o)}>
-          {category ? categoryLabel(category) : t('category.uncategorized')} ▾
-        </button>
-        {categoryPickerOpen && (
+      {/* ER-D4 — Delete at the bottom, same confirm as before. */}
+      <button type="button" className="text-link delete-link record-delete" onClick={remove}>
+        {t('transaction.delete')}
+      </button>
+
+      {/* ER-D2 — docked keypad; its last key, Next, closes it. */}
+      {showKeypad && (
+        <div className="record-keypad-dock">
+          <AmountKeypad
+            amountCents={Math.abs(amountCentsLocal)}
+            currency={transaction.currency}
+            direction={direction}
+            onDigit={pressDigit}
+            onBackspace={backspace}
+            onToggleDirection={toggleDirection}
+            hidePreview
+            closeLabel={t('record.next')}
+            onClose={() => setKeypadOpen(false)}
+          />
+        </div>
+      )}
+
+      {sheet === 'account' && (
+        <BottomSheet title={t('record.account')} onClose={() => setSheet(null)}>
+          <AccountCurrencyPicker
+            accountId={transaction.accountId}
+            currency={transaction.currency}
+            listOnly="account"
+            onChange={(accountId, currency) => {
+              commit({ accountId, currency });
+              setSheet(null);
+            }}
+          />
+        </BottomSheet>
+      )}
+      {sheet === 'currency' && (
+        <BottomSheet title={t('record.currency')} onClose={() => setSheet(null)}>
+          <AccountCurrencyPicker
+            accountId={transaction.accountId}
+            currency={transaction.currency}
+            listOnly="currency"
+            onChange={(_accountId, currency) => {
+              commit({ currency });
+              setAmountText(amountToText(Math.abs(amountCentsLocal), currency));
+              setSheet(null);
+            }}
+          />
+        </BottomSheet>
+      )}
+      {sheet === 'category' && (
+        <BottomSheet title={t('record.category')} onClose={() => setSheet(null)}>
           <CategoryPicker
             selectedId={transaction.categoryId}
             onPick={(categoryId) => {
               commit({ categoryId });
-              setCategoryPickerOpen(false);
+              setSheet(null);
             }}
           />
-        )}
-      </div>
-
-      {showHousehold && (
-        <div>
-          <div className="field-label">{t('transaction.paidBy')}</div>
-          <div className="chip-row">
-            {householdMembers(peers, store.profiles).map((m) => (
-              <button
-                key={m.userId}
-                className={`chip chip-payer ${m.userId === transaction.paidByUserId ? 'picked' : ''}`}
-                onClick={() => commit({ paidByUserId: m.userId })}
-              >
-                <PayerBadge label={m.label} mine={m.isYou} />
-                {m.label}
-              </button>
-            ))}
+        </BottomSheet>
+      )}
+      {sheet === 'when' && (
+        <BottomSheet title={t('record.when')} onClose={() => setSheet(null)}>
+          <div className="field-pair">
+            <label className="field-label">
+              {t('transaction.date')}
+              <input
+                className="text-input"
+                type="date"
+                value={datePart(transaction.occurredAt)}
+                onChange={(e) => {
+                  // Native date inputs can fire an empty value while a typed
+                  // date is incomplete — never write that.
+                  if (!e.target.value) return;
+                  commit({ occurredAt: combine(e.target.value, timePart(transaction.occurredAt)) });
+                }}
+              />
+            </label>
+            <label className="field-label">
+              {t('transaction.time')}
+              <input
+                className="text-input"
+                type="time"
+                value={timePart(transaction.occurredAt)}
+                onChange={(e) => {
+                  if (!e.target.value) return;
+                  commit({ occurredAt: combine(datePart(transaction.occurredAt), e.target.value) });
+                }}
+              />
+            </label>
           </div>
-          {/* createdByUserId is immutable (set once at insert, docs/24 D110)
-              — plain caption text, no tap target, mirroring that at the
-              interaction level. No creation timestamp shown alongside the
-              name: this app doesn't track one locally (occurredAt is the
-              user-editable transaction date, not a log-time), so this is
-              deliberately narrower than docs/26's mockup rather than
-              fabricating a time that isn't real. */}
-          <p className="provenance">{t('transaction.loggedBy', { name: personLabel(transaction.createdByUserId, peers, store.profiles) })}</p>
-        </div>
+        </BottomSheet>
       )}
-
-      {(showHousehold || transaction.privateToProfileId) && transaction.createdByUserId === getLocalUserId() && (
-        <OnlyMeToggle
-          transaction={transaction}
-          accountIds={isSplit ? legs.map((l) => l.accountId) : transaction.accountId ? [transaction.accountId] : []}
-          signedIn={authAccount !== null}
-          verified={verifiedProfileId === getLocalUserId()}
-          onChange={(privateToProfileId) => commit({ privateToProfileId })}
-        />
-      )}
-
-      <div className="field-pair">
-        <label className="field-label">
-          {t('transaction.date')}
-          <input
-            className="text-input"
-            type="date"
-            value={datePart(transaction.occurredAt)}
-            onChange={(e) => {
-              // Native date inputs can fire onChange with an empty value
-              // while a manually-typed date is still incomplete (seen for
-              // real on some browsers) — combine() would silently drop the
-              // date and write a bare "THH:MM:00", so ignore it rather than
-              // commit garbage.
-              if (!e.target.value) return;
-              commit({ occurredAt: combine(e.target.value, timePart(transaction.occurredAt)) });
-            }}
-          />
-        </label>
-
-        <label className="field-label">
-          {t('transaction.time')}
-          <input
-            className="text-input"
-            type="time"
-            value={timePart(transaction.occurredAt)}
-            onChange={(e) => {
-              if (!e.target.value) return;
-              commit({ occurredAt: combine(datePart(transaction.occurredAt), e.target.value) });
-            }}
-          />
-        </label>
-      </div>
-
-      <label className="field-label">
-        {t('transaction.note')}
-        <input
-          className="text-input"
-          value={noteStr}
-          onChange={(e) => {
-            const v = e.target.value;
-            setNoteStr(v);
-            commit({ note: v || null });
-          }}
-        />
-      </label>
-
-      <label className="field-label">
-        {t('transaction.location')}
-        <input
-          className="text-input"
-          placeholder={t('transaction.optional')}
-          value={merchantStr}
-          onChange={(e) => {
-            const v = e.target.value;
-            setMerchantStr(v);
-            setMerchantTyping(true);
-            commit({ merchant: v || null });
-          }}
-        />
-      </label>
-      {merchantSuggestions.length > 0 && (
-        <div className="chip-row">
-          {merchantSuggestions.map((m) => (
-            <button
-              key={m}
-              className={`chip ${m === merchantStr ? 'picked' : ''}`}
-              onClick={() => {
-                setMerchantStr(m);
-                setMerchantTyping(false);
-                commit({ merchant: m });
-              }}
-            >
-              {m}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* Every field above already autosaves on change — this button isn't
-          a "commit my edits" step. It exists so it's visually obvious the
-          data is saved and that leaving (same as the back arrow) is safe,
-          instead of the only affordance being an app-bar back arrow that
-          doesn't look like a save action. */}
-      <div className="form-actions">
-        <button className="save-btn" onClick={onDone}>{t('common.done')}</button>
-      </div>
     </div>
   );
 }

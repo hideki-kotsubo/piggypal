@@ -2989,3 +2989,153 @@
 .transfer-delete {
   margin-top: 1.5rem;
 }
+
+/* docs/87 — the record screen: amount on top, grouped cards of rows
+   (label left, value right), keypad docked at the bottom on demand. */
+.record-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+.record-form.with-keypad {
+  /* The docked keypad covers about this much; the form scrolls above it. */
+  padding-bottom: calc(15rem + env(safe-area-inset-bottom, 0px));
+}
+.record-amount-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.4rem 0 0.2rem;
+}
+.record-amount {
+  font-family: var(--serif);
+  font-size: 2.4rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  padding: 0.1rem 0.6rem;
+  text-align: center;
+}
+.record-amount-tap {
+  cursor: pointer;
+}
+.record-amount-tap.editing {
+  border-bottom-color: var(--accent);
+}
+.record-amount-input {
+  width: min(14rem, 100%);
+  border-bottom-color: var(--line);
+  outline: none;
+}
+.record-amount-input:focus {
+  border-bottom-color: var(--accent);
+}
+.record-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface-sunken);
+  padding: 0.2rem 0.9rem;
+}
+.record-card-title {
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  padding: 0.6rem 0 0.2rem;
+}
+.record-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  min-height: 46px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.35rem 0;
+  border: none;
+  border-top: 1px solid var(--line);
+  background: none;
+  font-family: var(--sans);
+  font-size: 0.95rem;
+  color: var(--ink);
+  text-align: left;
+}
+.record-card-title + .record-row {
+  border-top: none;
+}
+button.record-row {
+  cursor: pointer;
+}
+.record-row-label {
+  flex: 0 0 auto;
+  color: var(--ink-muted);
+}
+.record-row-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+button.record-row .record-row-value::after {
+  content: ' ›';
+  color: var(--ink-faint);
+}
+.record-row-value.muted {
+  color: var(--ink-faint);
+}
+.record-row-action .record-row-label {
+  color: var(--accent);
+}
+.record-row-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: none;
+  background: none;
+  text-align: right;
+  font-family: var(--sans);
+  font-size: 16px;
+  color: var(--ink);
+  outline: none;
+  padding: 0.3rem 0;
+}
+.record-row-stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.4rem;
+  padding: 0.6rem 0;
+}
+.record-chips {
+  padding: 0 0 0.6rem;
+}
+.record-card .split-editor {
+  border-top: 1px solid var(--line);
+  padding: 0.6rem 0;
+}
+.record-delete {
+  align-self: center;
+  margin-top: 0.4rem;
+}
+.record-keypad-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  padding: 0.6rem 1.1rem max(0.6rem, env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -6px 18px rgba(10, 12, 9, 0.08);
+}
+.record-keypad-dock .keys {
+  max-width: 480px;
+  margin: 0 auto;
+}
+.app-bar-done {
+  padding: 0.35rem 0.9rem;
+}

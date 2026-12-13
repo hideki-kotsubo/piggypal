@@ -839,5 +839,20 @@
     "confirmDelete": "この振替を削除しますか？ここからは元に戻せません。",
     "in": "振替入金 · {{currency}}",
     "out": "振替出金 · {{currency}}"
+  },
+  "record": {
+    "amount": "金額",
+    "payment": "支払い",
+    "details": "詳細",
+    "people": "メンバー",
+    "account": "口座",
+    "currency": "通貨",
+    "category": "カテゴリ",
+    "when": "日時",
+    "loggedBy": "記録した人",
+    "next": "次へ",
+    "expense": "支出",
+    "income": "収入",
+    "newRecord": "新しい記録"
   }
 }
