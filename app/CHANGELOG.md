@@ -16,7 +16,7 @@ How to write an entry (docs/59):
   and Play Store release notes.
 -->
 
-## Unreleased
+## 0.19.0 — 2026-12-13
 
 - **Schedule a transfer.** A scheduled payment can now be a transfer
   between your accounts, like the monthly card payment from your bank
