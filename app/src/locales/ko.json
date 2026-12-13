@@ -757,7 +757,7 @@
     "intro": "파일에서 거래를 가져옵니다. 파일은 이 기기에서 읽으며 어디에도 전송되지 않습니다.",
     "source": "출처",
     "sourceFormerApp": "이전 앱의 JSON 내보내기",
-    "sourceFormerAppHint": "앱의 JSON 내보내기: 지갑별 결제가 포함된 기록 목록입니다. 이체는 지금은 건너뜁니다.",
+    "sourceFormerAppHint": "앱의 JSON 내보내기: 지갑별 결제가 포함된 기록 목록입니다. 이체는 계좌 간 이체로 가져옵니다.",
     "chooseFile": "파일 선택",
     "errorNotJson": "올바른 JSON 파일이 아닙니다.",
     "errorWrongShape": "그 앱에서 내보낸 파일이 아닌 것 같습니다.",

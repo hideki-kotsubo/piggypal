@@ -822,7 +822,7 @@
     "intro": "Ajoutez des transactions depuis un fichier. Le fichier est lu sur cet appareil ; rien n'est envoyé.",
     "source": "Source",
     "sourceFormerApp": "Export JSON de mon ancienne app",
-    "sourceFormerAppHint": "L'export JSON de l'app : une liste d'enregistrements avec les paiements par portefeuille. Les virements sont ignorés pour l'instant.",
+    "sourceFormerAppHint": "L'export JSON de l'app : une liste d'enregistrements avec les paiements par portefeuille. Les virements arrivent comme virements entre vos comptes.",
     "chooseFile": "Choisir un fichier",
     "errorNotJson": "Ce fichier n'est pas un JSON valide.",
     "errorWrongShape": "Ça ne ressemble pas à un export de cette app.",

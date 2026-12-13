@@ -821,7 +821,7 @@
     "intro": "Trae transacciones desde un archivo. El archivo se lee en este dispositivo; no se envía nada.",
     "source": "Origen",
     "sourceFormerApp": "Exportación JSON de mi app anterior",
-    "sourceFormerAppHint": "La exportación JSON de la app: una lista de registros con pagos por billetera. Las transferencias se omiten por ahora.",
+    "sourceFormerAppHint": "La exportación JSON de la app: una lista de registros con pagos por billetera. Las transferencias entran como transferencias entre tus cuentas.",
     "chooseFile": "Elegir archivo",
     "errorNotJson": "Ese archivo no es un JSON válido.",
     "errorWrongShape": "No parece una exportación de esa app.",

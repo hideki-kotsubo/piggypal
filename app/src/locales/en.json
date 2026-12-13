@@ -792,7 +792,7 @@
     "intro": "Bring in transactions from a file. The file is read on this device; nothing is sent anywhere.",
     "source": "Source",
     "sourceFormerApp": "JSON export from my previous app",
-    "sourceFormerAppHint": "The app's JSON export: one list of records with payments per wallet. Transfers are skipped for now.",
+    "sourceFormerAppHint": "The app's JSON export: one list of records with payments per wallet. Transfers come in as transfers between your accounts.",
     "chooseFile": "Choose file",
     "errorNotJson": "That file isn't valid JSON.",
     "errorWrongShape": "This doesn't look like an export from that app.",
