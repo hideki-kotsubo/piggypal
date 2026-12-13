@@ -105,7 +105,7 @@ the fresh-blank cleanup in `TransactionScreen`).
 - **Top:** the amount, then Expense / Income / Transfer. Phones: tap the
   amount for the keypad, docked at the bottom (`.record-keypad-dock`, the
   form gets bottom padding so it scrolls above it, safe-area aware);
-  its last key is **Next** and only closes it (the "open Category when
+  its last key is **OK** (was Next; renamed 2026-12-13 at the user's request, same label as the transfer keypad) and only closes it (the "open Category when
   empty" variant is not tried yet). It opens by itself while the amount
   is 0. Wide windows (`useWidthClass() !== 'compact'`, so tablets too):
   a plain field, `textToCents` / `amountToText` in `lib/cents.ts`
