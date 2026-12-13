@@ -177,6 +177,8 @@ interface TransferRow {
   import_source_id: string | null;
   created_by_user_id: string;
   private_to_profile_id: string | null;
+  schedule_id: string | null;
+  occurrence_date: string | null;
   deleted_at: string | null;
   updated_at: string | null;
 }
@@ -191,10 +193,13 @@ function rowToTransfer(r: TransferRow): Transfer {
     toCurrency: r.to_currency,
     occurredAt: normalizeOccurredAt(r.occurred_at),
     note: r.note ?? null,
-    source: r.source === 'import' ? 'import' : 'manual',
+    source: r.source === 'import' || r.source === 'schedule' ? r.source : 'manual',
     importSourceId: r.import_source_id ?? null,
     createdByUserId: r.created_by_user_id,
     privateToProfileId: r.private_to_profile_id ?? null,
+    scheduleId: r.schedule_id ?? null,
+    // Postgres `date` can come down with a time part, as on transactions.
+    occurrenceDate: r.occurrence_date ? r.occurrence_date.slice(0, 10) : null,
     deletedAt: r.deleted_at ?? null,
     updatedAt: r.updated_at ?? NEVER_UPDATED,
   };
@@ -223,6 +228,7 @@ interface ScheduledPaymentRow {
   paused: number;
   archived: number;
   deleted_at: string | null;
+  to_account_id: string | null;
   updated_at: string | null;
 }
 function rowToScheduledPayment(r: ScheduledPaymentRow): ScheduledPayment {
@@ -249,6 +255,7 @@ function rowToScheduledPayment(r: ScheduledPaymentRow): ScheduledPayment {
     paused: Boolean(r.paused),
     archived: Boolean(r.archived),
     deletedAt: r.deleted_at ?? null,
+    toAccountId: r.to_account_id ?? null,
     updatedAt: r.updated_at ?? NEVER_UPDATED,
   };
 }
@@ -384,6 +391,8 @@ const TRANSFER_COLUMNS: Record<keyof Transfer, string> = {
   importSourceId: 'import_source_id',
   createdByUserId: 'created_by_user_id',
   privateToProfileId: 'private_to_profile_id',
+  scheduleId: 'schedule_id',
+  occurrenceDate: 'occurrence_date',
   deletedAt: 'deleted_at',
   updatedAt: 'updated_at',
 };
@@ -410,6 +419,7 @@ const SCHEDULED_PAYMENT_COLUMNS: Record<keyof ScheduledPayment, string> = {
   paused: 'paused',
   archived: 'archived',
   deletedAt: 'deleted_at',
+  toAccountId: 'to_account_id',
   updatedAt: 'updated_at',
 };
 const SCHEDULED_PAYMENT_BOOLEANS = new Set<keyof ScheduledPayment>(['autoPost', 'paused', 'archived']);
@@ -460,7 +470,18 @@ async function cascadeCategoryReferences(tx: SqliteTransaction, oldId: string, n
 }
 async function cascadeAccountReferences(tx: SqliteTransaction, oldId: string, newId: string): Promise<void> {
   await tx.execute('UPDATE transactions SET account_id = ? WHERE account_id = ?', [newId, oldId]);
+  // docs/82 phase 4 — a scheduled transfer between the two merged accounts
+  // would move money from an account to itself: retired first (deleted),
+  // so the repoints below never leave a live rule with one account, which
+  // the server refuses (scheduled_payments_transfer_accounts).
+  const nowSp = nowUtc();
+  await tx.execute(
+    `UPDATE scheduled_payments SET deleted_at = ?, updated_at = ? WHERE deleted_at IS NULL
+       AND ((account_id = ? AND to_account_id = ?) OR (account_id = ? AND to_account_id = ?))`,
+    [nowSp, nowSp, oldId, newId, newId, oldId],
+  );
   await tx.execute('UPDATE scheduled_payments SET account_id = ? WHERE account_id = ?', [newId, oldId]);
+  await tx.execute('UPDATE scheduled_payments SET to_account_id = ?, updated_at = ? WHERE to_account_id = ?', [newId, nowSp, oldId]);
 
   // docs/82 — transfer sides too. A transfer between the two accounts being
   // merged moved money from an account to itself: nothing happened, and the
@@ -540,18 +561,18 @@ async function insertTransactionRow(tx: Pick<SqliteTransaction, 'execute'>, t: T
 // docs/82 — same, for transfers.
 async function insertTransferRow(tx: Pick<SqliteTransaction, 'execute'>, t: Transfer): Promise<void> {
   await tx.execute(
-    `INSERT INTO transfers (id, from_account_id, from_amount_cents, from_currency, to_account_id, to_amount_cents, to_currency, occurred_at, note, source, import_source_id, created_by_user_id, private_to_profile_id, deleted_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [t.id, t.fromAccountId, t.fromAmountCents, t.fromCurrency, t.toAccountId, t.toAmountCents, t.toCurrency, t.occurredAt, t.note, t.source, t.importSourceId, t.createdByUserId, t.privateToProfileId, t.deletedAt, t.updatedAt],
+    `INSERT INTO transfers (id, from_account_id, from_amount_cents, from_currency, to_account_id, to_amount_cents, to_currency, occurred_at, note, source, import_source_id, created_by_user_id, private_to_profile_id, schedule_id, occurrence_date, deleted_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [t.id, t.fromAccountId, t.fromAmountCents, t.fromCurrency, t.toAccountId, t.toAmountCents, t.toCurrency, t.occurredAt, t.note, t.source, t.importSourceId, t.createdByUserId, t.privateToProfileId, t.scheduleId ?? null, t.occurrenceDate ?? null, t.deletedAt, t.updatedAt],
   );
 }
 
 // docs/57 — same, for scheduled_payments.
 async function insertScheduledPaymentRow(tx: Pick<SqliteTransaction, 'execute'>, r: ScheduledPayment): Promise<void> {
   await tx.execute(
-    `INSERT INTO scheduled_payments (id, name, account_id, category_id, amount_cents, amount_mode, currency, merchant, note, paid_by_user_id, kind, freq, interval_count, anchor_date, occurrence_count, end_date, start_index, auto_post, paused, archived, deleted_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [r.id, r.name, r.accountId, r.categoryId, r.amountCents, r.amountMode, r.currency, r.merchant, r.note, r.paidByUserId, r.kind, r.freq, r.intervalCount, r.anchorDate, r.occurrenceCount, r.endDate, r.startIndex, r.autoPost ? 1 : 0, r.paused ? 1 : 0, r.archived ? 1 : 0, r.deletedAt ?? null, r.updatedAt],
+    `INSERT INTO scheduled_payments (id, name, account_id, category_id, amount_cents, amount_mode, currency, merchant, note, paid_by_user_id, kind, freq, interval_count, anchor_date, occurrence_count, end_date, start_index, auto_post, paused, archived, deleted_at, to_account_id, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [r.id, r.name, r.accountId, r.categoryId, r.amountCents, r.amountMode, r.currency, r.merchant, r.note, r.paidByUserId, r.kind, r.freq, r.intervalCount, r.anchorDate, r.occurrenceCount, r.endDate, r.startIndex, r.autoPost ? 1 : 0, r.paused ? 1 : 0, r.archived ? 1 : 0, r.deletedAt ?? null, r.toAccountId ?? null, r.updatedAt],
   );
 }
 
@@ -571,6 +592,33 @@ async function postOccurrenceRows(
     const now = nowUtc();
     for (let i = 0; i < items.length; i++) {
       const { rule, occ } = items[i];
+      // docs/82 phase 4 — a scheduled transfer posts a transfers row, same
+      // deterministic id, same "already there wins" rule.
+      if (rule.toAccountId && rule.accountId) {
+        const had = await tx.getAll<{ id: string }>('SELECT id FROM transfers WHERE id = ?', [ids[i]]);
+        if (had.length > 0) continue;
+        const cents = Math.abs(occ.amountCents);
+        await insertTransferRow(tx, {
+          id: ids[i],
+          fromAccountId: rule.accountId,
+          fromAmountCents: cents,
+          fromCurrency: rule.currency,
+          toAccountId: rule.toAccountId,
+          toAmountCents: cents,
+          toCurrency: rule.currency,
+          occurredAt: occurrenceOccurredAt(occ.date),
+          note: occurrenceNote(rule, occ),
+          source: 'schedule',
+          importSourceId: null,
+          createdByUserId: getLocalUserId(),
+          privateToProfileId: null,
+          scheduleId: rule.id,
+          occurrenceDate: occ.date,
+          deletedAt: opts.skip ? now : null,
+          updatedAt: now,
+        });
+        continue;
+      }
       const existing = await tx.getAll<{ id: string }>('SELECT id FROM transactions WHERE id = ?', [ids[i]]);
       if (existing.length > 0) continue;
       await insertTransactionRow(tx, {
@@ -1172,7 +1220,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (!ready || autoPosting.current) return;
     const rules = state.scheduledPayments.filter((r) => r.autoPost);
     if (rules.length === 0) return;
-    const due = dueOccurrences(rules, postedKeys(state.transactions), today);
+    const due = dueOccurrences(rules, postedKeys(state.transactions, state.transfers), today);
     if (due.length === 0) return;
     const byId = new Map(rules.map((r) => [r.id, r]));
     autoPosting.current = true;
@@ -1185,7 +1233,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       .finally(() => {
         autoPosting.current = false;
       });
-  }, [ready, today, state.scheduledPayments, state.transactions, state.accounts]);
+  }, [ready, today, state.scheduledPayments, state.transactions, state.transfers, state.accounts]);
 
   const api = useMemo<StoreApi>(() => {
     const activeTx = () =>
@@ -1466,6 +1514,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             'UPDATE transactions SET deleted_at = ?, updated_at = ? WHERE schedule_id = ? AND deleted_at IS NULL',
             [now, now, ruleId],
           );
+          await tx.execute('UPDATE transfers SET deleted_at = ?, updated_at = ? WHERE schedule_id = ? AND deleted_at IS NULL', [
+            now,
+            now,
+            ruleId,
+          ]);
         });
       },
 
@@ -1874,7 +1927,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             );
             // docs/57 — a starter account a schedule points at counts as used.
             const txRefs = await tx.getAll<{ accountId: string | null }>(
-              'SELECT account_id AS accountId FROM transactions UNION ALL SELECT account_id AS accountId FROM scheduled_payments',
+              'SELECT account_id AS accountId FROM transactions UNION ALL SELECT account_id AS accountId FROM scheduled_payments UNION ALL SELECT to_account_id AS accountId FROM scheduled_payments WHERE to_account_id IS NOT NULL',
             );
             // docs/82 — an account used only in transfers counts as used too.
             const splitRefs = await tx.getAll<{ accountId: string }>(

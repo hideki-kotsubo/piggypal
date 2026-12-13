@@ -21,6 +21,7 @@ import { AccountCurrencyPicker } from './AccountCurrencyPicker';
 import { AmountKeypad } from './AmountKeypad';
 import { CategoryPicker } from './CategoryPicker';
 import { OccurrenceRow } from './SchedulesScreen';
+import { RecordKindSwitch, type RecordKind } from './RecordKindSwitch';
 
 const FREQS: { value: ScheduleFreq; labelKey: string }[] = [
   { value: 'weekly', labelKey: 'schedule.weekly' },
@@ -102,14 +103,22 @@ function ScheduleEditor({ rule }: { rule: ScheduledPayment | null }) {
   const base: ScheduledPayment = rule ?? draft;
   const view: ScheduledPayment = { ...base, ...timingDraft };
 
-  const posted = postedKeys(store.transactions);
+  const posted = postedKeys(store.transactions, store.transfers);
   const history = rule
     ? store.transactions
         .filter((tx) => tx.scheduleId === rule.id)
         .sort((a, b) => ((a.occurrenceDate ?? '') < (b.occurrenceDate ?? '') ? 1 : -1))
     : [];
-  const lastLoggedDate = history[0]?.occurrenceDate ?? null;
-  const stagesTiming = !isNew && history.length > 0;
+  // docs/82 phase 4 — a transfer rule's occurrences post as transfers.
+  const transferHistory = rule
+    ? store.transfers
+        .filter((tr) => tr.scheduleId === rule.id)
+        .sort((a, b) => ((a.occurrenceDate ?? '') < (b.occurrenceDate ?? '') ? 1 : -1))
+    : [];
+  const lastLoggedDate =
+    [history[0]?.occurrenceDate, transferHistory[0]?.occurrenceDate].filter((d): d is string => !!d).sort().pop() ?? null;
+  const loggedCount = history.length + transferHistory.length;
+  const stagesTiming = !isNew && loggedCount > 0;
 
   // Local mirrors for free-text and keypad fields — same reason as
   // AccountForm/TransactionEditForm: binding inputs straight to store
@@ -152,7 +161,42 @@ function ScheduleEditor({ rule }: { rule: ScheduledPayment | null }) {
     if (Object.keys(rest).length > 0) store.updateScheduledPayment(rule.id, rest);
   }
 
-  const direction: 'expense' | 'income' = amountLocal <= 0 ? 'expense' : 'income';
+  // docs/82 phase 4 — a rule with a To account is a scheduled transfer:
+  // one currency, amount kept unsigned, no category/location/payer.
+  const isTransfer = !!view.toAccountId;
+  const direction: 'expense' | 'income' = isTransfer ? 'income' : amountLocal <= 0 ? 'expense' : 'income';
+  const recordKind: RecordKind = isTransfer ? 'transfer' : direction;
+  const liveAccounts = store.accounts.filter((a) => !a.archived);
+  // Switching a rule's kind would orphan what it already logged, so only
+  // a rule with nothing logged yet can change it.
+  const canSwitchKind = isNew || loggedCount === 0;
+  function pickKind(kind: RecordKind) {
+    if (kind === 'transfer') {
+      const to = liveAccounts.find((a) => a.id !== view.accountId);
+      if (!to || !view.accountId) return;
+      if (view.kind === 'installment') setKind('recurring');
+      const abs = Math.abs(amountLocal);
+      setAmountLocal(abs);
+      setMerchantStr('');
+      commit({ toAccountId: to.id, amountCents: abs, categoryId: null, merchant: null });
+      return;
+    }
+    const abs = Math.abs(amountLocal);
+    const signed = kind === 'expense' ? -abs : abs;
+    setAmountLocal(signed);
+    commit({ toAccountId: null, amountCents: signed });
+  }
+  // Picking the other side's account swaps the two, so From and To are
+  // never the same account (the table refuses it).
+  function pickSide(side: 'from' | 'to', accountId: string, currency: string) {
+    const other = side === 'from' ? view.toAccountId : view.accountId;
+    if (accountId === other) {
+      commit({ accountId: view.toAccountId, toAccountId: view.accountId });
+      return;
+    }
+    if (side === 'to') commit({ toAccountId: accountId });
+    else commit(isNew ? { accountId, currency, paidByUserId: store.defaultPayerFor(accountId) } : { accountId, currency });
+  }
   function setAmount(next: number) {
     setAmountLocal(next);
     commit({ amountCents: next });
@@ -177,6 +221,7 @@ function ScheduleEditor({ rule }: { rule: ScheduledPayment | null }) {
     if (!name) return setError(t('schedule.errName'));
     if (draft.amountCents === 0) return setError(t('schedule.errAmount'));
     if (!draft.accountId) return setError(t('schedule.errAccount'));
+    if (draft.toAccountId && draft.toAccountId === draft.accountId) return setError(t('schedule.errToAccount'));
     if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.anchorDate)) return setError(t('schedule.errFirstDate'));
     if (draft.kind === 'installment') {
       if (!draft.occurrenceCount || draft.occurrenceCount < 2) return setError(t('schedule.errInstallments'));
@@ -192,9 +237,17 @@ function ScheduleEditor({ rule }: { rule: ScheduledPayment | null }) {
   // docs/57 D217 — what a delete will take with it: only payments still
   // live (skipped ones are already deleted), totalled per currency.
   const livePayments = history.filter((tx) => !tx.deletedAt);
-  const liveTotals = totalsByCurrency(livePayments)
+  const liveTransfers = transferHistory.filter((tr) => !tr.deletedAt);
+  const liveTotals = [
+    ...totalsByCurrency(livePayments),
+    ...[...new Set(liveTransfers.map((tr) => tr.fromCurrency))].map((currency) => ({
+      currency,
+      cents: liveTransfers.filter((tr) => tr.fromCurrency === currency).reduce((sum, tr) => sum + tr.fromAmountCents, 0),
+    })),
+  ]
     .map((tx) => formatAmount(Math.abs(tx.cents), tx.currency))
     .join(' + ');
+  const liveCount = livePayments.length + liveTransfers.length;
 
   async function confirmDelete() {
     if (!rule) return;
@@ -261,22 +314,53 @@ function ScheduleEditor({ rule }: { rule: ScheduledPayment | null }) {
             />
           </label>
 
-          <div className="chip-row">
-            <button className={`chip ${view.kind === 'recurring' ? 'picked' : ''}`} onClick={() => setKind('recurring')}>
-              {t('schedule.recurring')}
-            </button>
-            <button className={`chip ${view.kind === 'installment' ? 'picked' : ''}`} onClick={() => setKind('installment')}>
-              {t('schedule.installments')}
-            </button>
-          </div>
+          {canSwitchKind && (
+            <RecordKindSwitch value={recordKind} onPick={pickKind} transferDisabled={liveAccounts.length < 2 || !view.accountId} />
+          )}
 
-          <AccountCurrencyPicker
-            accountId={view.accountId}
-            currency={view.currency}
-            onChange={(accountId, currency) =>
-              commit(isNew ? { accountId, currency, paidByUserId: store.defaultPayerFor(accountId) } : { accountId, currency })
-            }
-          />
+          {!isTransfer && (
+            <div className="chip-row">
+              <button className={`chip ${view.kind === 'recurring' ? 'picked' : ''}`} onClick={() => setKind('recurring')}>
+                {t('schedule.recurring')}
+              </button>
+              <button className={`chip ${view.kind === 'installment' ? 'picked' : ''}`} onClick={() => setKind('installment')}>
+                {t('schedule.installments')}
+              </button>
+            </div>
+          )}
+
+          {isTransfer ? (
+            <div className="transfer-sides">
+              <div className="field-label">{t('transfer.from')}</div>
+              <AccountCurrencyPicker
+                accountId={view.accountId}
+                currency={view.currency}
+                onChange={(accountId, currency) => pickSide('from', accountId, currency)}
+              />
+              <button
+                type="button"
+                className="text-link transfer-swap"
+                onClick={() => commit({ accountId: view.toAccountId, toAccountId: view.accountId })}
+              >
+                ⇅ {t('transfer.swap')}
+              </button>
+              <div className="field-label">{t('transfer.to')}</div>
+              <AccountCurrencyPicker
+                accountId={view.toAccountId ?? null}
+                currency={view.currency}
+                showCurrency={false}
+                onChange={(accountId, currency) => pickSide('to', accountId, currency)}
+              />
+            </div>
+          ) : (
+            <AccountCurrencyPicker
+              accountId={view.accountId}
+              currency={view.currency}
+              onChange={(accountId, currency) =>
+                commit(isNew ? { accountId, currency, paidByUserId: store.defaultPayerFor(accountId) } : { accountId, currency })
+              }
+            />
+          )}
 
           <div className="field-label">{view.kind === 'installment' ? t('schedule.purchaseTotal') : t('schedule.amountEach')}</div>
           <AmountKeypad
@@ -291,7 +375,7 @@ function ScheduleEditor({ rule }: { rule: ScheduledPayment | null }) {
               const cents = dropDigit(amountLocal, view.currency);
               setAmount(direction === 'expense' ? -cents : cents);
             }}
-            onToggleDirection={() => setAmount(-amountLocal)}
+            onToggleDirection={() => !isTransfer && setAmount(-amountLocal)}
           />
 
           {view.kind === 'installment' && (
@@ -461,7 +545,7 @@ function ScheduleEditor({ rule }: { rule: ScheduledPayment | null }) {
             </p>
           )}
 
-          <div>
+          {!isTransfer && (<div>
             <button className="pill-tap" onClick={() => setCategoryOpen((o) => !o)}>
               {category ? categoryLabel(category) : t('category.uncategorized')} ▾
             </button>
@@ -474,9 +558,9 @@ function ScheduleEditor({ rule }: { rule: ScheduledPayment | null }) {
                 }}
               />
             )}
-          </div>
+          </div>)}
 
-          {store.profiles.length > 1 && (
+          {!isTransfer && store.profiles.length > 1 && (
             <div>
               <div className="field-label">{t('transaction.paidBy')}</div>
               <div className="chip-row">
@@ -506,7 +590,7 @@ function ScheduleEditor({ rule }: { rule: ScheduledPayment | null }) {
             />
           </label>
 
-          <label className="field-label">
+          {!isTransfer && (<label className="field-label">
             {t('transaction.location')}
             <input
               className="text-input"
@@ -519,8 +603,8 @@ function ScheduleEditor({ rule }: { rule: ScheduledPayment | null }) {
                 commit({ merchant: v.trim() || null });
               }}
             />
-          </label>
-          {merchantSuggestions.length > 0 && (
+          </label>)}
+          {!isTransfer && merchantSuggestions.length > 0 && (
             <div className="chip-row">
               {merchantSuggestions.map((m) => (
                 <button
@@ -563,12 +647,12 @@ function ScheduleEditor({ rule }: { rule: ScheduledPayment | null }) {
           {rule && confirmingDelete && (
             <div className="merge-conflict">
               <p className="merge-conflict-title">
-                {livePayments.length === 0
+                {liveCount === 0
                   ? t('schedule.confirmDelete', { name: rule.name })
-                  : t('schedule.confirmDeleteWithPayments', { name: rule.name, count: livePayments.length })}
+                  : t('schedule.confirmDeleteWithPayments', { name: rule.name, count: liveCount })}
               </p>
               <p className="merge-conflict-detail">
-                {livePayments.length === 0
+                {liveCount === 0
                   ? t('schedule.nothingLogged')
                   : t('schedule.willBeRemoved', { totals: liveTotals })}
                 {' '}{t('schedule.useStopInstead')}
@@ -592,6 +676,35 @@ function ScheduleEditor({ rule }: { rule: ScheduledPayment | null }) {
               {coming.map((o) => (
                 <OccurrenceRow key={o.date} rule={rule!} occ={o} today={today} />
               ))}
+            </div>
+          </section>
+        )}
+
+        {transferHistory.length > 0 && (
+          <section>
+            <div className="section-label">{t('schedule.logged')}</div>
+            <div className="day-card">
+              {transferHistory.map((tr) =>
+                tr.deletedAt ? (
+                  <div className="tx-row" key={tr.id}>
+                    <div className="tx-main">
+                      <span className="tx-note">{tr.note}</span>
+                      <span className="tx-meta">{formatOccurrenceDate(tr.occurrenceDate ?? '', today)} · {t('schedule.skipped')}</span>
+                    </div>
+                    <button className="chip ghost" onClick={() => store.updateTransfer(tr.id, { deletedAt: null })}>
+                      {t('schedule.markPaid')}
+                    </button>
+                  </div>
+                ) : (
+                  <Link key={tr.id} to={`/transactions/transfers/${tr.id}`} className="tx-row tx-row-tappable">
+                    <div className="tx-main">
+                      <span className="tx-note">{tr.note}</span>
+                      <span className="tx-meta">{formatOccurrenceDate(tr.occurrenceDate ?? '', today)}</span>
+                    </div>
+                    <span className="tx-amt xfer">{formatAmount(tr.fromAmountCents, tr.fromCurrency)}</span>
+                  </Link>
+                ),
+              )}
             </div>
           </section>
         )}

@@ -305,3 +305,50 @@ tried with real speech.
 Not in phase 3: two amounts in one sentence ("500 CAD that arrived as
 1850 BRL") — the transfer screen handles cross-currency after saving.
 
+
+## Built — phase 4, scheduled transfers (2026-12-12, `feat/transfer-export-scheduled`, not released)
+
+A docs/57 rule with a To account is a scheduled transfer. Same rule
+table, same projection, same posting; only what a post writes differs.
+
+- **Migration `2026-12-12-scheduled-transfers.sql`:**
+  `scheduled_payments.to_account_id` (null = ordinary rule), checked: a
+  live transfer rule has a From account and a different To account, and
+  a non-negative amount (`scheduled_payments_transfer_accounts`,
+  `_transfer_amount`). `transfers.schedule_id` + `occurrence_date`, like
+  the same columns on `transactions`. A transfer rule has one currency:
+  both sides use it.
+- **Server:** the new columns are uploadable; a PUT of a transfer with a
+  `schedule_id` is insert-only, exactly like a posted transaction (D215:
+  first post wins, a late duplicate is skipped, never an overwrite).
+- **Posting:** Paid / auto-post write a transfer with the deterministic
+  uuidv5(rule + date) id, unsigned amount on both sides, source
+  `schedule`; Skip writes it soft-deleted. `postedKeys` reads both
+  tables, so a posted transfer closes its occurrence on every screen.
+- **Budgets:** `committedForMonth` skips transfer rules (T-D: transfers
+  never count in budgets).
+- **Deletes and merges:** deleting the rule soft-deletes its transfers;
+  an account merge repoints `to_account_id` too and soft-deletes a live
+  rule whose two sides would become the same account; the "is this
+  account still used" checks (sign-in, pairing) include
+  `to_account_id` (`scheduleTargetRefs`).
+- **Schedule screen:** Expense / Income / Transfer switch
+  (`RecordKindSwitch`), only while the rule has nothing logged (switching
+  later would orphan its history). Transfer shows From / Swap / To
+  (picking the other side's account swaps them) and hides installments,
+  category, location and payer. Logged section lists its transfers;
+  Skipped ones can be marked paid.
+- **Lists:** Schedules shows "From → To" with a neutral amount; an
+  account page's Coming up includes rules where the account is either
+  side, signed for that account; "Paid" on a varying-amount transfer
+  opens the transfer's own screen.
+
+Checked: migration 8/8 on temp copies in a rolled-back transaction;
+api + app typecheck; 396 unit tests (3 new); headless Chromium on a
+temporary local-only dev server, 9/9: new rule as Transfer, Save,
+Paid → one transfer "Cash → Checking" in the list, Schedules row shows
+"Cash → Checking". Not tried: a signed-in device (dev api must restart
+to apply the migration), PowerSync, a phone.
+
+Release: api minor (migration + upload columns), then PowerSync restart
+(new columns in the sync rules' `SELECT *` tables), then app.

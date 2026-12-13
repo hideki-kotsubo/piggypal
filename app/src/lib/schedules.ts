@@ -1,4 +1,4 @@
-import type { ScheduledPayment, Transaction } from './types';
+import type { ScheduledPayment } from './types';
 import { centsPerUnit } from './cents';
 import i18n, { uiLocale } from './i18n';
 
@@ -127,9 +127,11 @@ export function occurrenceKey(scheduleId: string, date: string): string {
 // D209 — every (schedule, date) that already has a transactions row,
 // live OR soft-deleted: a skip is a posted-then-deleted row (D210), and
 // it must keep suppressing its occurrence just like a paid one does.
-export function postedKeys(transactions: Pick<Transaction, 'scheduleId' | 'occurrenceDate'>[]): Set<string> {
+// docs/82 phase 4 — and every transfers row, for scheduled transfers.
+type Posted = { scheduleId?: string | null; occurrenceDate?: string | null };
+export function postedKeys(transactions: Posted[], transfers: Posted[] = []): Set<string> {
   const keys = new Set<string>();
-  for (const t of transactions) {
+  for (const t of [...transactions, ...transfers]) {
     if (t.scheduleId && t.occurrenceDate) keys.add(occurrenceKey(t.scheduleId, t.occurrenceDate));
   }
   return keys;
@@ -185,7 +187,8 @@ export function committedForMonth(
   const monthEnd = fmt(y, m, daysInMonth(y, m));
   const out = new Map<string, number>();
   for (const r of rules) {
-    if (!r.categoryId) continue;
+    // A scheduled transfer is never spending (docs/82 T-D2).
+    if (!r.categoryId || r.toAccountId) continue;
     for (const o of openOccurrences(r, posted, monthStart, monthEnd)) {
       if (o.amountCents >= 0) continue;
       const key = `${r.categoryId}:${r.currency}`;

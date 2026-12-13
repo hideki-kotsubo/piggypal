@@ -57,8 +57,8 @@ export function AccountScreen() {
   // docs/57 — open occurrences of this account's rules: anything overdue
   // first, then what's due in the next 30 days.
   const today = todayLocal();
-  const rules = store.scheduledPayments.filter((r) => r.accountId === account.id && !r.deletedAt && !r.archived && !r.paused);
-  const posted = postedKeys(store.transactions);
+  const rules = store.scheduledPayments.filter((r) => (r.accountId === account.id || r.toAccountId === account.id) && !r.deletedAt && !r.archived && !r.paused);
+  const posted = postedKeys(store.transactions, store.transfers);
   const ruleById = new Map(rules.map((r) => [r.id, r]));
   const due = dueOccurrences(rules, posted, today);
   const upcoming = [...due, ...upcomingOccurrences(rules, posted, today, UPCOMING_DAYS)];
@@ -156,6 +156,13 @@ export function AccountScreen() {
             {upcoming.map((o) => {
               const rule = ruleById.get(o.scheduleId)!;
               const overdue = o.date <= today;
+              // docs/82 phase 4 — a scheduled transfer counts with this
+              // account's sign, like TransferRow: out of From, into To.
+              const cents = rule.toAccountId
+                ? rule.toAccountId === account.id
+                  ? Math.abs(o.amountCents)
+                  : -Math.abs(o.amountCents)
+                : o.amountCents;
               return (
                 <Link key={`${o.scheduleId}:${o.date}`} to={`/schedules/${rule.id}`} className="tx-row tx-row-tappable">
                   <div className="tx-left">
@@ -167,7 +174,7 @@ export function AccountScreen() {
                       </span>
                     </div>
                   </div>
-                  <span className={`tx-amt ${o.amountCents < 0 ? 'out' : 'in'}`}>{formatAmount(o.amountCents, rule.currency)}</span>
+                  <span className={`tx-amt ${cents < 0 ? 'out' : 'in'}`}>{formatAmount(cents, rule.currency)}</span>
                 </Link>
               );
             })}

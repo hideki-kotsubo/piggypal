@@ -97,6 +97,10 @@ export interface ScheduledPayment {
   note: string | null;
   paidByUserId: string;
   kind: 'recurring' | 'installment';
+  // docs/82 phase 4 — set = a scheduled transfer from accountId to here:
+  // amountCents is then never signed, and categoryId/merchant are null.
+  // Posting writes a Transfer instead of a Transaction.
+  toAccountId?: string | null;
   freq: ScheduleFreq;
   intervalCount: number; // every N freq units
   anchorDate: string; // "YYYY-MM-DD", the first occurrence in Flowtab
@@ -140,10 +144,15 @@ export interface Transfer {
   toCurrency: string;
   occurredAt: string; // local "YYYY-MM-DDTHH:MM:SS", like Transaction.occurredAt
   note: string | null;
-  source: 'manual' | 'import';
+  // 'schedule' = posted from a scheduled transfer (docs/82 phase 4).
+  source: 'manual' | 'import' | 'schedule';
   importSourceId: string | null;
   createdByUserId: string;
   privateToProfileId: string | null; // docs/77
+  // docs/82 phase 4 — set only on a posted scheduled transfer, whose id is
+  // then uuidv5(scheduleId + occurrenceDate), like Transaction's (D208).
+  scheduleId?: string | null;
+  occurrenceDate?: string | null;
   deletedAt: string | null;
   updatedAt: string;
 }

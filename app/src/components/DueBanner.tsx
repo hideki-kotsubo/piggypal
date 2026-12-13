@@ -10,7 +10,7 @@ import { dueOccurrences, postedKeys, todayLocal } from '../lib/schedules';
 export function DueBanner() {
   const store = useStore();
   const { t } = useTranslation();
-  const count = dueOccurrences(store.scheduledPayments, postedKeys(store.transactions), todayLocal()).length;
+  const count = dueOccurrences(store.scheduledPayments, postedKeys(store.transactions, store.transfers), todayLocal()).length;
   if (count === 0) return null;
 
   return (
