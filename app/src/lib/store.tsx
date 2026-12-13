@@ -5,7 +5,8 @@ import { connectSync, db } from './db';
 import { clearAuthAccount, getAuthAccount, setKeptData } from './auth';
 import { clearLocalUserId, getDeviceId, getLocalUserId, setLocalUserId } from './identity';
 import { clearPairedPeers } from './peers';
-import { normalizeOccurredAt, nowUtc, setDollarCurrenciesInUse } from './format';
+import { normalizeOccurredAt, nowLocal, nowUtc, setDollarCurrenciesInUse } from './format';
+import { ADJUSTMENT_CATEGORY_ID, ADJUSTMENT_CATEGORY_NAME, adjustmentCents } from './balanceAdjustment';
 import { computeBalances } from './balances';
 import type { AccountRewrite, CategoryRewrite } from './mergeMatch';
 import type { ImportBatch } from './importPlan';
@@ -817,6 +818,9 @@ interface StoreApi extends StoreState {
   // second account to move money to).
   transactionToTransfer: (transactionId: string) => Promise<string | null>;
   transferToTransaction: (transferId: string, direction?: 'expense' | 'income') => Promise<string | null>;
+  // "Update balance": logs the difference between the account's balance in
+  // `currency` and `targetCents`; null when it already matches.
+  adjustBalance: (accountId: string, currency: string, targetCents: number) => Promise<string | null>;
   addScheduledPayment: (rule: ScheduledPayment) => void;
   updateScheduledPayment: (ruleId: string, patch: Partial<ScheduledPayment>) => void;
   // D210 "change this and future" for timing changes on a rule that
@@ -1366,6 +1370,44 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             updatedAt: now,
           });
           await tx.execute('UPDATE transactions SET deleted_at = ?, updated_at = ? WHERE id = ?', [now, now, transactionId]);
+        });
+        return id;
+      },
+
+      async adjustBalance(accountId, currency, targetCents) {
+        const current = computeBalances(activeTx(), state.transactionSplits, accountId, activeTransfers()).find((b) => b.currency === currency)?.cents ?? 0;
+        const cents = adjustmentCents(current, targetCents);
+        if (cents === 0) return null;
+        const id = crypto.randomUUID();
+        const now = nowUtc();
+        const owner = state.accounts.find((a) => a.id === accountId)?.ownerUserId ?? null;
+        await db.writeTransaction(async (tx) => {
+          const existing = await tx.getOptional('SELECT id FROM categories WHERE id = ?', [ADJUSTMENT_CATEGORY_ID]);
+          if (!existing) {
+            await tx.execute(
+              'INSERT INTO categories (id, name, kind, parent_id, archived, updated_at) VALUES (?, ?, ?, NULL, 1, ?)',
+              [ADJUSTMENT_CATEGORY_ID, ADJUSTMENT_CATEGORY_NAME, 'expense', now],
+            );
+          }
+          await insertTransactionRow(tx, {
+            id,
+            accountId,
+            categoryId: ADJUSTMENT_CATEGORY_ID,
+            amountCents: cents,
+            currency,
+            occurredAt: nowLocal(),
+            note: null,
+            merchant: null,
+            source: 'manual',
+            aiRaw: null,
+            deletedAt: null,
+            paidByUserId: owner ?? getLocalUserId(),
+            createdByUserId: getLocalUserId(),
+            scheduleId: null,
+            occurrenceDate: null,
+            privateToProfileId: null,
+            updatedAt: now,
+          });
         });
         return id;
       },

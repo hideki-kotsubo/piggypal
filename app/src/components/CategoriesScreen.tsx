@@ -1,3 +1,4 @@
+import { ADJUSTMENT_CATEGORY_ID } from '../lib/balanceAdjustment';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -87,7 +88,8 @@ export function CategoriesScreen() {
   const [mergeState, setMergeState] = useState<MergeState>({ step: 'off' });
 
   const active = store.categories.filter((c) => !c.archived);
-  const archived = store.categories.filter((c) => c.archived);
+  // The hidden "Balance adjustment" category is never offered back.
+  const archived = store.categories.filter((c) => c.archived && c.id !== ADJUSTMENT_CATEGORY_ID);
   const ofKind = (kind: CategoryKind) => orderedWithChildren(active.filter((c) => c.kind === kind));
   const listed = ofKind(tab);
   const kindById = new Map(store.categories.map((c) => [c.id, c.kind]));

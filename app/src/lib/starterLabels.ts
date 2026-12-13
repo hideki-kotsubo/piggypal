@@ -1,5 +1,6 @@
 import i18n, { LANGUAGES } from './i18n';
 import type { AccountKind } from './types';
+import { ADJUSTMENT_CATEGORY_ID } from './balanceAdjustment';
 
 // docs/73 D266/D267 — starter categories and accounts show in the UI
 // language, while the database keeps the English starter name. A row
@@ -33,6 +34,9 @@ export function starterCategoryNames(id: string): Set<string> {
 }
 
 export function categoryLabel(category: { id: string; name: string }): string {
+  // The hidden "Balance adjustment" category can't be renamed, so it
+  // always shows in the UI language.
+  if (category.id === ADJUSTMENT_CATEGORY_ID) return i18n.t('accounts.adjustmentCategory');
   const key = `seedCategory.${category.id}`;
   return isStarterName(key, category.name) ? i18n.t(key) : category.name;
 }

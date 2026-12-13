@@ -363,7 +363,15 @@
     "due": "Due",
     "noTransactions": "No transactions on this account yet.",
     "splitLeg": "Split · {{total}} total",
-    "editing": "Editing account"
+    "editing": "Editing account",
+    "updateBalance": "Update balance",
+    "updateBalanceHint": "Type the balance your bank shows. Flowtab logs the difference as a balance adjustment.",
+    "balanceNow": "In Flowtab now: {{amount}}",
+    "realBalance": "Real balance",
+    "alreadyMatches": "Already matches. Nothing to log.",
+    "adjustmentWillLog": "Logs an adjustment of {{amount}}.",
+    "logAdjustment": "Log adjustment",
+    "adjustmentCategory": "Balance adjustment"
   },
   "picker": {
     "more": "+ {{count}} more"

@@ -1,3 +1,4 @@
+import { isAdjustment } from './balanceAdjustment';
 // docs/07 keeps the trend chart to one currency. There's no "primary
 // currency" setting yet (docs/10), and hardcoding CAD left the chart flat
 // at zero for anyone spending in reais or pesos. Until the setting exists:
@@ -10,7 +11,7 @@ export function trendCurrency(
 ): string {
   const seen = new Map<string, { count: number; total: number }>();
   for (const tx of transactions) {
-    if (tx.deletedAt || tx.amountCents >= 0 || tx.occurredAt.slice(0, 10) < fromDate) continue;
+    if (tx.deletedAt || tx.amountCents >= 0 || tx.occurredAt.slice(0, 10) < fromDate || isAdjustment(tx)) continue;
     const s = seen.get(tx.currency) ?? { count: 0, total: 0 };
     s.count += 1;
     s.total += -tx.amountCents;

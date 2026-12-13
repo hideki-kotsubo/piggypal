@@ -11,6 +11,10 @@ import { TransferRow } from './TransferRow';
 import { accountShares } from '../lib/filterTransactions';
 import { dueOccurrences, postedKeys, todayLocal, upcomingOccurrences } from '../lib/schedules';
 import { AccountForm } from './AccountForm';
+import { AmountKeypad } from './AmountKeypad';
+import { appendDigit, dropDigit } from '../lib/cents';
+import { adjustmentCents } from '../lib/balanceAdjustment';
+import type { Account } from '../lib/types';
 import { BottomSheet } from './BottomSheet';
 import { PrivateMark } from './PrivateMark';
 
@@ -27,6 +31,7 @@ export function AccountScreen() {
   const { t } = useTranslation();
   const peers = useHouseholdPeers();
   const [editing, setEditing] = useState(false);
+  const [updatingBalance, setUpdatingBalance] = useState(false);
   const account = store.accounts.find((a) => a.id === id);
 
   if (!account) {
@@ -102,6 +107,11 @@ export function AccountScreen() {
               </span>
             ))}
           </div>
+        )}
+        {!account.archived && (
+          <button type="button" className="chip update-balance-chip" onClick={() => setUpdatingBalance(true)}>
+            {t('accounts.updateBalance')}
+          </button>
         )}
         {account.archived && (
           <div className="account-hero-archived">
@@ -229,11 +239,104 @@ export function AccountScreen() {
         </div>
       )}
 
+      {updatingBalance && (
+        <UpdateBalanceSheet account={account} balances={balances} onClose={() => setUpdatingBalance(false)} />
+      )}
       {editing && (
         <BottomSheet title={accountLabel(account)} eyebrow={t('accounts.editing')} onClose={() => setEditing(false)}>
           <AccountForm account={account} onDone={() => setEditing(false)} />
         </BottomSheet>
       )}
     </main>
+  );
+}
+
+// "Update balance" (2026-12-12): type the balance the bank shows; the
+// difference is logged as a "Balance adjustment" record (lib/balanceAdjustment).
+// The keypad starts empty, signed like the current balance, so a card that
+// is owed starts negative; the last key flips the sign.
+function UpdateBalanceSheet({
+  account,
+  balances,
+  onClose,
+}: {
+  account: Account;
+  balances: { currency: string; cents: number }[];
+  onClose: () => void;
+}) {
+  const store = useStore();
+  const { t } = useTranslation();
+  const currencies = balances.length > 0 ? balances.map((b) => b.currency) : [store.defaultCurrencyFor(account.id)];
+  const [currency, setCurrency] = useState(currencies[0]);
+  const current = balances.find((b) => b.currency === currency)?.cents ?? 0;
+  const [abs, setAbs] = useState(0);
+  const [negative, setNegative] = useState(current < 0);
+  const [typed, setTyped] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const target = negative ? -abs : abs;
+  const diff = adjustmentCents(current, target);
+
+  function pickCurrency(c: string) {
+    setCurrency(c);
+    setAbs(0);
+    setTyped(false);
+    setNegative((balances.find((b) => b.currency === c)?.cents ?? 0) < 0);
+  }
+
+  async function save() {
+    if (!typed || diff === 0 || saving) return;
+    setSaving(true);
+    try {
+      await store.adjustBalance(account.id, currency, target);
+      onClose();
+    } catch (err) {
+      console.error('flowtab: balance adjustment failed', err);
+      setSaving(false);
+    }
+  }
+
+  return (
+    <BottomSheet title={t('accounts.updateBalance')} eyebrow={accountLabel(account)} onClose={onClose}>
+      <div className="account-form update-balance">
+        <p className="field-hint">{t('accounts.updateBalanceHint')}</p>
+        {currencies.length > 1 && (
+          <div className="chip-row">
+            {currencies.map((c) => (
+              <button key={c} type="button" className={`chip ${c === currency ? 'picked' : ''}`} onClick={() => pickCurrency(c)}>
+                {c}
+              </button>
+            ))}
+          </div>
+        )}
+        <p className="field-hint">{t('accounts.balanceNow', { amount: formatAmount(current, currency) })}</p>
+        <div className="field-label">{t('accounts.realBalance')}</div>
+        <AmountKeypad
+          amountCents={target}
+          currency={currency}
+          direction={negative ? 'expense' : 'income'}
+          onDigit={(d) => {
+            setAbs(appendDigit(abs, d, currency));
+            setTyped(true);
+          }}
+          onBackspace={() => setAbs(dropDigit(abs, currency))}
+          onToggleDirection={() => {
+            setNegative((n) => !n);
+            setTyped(true);
+          }}
+        />
+        {typed && (
+          <p className={`field-hint ${diff === 0 ? '' : 'update-balance-diff'}`}>
+            {diff === 0
+              ? t('accounts.alreadyMatches')
+              : t('accounts.adjustmentWillLog', { amount: formatAmount(diff, currency) })}
+          </p>
+        )}
+        <div className="form-actions">
+          <button type="button" className="save-btn" disabled={!typed || diff === 0 || saving} onClick={() => void save()}>
+            {t('accounts.logAdjustment')}
+          </button>
+        </div>
+      </div>
+    </BottomSheet>
   );
 }

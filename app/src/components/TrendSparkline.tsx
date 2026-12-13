@@ -1,3 +1,4 @@
+import { isAdjustment } from '../lib/balanceAdjustment';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '../lib/store';
 import { formatAmount } from '../lib/format';
@@ -27,7 +28,7 @@ export function TrendSparkline() {
   const currency = trendCurrency(store.transactions, days[0]);
   const spendByDay = new Map<string, number>();
   for (const tx of store.transactions) {
-    if (tx.deletedAt || tx.currency !== currency || tx.amountCents >= 0) continue;
+    if (tx.deletedAt || tx.currency !== currency || tx.amountCents >= 0 || isAdjustment(tx)) continue;
     // occurredAt now carries a time too — group by its date portion only.
     const day = tx.occurredAt.slice(0, 10);
     spendByDay.set(day, (spendByDay.get(day) ?? 0) + -tx.amountCents);
