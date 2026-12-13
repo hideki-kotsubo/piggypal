@@ -95,6 +95,7 @@ const scheduled_payments = new Table({
   paused: column.integer,
   archived: column.integer,
   deleted_at: column.text, // docs/57 D217
+  to_account_id: column.text, // docs/82 phase 4 — set = a scheduled transfer
   updated_at: column.text,
 });
 
@@ -129,10 +130,12 @@ const transfers = new Table(
     import_source_id: column.text,
     created_by_user_id: column.text,
     private_to_profile_id: column.text,
+    schedule_id: column.text, // docs/82 phase 4 — a posted scheduled transfer
+    occurrence_date: column.text,
     deleted_at: column.text,
     updated_at: column.text,
   },
-  { indexes: { by_from: ['from_account_id'], by_to: ['to_account_id'] } },
+  { indexes: { by_from: ['from_account_id'], by_to: ['to_account_id'], by_schedule: ['schedule_id'] } },
 );
 
 const budgets = new Table(

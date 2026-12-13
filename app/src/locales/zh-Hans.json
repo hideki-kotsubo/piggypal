@@ -552,6 +552,7 @@
     "errName": "请输入名称。",
     "errAmount": "请输入金额。",
     "errAccount": "请选择账户。",
+    "errToAccount": "转出和转入必须是不同的账户。",
     "errFirstDate": "请选择首次付款日期。",
     "errInstallments": "分期至少需要2期。",
     "errStartIndex": "这里的第一期不能晚于第{{count}}期。",

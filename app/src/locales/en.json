@@ -584,6 +584,7 @@
     "errName": "Give it a name.",
     "errAmount": "Enter an amount.",
     "errAccount": "Pick an account.",
+    "errToAccount": "From and To must be different accounts.",
     "errFirstDate": "Pick the first payment date.",
     "errInstallments": "An installment plan needs 2 or more installments.",
     "errStartIndex": "The first one here can't be past #{{count}}.",

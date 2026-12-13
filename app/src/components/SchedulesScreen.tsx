@@ -30,6 +30,13 @@ function perOccurrenceLabel(rule: ScheduledPayment): string {
   return `${rule.amountMode === 'estimated' ? '~' : ''}${formatAmount(rule.amountCents, rule.currency)}`;
 }
 
+// docs/82 phase 4 — a transfer rule's amounts are neutral, like a
+// transfer row's (never in or out of the household as a whole).
+function amountClass(rule: ScheduledPayment, cents: number): string {
+  if (rule.toAccountId) return 'xfer';
+  return cents < 0 ? 'out' : 'in';
+}
+
 // docs/57 D212 — one open occurrence with its two actions. Shared by this
 // screen's Due/Upcoming sections and ScheduleScreen's "Coming up" list.
 // "Paid" on an estimated-amount rule opens the posted transaction right
@@ -45,7 +52,7 @@ export function OccurrenceRow({ rule, occ, today }: { rule: ScheduledPayment; oc
     setBusy(true);
     try {
       const id = await store.postOccurrence(rule, occ, { skip });
-      if (!skip && rule.amountMode === 'estimated') navigate(`/transactions/${id}`);
+      if (!skip && rule.amountMode === 'estimated') navigate(rule.toAccountId ? `/transactions/transfers/${id}` : `/transactions/${id}`);
     } catch (err) {
       console.error('flowtab: posting occurrence failed', err);
       setBusy(false);
@@ -62,9 +69,9 @@ export function OccurrenceRow({ rule, occ, today }: { rule: ScheduledPayment; oc
         </span>
       </div>
       <div className="schedule-occ-right">
-        <span className={`tx-amt ${occ.amountCents < 0 ? 'out' : 'in'}`}>
+        <span className={`tx-amt ${amountClass(rule, occ.amountCents)}`}>
           {rule.amountMode === 'estimated' ? '~' : ''}
-          {formatAmount(occ.amountCents, rule.currency)}
+          {formatAmount(rule.toAccountId ? Math.abs(occ.amountCents) : occ.amountCents, rule.currency)}
         </span>
         <div className="chip-row schedule-occ-actions">
           <button className="chip ghost" disabled={busy} onClick={() => void post(true)}>
@@ -85,7 +92,7 @@ export function SchedulesScreen() {
   const { t } = useTranslation();
   const [archivedOpen, setArchivedOpen] = useState(false);
   const today = todayLocal();
-  const posted = postedKeys(store.transactions);
+  const posted = postedKeys(store.transactions, store.transfers);
   const byId = new Map(store.scheduledPayments.map((r) => [r.id, r]));
 
   const due = dueOccurrences(store.scheduledPayments, posted, today);
@@ -100,6 +107,7 @@ export function SchedulesScreen() {
   function renderRule(rule: ScheduledPayment) {
     const next = nextOpenOccurrence(rule, posted, today);
     const account = store.accounts.find((a) => a.id === rule.accountId);
+    const toAccount = rule.toAccountId ? store.accounts.find((a) => a.id === rule.toAccountId) : undefined;
     const left = remainingCount(rule);
     const meta = [
       describeCadence(rule),
@@ -114,7 +122,7 @@ export function SchedulesScreen() {
         ? t('schedules.left', { left: rule.occurrenceCount! - next.number + 1, total: rule.occurrenceCount })
         : null,
       rule.autoPost ? t('schedules.auto') : null,
-      account ? accountLabel(account) : null,
+      account && toAccount ? `${accountLabel(account)} → ${accountLabel(toAccount)}` : account ? accountLabel(account) : null,
     ].filter(Boolean);
     return (
       <NavLink key={rule.id} to={`/schedules/${rule.id}`} className="tx-row tx-row-tappable">
@@ -122,7 +130,7 @@ export function SchedulesScreen() {
           <span className="tx-note">{rule.name}</span>
           <span className="tx-meta">{meta.join(' · ')}</span>
         </div>
-        <span className={`tx-amt ${rule.amountCents < 0 ? 'out' : 'in'}`}>{perOccurrenceLabel(rule)}</span>
+        <span className={`tx-amt ${amountClass(rule, rule.amountCents)}`}>{perOccurrenceLabel(rule)}</span>
       </NavLink>
     );
   }

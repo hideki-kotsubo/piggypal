@@ -69,6 +69,7 @@ const TABLE_COLUMNS: Record<string, readonly string[]> = {
     'paused',
     'archived',
     'deleted_at', // docs/57 D217
+    'to_account_id', // docs/82 phase 4 — set = a scheduled transfer
   ],
   // docs/50 — the per-account amount breakdown when a transaction is split
   // across 2+ accounts (that transaction's own account_id is then NULL).
@@ -93,6 +94,9 @@ const TABLE_COLUMNS: Record<string, readonly string[]> = {
     'created_by_user_id',
     'private_to_profile_id',
     'deleted_at',
+    // docs/82 phase 4 — a posted scheduled transfer, like transactions'.
+    'schedule_id',
+    'occurrence_date',
   ],
   budgets: ['category_id', 'month', 'currency', 'amount_cents'],
   category_keywords: ['category_id', 'keyword', 'hits'],
@@ -438,7 +442,7 @@ syncRouter.post('/upload', requireAccessToken, async (req: AuthedRequest, res) =
         // re-uploaded) — falls through to the generic upsert below.
       }
 
-      if (op.op === 'PUT' && op.table === 'transactions' && op.data?.schedule_id) {
+      if (op.op === 'PUT' && (op.table === 'transactions' || op.table === 'transfers') && op.data?.schedule_id) {
         // docs/57 D208 — a posted scheduled-payment occurrence has a
         // deterministic id (uuidv5 of schedule_id + occurrence_date), so a
         // PUT for an id that already exists means a second device posted
@@ -450,13 +454,21 @@ syncRouter.post('/upload', requireAccessToken, async (req: AuthedRequest, res) =
         // winning row on its next download.
         const values = columns.map((c) => coerce(c, op.data?.[c]));
         const placeholders = columns.map((_, i) => `$${i + 3}`).join(', ');
-        await client.query(
-          `INSERT INTO transactions (id, user_id, ${columns.join(', ')})
-           VALUES ($1, $2, ${placeholders})
-           ON CONFLICT (id) DO NOTHING`,
-          [op.id, userId, ...values],
+        // docs/82 phase 4 — scheduled transfers post the same way. The
+        // table name comes from this fixed pair, never from the payload.
+        const table = op.table === 'transfers' ? 'transfers' : 'transactions';
+        const r = await refGuarded(client, () =>
+          client.query(
+            `INSERT INTO ${table} (id, user_id, ${columns.join(', ')})
+             VALUES ($1, $2, ${placeholders})
+             ON CONFLICT (id) DO NOTHING`,
+            [op.id, userId, ...values],
+          ),
         );
-        result.applied.push(op.id);
+        if (r === null) {
+          console.warn(`sync upload: skipped ${op.op} ${op.table} ${op.id}, missing reference`);
+          result.skipped.push({ table: op.table, id: op.id, reason: 'missing-reference' });
+        } else result.applied.push(op.id);
         continue;
       }
 

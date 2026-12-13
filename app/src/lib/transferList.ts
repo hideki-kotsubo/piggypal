@@ -1,4 +1,4 @@
-import type { Transaction, Transfer } from './types';
+import type { ScheduledPayment, Transaction, Transfer } from './types';
 import type { TransactionFilters } from './filterTransactions';
 
 // docs/82 T-D14 — transfers in the lists. Pure, like filterTransactions.ts.
@@ -78,4 +78,10 @@ export function entryTotals(
 // transfer is not "untouched" and must not be dropped.
 export function transferAccountRefs(transfers: Transfer[]): { accountId: string }[] {
   return transfers.flatMap((tr) => [{ accountId: tr.fromAccountId }, { accountId: tr.toAccountId }]);
+}
+
+// docs/82 phase 4 — a scheduled transfer's destination counts as use too
+// (its From side is the rule's accountId, already counted).
+export function scheduleTargetRefs(rules: Pick<ScheduledPayment, 'toAccountId'>[]): { accountId: string }[] {
+  return rules.flatMap((r) => (r.toAccountId ? [{ accountId: r.toAccountId }] : []));
 }

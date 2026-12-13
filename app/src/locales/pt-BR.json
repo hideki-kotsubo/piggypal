@@ -610,6 +610,7 @@
     "errName": "Dê um nome.",
     "errAmount": "Digite um valor.",
     "errAccount": "Escolha uma conta.",
+    "errToAccount": "De e Para precisam ser contas diferentes.",
     "errFirstDate": "Escolha a data do primeiro pagamento.",
     "errInstallments": "Um parcelamento precisa de 2 ou mais parcelas.",
     "errStartIndex": "A primeira aqui não pode passar da nº {{count}}.",

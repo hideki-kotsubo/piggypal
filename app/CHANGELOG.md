@@ -16,6 +16,14 @@ How to write an entry (docs/59):
   and Play Store release notes.
 -->
 
+## Unreleased
+
+- **Schedule a transfer.** A scheduled payment can now be a transfer
+  between your accounts, like the monthly card payment from your bank
+  account. Pick **Transfer** on a new schedule, then From and To. Each
+  payment you mark as paid, or that's logged automatically, becomes a
+  transfer, and the account pages show what's coming in and out.
+
 ## 0.18.0 — 2026-12-10
 
 - **Type or say a transfer.** "Moved 500 from Scotia to Neo",

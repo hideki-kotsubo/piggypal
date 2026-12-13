@@ -6,7 +6,7 @@ import type { AnswerSession, OfferSession, PairedChannel } from '../lib/pairing'
 import { computeSas, joinRelayAsAnswerer, startRelayOffer } from '../lib/relayClient';
 import { getLocalUserId } from '../lib/identity';
 import { isUntouchedSeedAccount, referencedAccountIds } from '../lib/seed';
-import { transferAccountRefs } from '../lib/transferList';
+import { scheduleTargetRefs, transferAccountRefs } from '../lib/transferList';
 import { usePairedPeers } from '../lib/peers';
 import { effectiveDeviceLabel } from '../lib/settings';
 import { useStore } from '../lib/store';
@@ -168,7 +168,7 @@ export function PairingScreen() {
       // starter accounts — applyPeerDataset discards them on this side
       // anyway, and sending them would plant duplicate Cash/Checking on
       // the canonical device.
-      const referenced = referencedAccountIds([...store.transactions, ...store.scheduledPayments], [...store.transactionSplits, ...transferAccountRefs(store.transfers)]);
+      const referenced = referencedAccountIds([...store.transactions, ...store.scheduledPayments], [...store.transactionSplits, ...transferAccountRefs(store.transfers), ...scheduleTargetRefs(store.scheduledPayments)]);
       const accounts = adoptPeerIdentity
         ? store.accounts.filter((a) => !isUntouchedSeedAccount(a, referenced))
         : store.accounts;
@@ -245,7 +245,7 @@ export function PairingScreen() {
         // fresh device with no prior data skips this sheet entirely."
         // Untouched starter accounts (seed.ts) don't count — a fresh
         // install still has nothing worth asking about.
-        const referenced = referencedAccountIds([...store.transactions, ...store.scheduledPayments], [...store.transactionSplits, ...transferAccountRefs(store.transfers)]);
+        const referenced = referencedAccountIds([...store.transactions, ...store.scheduledPayments], [...store.transactionSplits, ...transferAccountRefs(store.transfers), ...scheduleTargetRefs(store.scheduledPayments)]);
         const existingAccounts = store.accounts.filter((a) => !isUntouchedSeedAccount(a, referenced)).length;
         const existingTransactions = store.transactions.length;
         if (existingAccounts > 0 || existingTransactions > 0) {

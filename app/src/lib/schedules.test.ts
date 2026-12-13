@@ -7,6 +7,7 @@ import {
   nextOpenOccurrence,
   occurrenceNote,
   occurrenceTransactionId,
+  openOccurrences,
   postedKeys,
   projectOccurrences,
   splitStartIndex,
@@ -162,6 +163,25 @@ describe('committedForMonth (D213)', () => {
     const posted = postedKeys([{ scheduleId: 'r-2', occurrenceDate: '2026-10-02' }]);
     const m = committedForMonth([rent, brl, salary], posted, '2026-10-01');
     expect(Object.fromEntries(m)).toEqual({ 'cat-housing:CAD': 200000, 'cat-housing:BRL': 60000 }); // 5 Fridays, 1 posted
+  });
+});
+
+describe('scheduled transfers (docs/82 phase 4)', () => {
+  const card = rule({ id: 'r-9', name: 'Card payment', toAccountId: 'a-2', categoryId: null, amountCents: 50000 });
+
+  it('counts a posted transfer as posting its occurrence', () => {
+    const posted = postedKeys([], [{ scheduleId: 'r-9', occurrenceDate: '2026-10-01' }]);
+    expect(openOccurrences(card, posted, '2026-10-01', '2026-11-30').map((o) => o.date)).toEqual(['2026-11-01']);
+  });
+
+  it('suppresses an occurrence posted as a transaction or as a transfer alike', () => {
+    const posted = postedKeys([{ scheduleId: 'r-1', occurrenceDate: '2026-10-01' }], [{ scheduleId: 'r-9', occurrenceDate: '2026-10-01' }]);
+    expect(posted.size).toBe(2);
+  });
+
+  it('never counts a transfer rule toward a budget, even with a category left over', () => {
+    const odd = { ...card, categoryId: 'cat-housing', amountCents: -50000 };
+    expect(committedForMonth([card, odd], new Set(), '2026-10-01').size).toBe(0);
   });
 });
 

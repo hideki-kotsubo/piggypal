@@ -111,7 +111,18 @@ create table scheduled_payments (
   deleted_at        timestamptz,                -- docs/57 D217 — soft delete, like transactions
   created_at        timestamptz not null default now(),
   updated_at        timestamptz not null default now(),
-  foreign key (user_id, category_id) references categories (user_id, id)
+  to_account_id     uuid references accounts(id),  -- docs/82 phase 4: set = a scheduled
+                                                -- transfer from account_id to here (no
+                                                -- category/merchant, amount never signed);
+                                                -- posting writes a transfers row
+  foreign key (user_id, category_id) references categories (user_id, id),
+  -- A deleted rule is exempt, so an account merge can retire a rule whose
+  -- two sides became one account.
+  constraint scheduled_payments_transfer_accounts check (
+    to_account_id is null
+    or (account_id is not null and (deleted_at is not null or to_account_id <> account_id))
+  ),
+  constraint scheduled_payments_transfer_amount check (to_account_id is null or amount_cents >= 0)
 );
 
 create table transactions (
@@ -210,6 +221,8 @@ create table transfers (
   import_source_id       text,
   created_by_user_id     uuid not null,
   private_to_profile_id  uuid,
+  schedule_id            uuid references scheduled_payments(id),  -- docs/82 phase 4: a posted scheduled
+  occurrence_date        date,                    -- transfer; id = uuidv5(schedule_id + date), docs/57 D208
   deleted_at             timestamptz,
   created_at             timestamptz not null default now(),
   updated_at             timestamptz not null default now(),
@@ -314,6 +327,8 @@ create index on transfers (user_id, occurred_at desc);
 create index on transfers (from_account_id);
 create index on transfers (to_account_id);
 create index on transfers (private_to_profile_id) where private_to_profile_id is not null;
+create index on transfers (schedule_id) where schedule_id is not null;
+create index on scheduled_payments (to_account_id) where to_account_id is not null;
 create index on budgets      (user_id, month);
 create index on scheduled_payments (user_id);
 create index on transactions (schedule_id) where schedule_id is not null;
@@ -466,4 +481,5 @@ insert into schema_migrations (filename) values
   ('2026-10-26-private-records.sql'),
   ('2026-10-27-pin-recovery.sql'),
   ('2026-11-10-account-owner.sql'),
-  ('2026-12-10-transfers.sql');
+  ('2026-12-10-transfers.sql'),
+  ('2026-12-12-scheduled-transfers.sql');

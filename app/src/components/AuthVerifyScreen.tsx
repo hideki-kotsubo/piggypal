@@ -6,7 +6,7 @@ import { connectSync, db } from '../lib/db';
 import { formatDateTime, nowUtc } from '../lib/format';
 import { getLocalUserId } from '../lib/identity';
 import { isUntouchedSeedAccount, referencedAccountIds } from '../lib/seed';
-import { transferAccountRefs } from '../lib/transferList';
+import { scheduleTargetRefs, transferAccountRefs } from '../lib/transferList';
 import {
   claimDeviceLink,
   ensureSessionProfile,
@@ -191,7 +191,7 @@ export function AuthVerifyScreen() {
         );
         // docs/57 — a schedule's account counts as used, same as a transaction's.
         const txRefs = await db.getAll<{ accountId: string | null }>(
-          'SELECT account_id AS accountId FROM transactions UNION ALL SELECT account_id AS accountId FROM scheduled_payments',
+          'SELECT account_id AS accountId FROM transactions UNION ALL SELECT account_id AS accountId FROM scheduled_payments UNION ALL SELECT to_account_id AS accountId FROM scheduled_payments WHERE to_account_id IS NOT NULL',
         );
         // docs/82 — an account used only in transfers counts as used too.
             const splitRefs = await db.getAll<{ accountId: string }>(
@@ -301,7 +301,7 @@ export function AuthVerifyScreen() {
       // device would be left with none).
       const localOwn = store.accounts.filter((a) => a.ownerUserId === getLocalUserId());
       const serverOwn = picked.kind === 'existing' ? snapshot.accounts.filter((a) => a.ownerUserId === picked.profile.id) : [];
-      const referenced = referencedAccountIds([...store.transactions, ...store.scheduledPayments], [...store.transactionSplits, ...transferAccountRefs(store.transfers)]);
+      const referenced = referencedAccountIds([...store.transactions, ...store.scheduledPayments], [...store.transactionSplits, ...transferAccountRefs(store.transfers), ...scheduleTargetRefs(store.scheduledPayments)]);
       const discardAccountIds =
         serverOwn.length > 0 ? localOwn.filter((a) => isUntouchedSeedAccount(a, referenced)).map((a) => a.id) : [];
       const accountMatch =

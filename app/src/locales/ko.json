@@ -552,6 +552,7 @@
     "errName": "이름을 입력하세요.",
     "errAmount": "금액을 입력하세요.",
     "errAccount": "계좌를 선택하세요.",
+    "errToAccount": "보내는 계좌와 받는 계좌는 달라야 합니다.",
     "errFirstDate": "첫 결제일을 선택하세요.",
     "errInstallments": "할부는 2회 이상이어야 합니다.",
     "errStartIndex": "여기서의 첫 회차는 {{count}}회차를 넘을 수 없습니다.",

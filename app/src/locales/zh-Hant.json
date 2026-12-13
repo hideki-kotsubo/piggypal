@@ -552,6 +552,7 @@
     "errName": "請輸入名稱。",
     "errAmount": "請輸入金額。",
     "errAccount": "請選擇帳戶。",
+    "errToAccount": "轉出和轉入必須是不同的帳戶。",
     "errFirstDate": "請選擇首次付款日期。",
     "errInstallments": "分期至少需要2期。",
     "errStartIndex": "這裡的第一期不能晚於第{{count}}期。",

@@ -552,6 +552,7 @@
     "errName": "名前を付けてください。",
     "errAmount": "金額を入力してください。",
     "errAccount": "口座を選んでください。",
+    "errToAccount": "振替元と振替先は別の口座にしてください。",
     "errFirstDate": "初回の支払日を選んでください。",
     "errInstallments": "分割払いは2回以上にしてください。",
     "errStartIndex": "ここでの初回は{{count}}回目より後にはできません。",

@@ -611,6 +611,7 @@
     "errName": "Donnez-lui un nom.",
     "errAmount": "Saisissez un montant.",
     "errAccount": "Choisissez un compte.",
+    "errToAccount": "De et Vers doivent être des comptes différents.",
     "errFirstDate": "Choisissez la date du premier paiement.",
     "errInstallments": "Un paiement en plusieurs fois nécessite au moins 2 versements.",
     "errStartIndex": "Le premier ici ne peut pas dépasser le no {{count}}.",

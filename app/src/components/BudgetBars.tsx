@@ -30,7 +30,7 @@ export function BudgetBars() {
 
   // docs/57 D213 — open scheduled payments still to come this month,
   // shown as their own segment after "spent", never merged into it.
-  const committedByKey = committedForMonth(store.scheduledPayments, postedKeys(store.transactions), monthStart);
+  const committedByKey = committedForMonth(store.scheduledPayments, postedKeys(store.transactions, store.transfers), monthStart);
 
   const rows = store.budgets
     .filter((b) => b.month === monthStart)

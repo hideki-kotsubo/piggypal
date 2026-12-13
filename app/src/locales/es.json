@@ -610,6 +610,7 @@
     "errName": "Ponle un nombre.",
     "errAmount": "Escribe un monto.",
     "errAccount": "Elige una cuenta.",
+    "errToAccount": "De y A deben ser cuentas distintas.",
     "errFirstDate": "Elige la fecha del primer pago.",
     "errInstallments": "Un plan a meses necesita 2 o más pagos.",
     "errStartIndex": "El primero aquí no puede pasar del n.º {{count}}.",
