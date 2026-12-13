@@ -336,7 +336,15 @@
     "due": "到期",
     "noTransactions": "此账户还没有记录。",
     "splitLeg": "拆分 · 共 {{total}}",
-    "editing": "正在编辑账户"
+    "editing": "正在编辑账户",
+    "updateBalance": "更新余额",
+    "updateBalanceHint": "输入银行显示的余额。差额会记为一笔余额调整。",
+    "balanceNow": "Flowtab 当前余额：{{amount}}",
+    "realBalance": "实际余额",
+    "alreadyMatches": "余额已一致，无需记录。",
+    "adjustmentWillLog": "将记录 {{amount}} 的调整。",
+    "logAdjustment": "记录调整",
+    "adjustmentCategory": "余额调整"
   },
   "picker": {
     "more": "+ 另外{{count}}个"

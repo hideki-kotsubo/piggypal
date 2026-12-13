@@ -336,7 +336,15 @@
     "due": "到期",
     "noTransactions": "此帳戶還沒有記錄。",
     "splitLeg": "拆分 · 共 {{total}}",
-    "editing": "正在編輯帳戶"
+    "editing": "正在編輯帳戶",
+    "updateBalance": "更新餘額",
+    "updateBalanceHint": "輸入銀行顯示的餘額。差額會記為一筆餘額調整。",
+    "balanceNow": "Flowtab 目前餘額：{{amount}}",
+    "realBalance": "實際餘額",
+    "alreadyMatches": "餘額已一致，無需記錄。",
+    "adjustmentWillLog": "將記錄 {{amount}} 的調整。",
+    "logAdjustment": "記錄調整",
+    "adjustmentCategory": "餘額調整"
   },
   "picker": {
     "more": "+ 另外{{count}}個"

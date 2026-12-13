@@ -336,7 +336,15 @@
     "due": "期日",
     "noTransactions": "この口座の記録はまだありません。",
     "splitLeg": "分割 · 合計 {{total}}",
-    "editing": "口座を編集中"
+    "editing": "口座を編集中",
+    "updateBalance": "残高を更新",
+    "updateBalanceHint": "銀行に表示されている残高を入力してください。差額は残高調整として記録されます。",
+    "balanceNow": "Flowtab上の残高：{{amount}}",
+    "realBalance": "実際の残高",
+    "alreadyMatches": "残高は一致しています。記録するものはありません。",
+    "adjustmentWillLog": "{{amount}} の調整を記録します。",
+    "logAdjustment": "調整を記録",
+    "adjustmentCategory": "残高調整"
   },
   "picker": {
     "more": "＋ ほか{{count}}件"

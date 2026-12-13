@@ -2575,6 +2575,13 @@
   font-size: 0.85rem;
   color: var(--ink-faint);
 }
+.update-balance-chip {
+  margin-top: 0.7rem;
+}
+.update-balance-diff {
+  color: var(--ink);
+  font-weight: 600;
+}
 .account-hero-archived {
   display: flex;
   align-items: center;

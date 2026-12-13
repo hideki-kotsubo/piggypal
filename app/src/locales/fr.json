@@ -385,7 +385,15 @@
     "due": "Échu",
     "noTransactions": "Aucune opération sur ce compte pour l’instant.",
     "splitLeg": "Partagé · total {{total}}",
-    "editing": "Modification du compte"
+    "editing": "Modification du compte",
+    "updateBalance": "Mettre à jour le solde",
+    "updateBalanceHint": "Saisissez le solde affiché par votre banque. Flowtab enregistre la différence comme un ajustement de solde.",
+    "balanceNow": "Dans Flowtab : {{amount}}",
+    "realBalance": "Solde réel",
+    "alreadyMatches": "Le solde correspond déjà. Rien à enregistrer.",
+    "adjustmentWillLog": "Enregistre un ajustement de {{amount}}.",
+    "logAdjustment": "Enregistrer l'ajustement",
+    "adjustmentCategory": "Ajustement de solde"
   },
   "picker": {
     "more": "+ {{count}} de plus"

@@ -336,7 +336,15 @@
     "due": "기한",
     "noTransactions": "이 계좌에 아직 내역이 없습니다.",
     "splitLeg": "분할 · 총 {{total}}",
-    "editing": "계좌 편집 중"
+    "editing": "계좌 편집 중",
+    "updateBalance": "잔액 업데이트",
+    "updateBalanceHint": "은행에 표시된 잔액을 입력하세요. 차액은 잔액 조정으로 기록됩니다.",
+    "balanceNow": "현재 Flowtab 잔액: {{amount}}",
+    "realBalance": "실제 잔액",
+    "alreadyMatches": "이미 일치합니다. 기록할 내용이 없습니다.",
+    "adjustmentWillLog": "{{amount}} 조정을 기록합니다.",
+    "logAdjustment": "조정 기록",
+    "adjustmentCategory": "잔액 조정"
   },
   "picker": {
     "more": "+ {{count}}개 더 보기"

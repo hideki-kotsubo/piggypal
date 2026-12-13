@@ -384,7 +384,15 @@
     "due": "Vencido",
     "noTransactions": "Nenhum lançamento nesta conta ainda.",
     "splitLeg": "Dividido · total {{total}}",
-    "editing": "Editando conta"
+    "editing": "Editando conta",
+    "updateBalance": "Atualizar saldo",
+    "updateBalanceHint": "Digite o saldo que o banco mostra. O Flowtab registra a diferença como um ajuste de saldo.",
+    "balanceNow": "No Flowtab agora: {{amount}}",
+    "realBalance": "Saldo real",
+    "alreadyMatches": "Já confere. Nada a registrar.",
+    "adjustmentWillLog": "Registra um ajuste de {{amount}}.",
+    "logAdjustment": "Registrar ajuste",
+    "adjustmentCategory": "Ajuste de saldo"
   },
   "picker": {
     "more": "+ {{count}} mais"

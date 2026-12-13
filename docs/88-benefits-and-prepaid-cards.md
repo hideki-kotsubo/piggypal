@@ -100,3 +100,37 @@ pay in kind. Insurance (docs/86) is a discount on a price. So:
   (vale-refeição, VR, Compass, Bilhete Único) and starter account
   suggestions per region.
 - Expiring balances (some benefit wallets reset): out of scope.
+
+## Built — BEN-D7 "Update balance" (2026-12-12, `feat/update-balance`)
+
+Confirmed by the user 2026-12-12: the difference is logged as an ordinary
+record in a "Balance adjustment" category, not as a separate adjustment
+table (no migration, no api release).
+
+- **Category:** fixed id `cat-balance-adjustment` (`lib/balanceAdjustment.ts`),
+  created on first use inside the same write as the record, stored
+  **archived** so it never appears in category pickers, the parser,
+  imports, budgets or Categories' Restore list. Its name always shows in
+  the UI language (`accounts.adjustmentCategory`; it can't be renamed).
+  Not a seed category: a fresh install doesn't get it until it's used.
+- **Account page:** "Update balance" under the balance (not on archived
+  accounts) opens a sheet: currency chips when the account has several,
+  "In Flowtab now", a keypad for the real balance (starts signed like the
+  current balance, so an owed card starts negative; the last key flips
+  it), the difference to be logged, and "Log adjustment" (disabled until
+  something is typed, and when it already matches).
+- **Record:** amount = real − current, the account's currency, now, no
+  note; payer = the account's owner. It counts in balances and the
+  account's month in/out; it's left out of Insights' trend and its
+  currency choice. The record can be edited or deleted like any other.
+
+Checked: 399 unit tests (3 new); headless Chromium on a temporary
+local-only dev server: sheet, difference, log, balance matches, record
+listed on the account and in the transaction list, "Already matches"
+on a second try, not on Categories, Insights renders; no page errors.
+
+Differs from the BEN-D7 proposal above: no per-account category and no
+"was it a top-up?" question yet. Every difference goes to Balance
+adjustment; for a transit or benefit card, open the record and pick its
+real category. Per-account categories stay for when `prepaid` (BEN-D1)
+is built.
