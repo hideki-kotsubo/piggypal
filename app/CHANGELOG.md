@@ -16,7 +16,7 @@ How to write an entry (docs/59):
   and Play Store release notes.
 -->
 
-## Unreleased
+## 0.20.0 — 2026-12-13
 
 - **Update an account's balance.** On an account's page, tap **Update
   balance** and type what your bank shows. Flowtab logs the difference
