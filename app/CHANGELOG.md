@@ -16,7 +16,7 @@ How to write an entry (docs/59):
   and Play Store release notes.
 -->
 
-## Unreleased
+## 0.22.0 — 2026-12-14
 
 - **Transfers get the new record layout.** The amount on top, then From
   and To in one card, each opening its own panel to pick the account and
