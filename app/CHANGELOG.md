@@ -21,8 +21,10 @@ How to write an entry (docs/59):
 - **A cleaner record screen.** Amount on top, then Payment, Details and
   People in tidy groups. The keypad opens when you tap the amount and
   closes with **OK**, so everything else fits on screen. Account,
-  category and date open in their own panel, Done is at the top and
-  Delete at the bottom. On a computer, type the amount with the keyboard.
+  category, date and location open in their own panel, with your usual
+  places one tap away. Split purchases list each account as its own row.
+  Done is at the top and Delete at the bottom. On a computer, type the
+  amount with the keyboard.
 
 ## 0.20.0 — 2026-12-13
 
