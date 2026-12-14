@@ -16,7 +16,7 @@ How to write an entry (docs/59):
   and Play Store release notes.
 -->
 
-## Unreleased
+## 0.21.0 — 2026-12-14
 
 - **A cleaner record screen.** Amount on top, then Payment, Details and
   People in tidy groups. The keypad opens when you tap the amount and
