@@ -16,7 +16,7 @@ How to write an entry (docs/59):
   and Play Store release notes.
 -->
 
-## Unreleased
+## 0.23.0 — 2026-12-14
 
 - **Scheduled payments get the new layout.** Rent, installments and
   scheduled transfers: the amount on top, then Payment, Details, Repeats
