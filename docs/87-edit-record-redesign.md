@@ -179,4 +179,23 @@ applies; Delete at the bottom; Done in the app bar; the keypad docked,
 closed by OK. Behaviour unchanged. New strings `transfer.accounts`,
 `transfer.receivedLabel` in all 8 languages. The scheduled-transfer
 screen (ScheduleScreen) keeps its own layout. Checked in headless
-Chromium, phone and desktop sizes: 19/19, no page errors.
+Chromium, phone and desktop sizes: 18/18, no page errors (first reported as
+19/19, a miscount).
+
+2026-12-14, the schedule screen (`ScheduleScreen.tsx`, branch
+`feat/schedule-screen`) in the same layout, for all three kinds: the
+amount on top ("Amount each time" / "Total of the purchase") with the
+docked keypad or a typed field, Expense / Income / Transfer under it (a
+rule with logged payments can still flip expense ↔ income, never to or
+from a transfer, as before). Cards: Payment (Account, Currency panels) or
+Accounts for a transfer (From with account + currency, Swap, To with
+accounts only, one currency); Details (Name, Category panel, Note on each
+payment, Location panel, Paid by); Repeats (Recurring / Installments,
+installment rows, frequency, Every, First payment, cadence line, the
+timing-change box, Ends); Amount (Same every time / Varies, auto-log).
+Done in the app bar once saved; a new rule still saves with the button at
+the bottom, where its errors show. The Location panel is now one shared
+component (`LocationSheet.tsx`) used by both screens. Fields and rules
+unchanged. Checked in headless Chromium, phone and desktop sizes: 23/23,
+plus the record screen's Location, chip and transfer checks rerun
+(12/12, 5/5, 18/18), no page errors.

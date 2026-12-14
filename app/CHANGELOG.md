@@ -16,6 +16,12 @@ How to write an entry (docs/59):
   and Play Store release notes.
 -->
 
+## Unreleased
+
+- **Scheduled payments get the new layout.** Rent, installments and
+  scheduled transfers: the amount on top, then Payment, Details, Repeats
+  and Amount, with account, category and location in their own panels.
+
 ## 0.22.0 — 2026-12-14
 
 - **Transfers get the new record layout.** The amount on top, then From

@@ -1,11 +1,12 @@
-import { appendDigit, centsPerUnit, dropDigit } from '../lib/cents';
+import { amountToText, appendDigit, centsPerUnit, dropDigit, textToCents } from '../lib/cents';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '../lib/store';
 import { categoryLabel } from '../lib/starterLabels';
 import { totalsByCurrency } from '../lib/filterTransactions';
-import { formatAmount, formatOccurrenceDate, nowUtc } from '../lib/format';
+import { accountLabel, formatAmount, formatOccurrenceDate, nowUtc } from '../lib/format';
+import { useWidthClass } from '../lib/layout';
 import { locationSuggestions } from '../lib/locationSuggestions';
 import {
   addDays,
@@ -19,6 +20,8 @@ import {
 import type { ScheduleFreq, ScheduledPayment } from '../lib/types';
 import { AccountCurrencyPicker } from './AccountCurrencyPicker';
 import { AmountKeypad } from './AmountKeypad';
+import { BottomSheet } from './BottomSheet';
+import { LocationSheet } from './LocationSheet';
 import { CategoryPicker } from './CategoryPicker';
 import { OccurrenceRow } from './SchedulesScreen';
 import { RecordKindSwitch, type RecordKind } from './RecordKindSwitch';
@@ -130,7 +133,16 @@ function ScheduleEditor({ rule }: { rule: ScheduledPayment | null }) {
   const [countStr, setCountStr] = useState(() => (base.occurrenceCount ? String(base.occurrenceCount) : ''));
   const [startIndexStr, setStartIndexStr] = useState(() => String(base.startIndex));
   const [intervalStr, setIntervalStr] = useState(() => String(base.intervalCount));
-  const [categoryOpen, setCategoryOpen] = useState(false);
+  const wide = useWidthClass() !== 'compact';
+  // docs/87 — keypad on demand (open on a new rule), panels for pickers.
+  const [keypadOpen, setKeypadOpen] = useState(() => isNew);
+  const [amountText, setAmountText] = useState(() => amountToText(Math.abs(base.amountCents), base.currency));
+  const [sheet, setSheetState] = useState<'account' | 'currency' | 'from' | 'to' | 'category' | 'location' | null>(null);
+  // A panel always closes the keypad first: it would sit behind it.
+  function setSheet(next: typeof sheet) {
+    if (next) setKeypadOpen(false);
+    setSheetState(next);
+  }
   const [endMode, setEndMode] = useState<'never' | 'date' | 'count'>(() =>
     base.endDate ? 'date' : base.kind === 'recurring' && base.occurrenceCount ? 'count' : 'never',
   );
@@ -208,13 +220,11 @@ function ScheduleEditor({ rule }: { rule: ScheduledPayment | null }) {
   // should read the same as one typed there: a set location shows alone,
   // otherwise the six most used, narrowed while typing.
   const [merchantTyping, setMerchantTyping] = useState(false);
-  const merchantSuggestions =
-    merchantStr && !merchantTyping
-      ? [merchantStr]
-      : locationSuggestions(
-          store.transactions.filter((t) => !t.deletedAt),
-          merchantStr,
-        );
+  const locationPanelSuggestions = locationSuggestions(
+    store.transactions.filter((tx) => !tx.deletedAt),
+    merchantTyping ? merchantStr : '',
+    { limit: 12 },
+  ).filter((m) => !merchantTyping || m !== merchantStr);
 
   function saveNew() {
     const name = nameStr.trim();
@@ -291,146 +301,222 @@ function ScheduleEditor({ rule }: { rule: ScheduledPayment | null }) {
   const firstInstallment =
     view.kind === 'installment' && view.occurrenceCount ? installmentAmount(view.amountCents, view.occurrenceCount, 1, centsPerUnit(view.currency)) : null;
 
+  const accountName = (accountId: string | null | undefined) => {
+    const a = store.accounts.find((x) => x.id === accountId);
+    return a ? accountLabel(a) : '—';
+  };
+  const amountCaption = view.kind === 'installment' ? t('schedule.purchaseTotal') : t('schedule.amountEach');
+
   return (
     <main className="home">
       <div className="app-bar">
         <Link to="/schedules" className="back-link">← {t('common.back')}</Link>
         <span className="wordmark">{isNew ? t('schedule.new') : t('schedule.title')}</span>
-        <span style={{ width: '3rem' }} />
+        {/* docs/87 — Done top right on a saved rule (every field autosaves);
+            a new one still needs Save at the bottom, where its errors show. */}
+        {isNew ? (
+          <span style={{ width: '3rem' }} />
+        ) : (
+          <button type="button" className="save-btn app-bar-done" onClick={() => navigate('/schedules')}>
+            {t('common.done')}
+          </button>
+        )}
       </div>
 
       <div className="transaction-screen-content">
-        <div className="account-form">
-          <label className="field-label">
-            {t('common.name')}
-            <input
-              className="text-input"
-              placeholder={t('schedule.namePlaceholder')}
-              value={nameStr}
-              onChange={(e) => {
-                setNameStr(e.target.value);
-                if (!isNew && e.target.value.trim()) commit({ name: e.target.value.trim() });
-              }}
-            />
-          </label>
-
-          {canSwitchKind && (
-            <RecordKindSwitch value={recordKind} onPick={pickKind} transferDisabled={liveAccounts.length < 2 || !view.accountId} />
-          )}
-
-          {!isTransfer && (
-            <div className="chip-row">
-              <button className={`chip ${view.kind === 'recurring' ? 'picked' : ''}`} onClick={() => setKind('recurring')}>
-                {t('schedule.recurring')}
-              </button>
-              <button className={`chip ${view.kind === 'installment' ? 'picked' : ''}`} onClick={() => setKind('installment')}>
-                {t('schedule.installments')}
-              </button>
-            </div>
-          )}
-
-          {isTransfer ? (
-            <div className="transfer-sides">
-              <div className="field-label">{t('transfer.from')}</div>
-              <AccountCurrencyPicker
-                accountId={view.accountId}
-                currency={view.currency}
-                onChange={(accountId, currency) => pickSide('from', accountId, currency)}
+        <div className={`record-form${keypadOpen && !wide ? ' with-keypad' : ''}`}>
+          {/* docs/87 — the amount on top, Expense / Income / Transfer under
+              it. A rule that has logged payments can still flip between
+              expense and income, but not to or from a transfer. */}
+          <div className="record-amount-block">
+            <div className="record-card-title">{amountCaption}</div>
+            {wide ? (
+              <input
+                className="record-amount record-amount-input"
+                inputMode="decimal"
+                aria-label={amountCaption}
+                value={amountText}
+                onChange={(e) => {
+                  setAmountText(e.target.value);
+                  const abs = textToCents(e.target.value, view.currency);
+                  if (abs !== null) setAmount(direction === 'expense' ? -abs : abs);
+                }}
               />
+            ) : (
               <button
                 type="button"
-                className="text-link transfer-swap"
-                onClick={() => commit({ accountId: view.toAccountId, toAccountId: view.accountId })}
+                className={`record-amount record-amount-tap${keypadOpen ? ' editing' : ''}`}
+                aria-label={amountCaption}
+                onClick={() => setKeypadOpen((o) => !o)}
               >
-                ⇅ {t('transfer.swap')}
+                {formatAmount(Math.abs(amountLocal), view.currency)}
               </button>
-              <div className="field-label">{t('transfer.to')}</div>
-              <AccountCurrencyPicker
-                accountId={view.toAccountId ?? null}
-                currency={view.currency}
-                showCurrency={false}
-                onChange={(accountId, currency) => pickSide('to', accountId, currency)}
+            )}
+            {(canSwitchKind || !isTransfer) && (
+              <RecordKindSwitch
+                value={recordKind}
+                onPick={pickKind}
+                transferDisabled={!canSwitchKind || liveAccounts.length < 2 || !view.accountId}
               />
-            </div>
-          ) : (
-            <AccountCurrencyPicker
-              accountId={view.accountId}
-              currency={view.currency}
-              onChange={(accountId, currency) =>
-                commit(isNew ? { accountId, currency, paidByUserId: store.defaultPayerFor(accountId) } : { accountId, currency })
-              }
-            />
-          )}
-
-          <div className="field-label">{view.kind === 'installment' ? t('schedule.purchaseTotal') : t('schedule.amountEach')}</div>
-          <AmountKeypad
-            amountCents={Math.abs(amountLocal)}
-            currency={view.currency}
-            direction={direction}
-            onDigit={(d) => {
-              const abs = appendDigit(amountLocal, d, view.currency);
-              setAmount(direction === 'expense' ? -abs : abs);
-            }}
-            onBackspace={() => {
-              const cents = dropDigit(amountLocal, view.currency);
-              setAmount(direction === 'expense' ? -cents : cents);
-            }}
-            onToggleDirection={() => !isTransfer && setAmount(-amountLocal)}
-          />
-
-          {view.kind === 'installment' && (
-            <div className="field-pair">
-              <label className="field-label">
-                {t('schedule.installments')}
-                <input
-                  className="text-input"
-                  inputMode="numeric"
-                  placeholder="10"
-                  value={countStr}
-                  onChange={(e) => {
-                    setCountStr(e.target.value);
-                    commit({ occurrenceCount: parsePositiveInt(e.target.value) });
-                  }}
-                />
-              </label>
-              <label className="field-label">
-                {t('schedule.firstHereIs')}
-                <input
-                  className="text-input"
-                  inputMode="numeric"
-                  value={startIndexStr}
-                  onChange={(e) => {
-                    setStartIndexStr(e.target.value);
-                    commit({ startIndex: parsePositiveInt(e.target.value) ?? 1 });
-                  }}
-                />
-              </label>
-            </div>
-          )}
-          {perInstallment !== null && firstInstallment !== null && (
-            <p className="field-hint">
-              {view.occurrenceCount} × {formatAmount(perInstallment, view.currency)}
-              {firstInstallment !== perInstallment && t('schedule.firstOne', { amount: formatAmount(firstInstallment, view.currency) })}
-              {view.startIndex > 1 && t('schedule.startingAt', { index: view.startIndex, total: view.occurrenceCount })}
-            </p>
-          )}
-
-          <div>
-            <div className="field-label">{t('schedule.repeats')}</div>
-            <div className="chip-row">
-              {FREQS.map((f) => (
-                <button key={f.value} className={`chip ${view.freq === f.value ? 'picked' : ''}`} onClick={() => commit({ freq: f.value })}>
-                  {t(f.labelKey)}
-                </button>
-              ))}
-            </div>
+            )}
           </div>
 
-          <div className="field-pair">
-            <label className="field-label">
-              {t('schedule.every')}
+          {isTransfer ? (
+            <section className="record-card">
+              <div className="record-card-title">{t('transfer.accounts')}</div>
+              <button type="button" className="record-row" onClick={() => setSheet('from')}>
+                <span className="record-row-label">{t('transfer.from')}</span>
+                <span className="record-row-value">
+                  {accountName(view.accountId)} · {view.currency}
+                </span>
+              </button>
+              <button
+                type="button"
+                className="record-row record-row-action"
+                onClick={() => commit({ accountId: view.toAccountId, toAccountId: view.accountId })}
+              >
+                <span className="record-row-label">⇅ {t('transfer.swap')}</span>
+              </button>
+              <button type="button" className="record-row" onClick={() => setSheet('to')}>
+                <span className="record-row-label">{t('transfer.to')}</span>
+                <span className="record-row-value">{accountName(view.toAccountId)}</span>
+              </button>
+            </section>
+          ) : (
+            <section className="record-card">
+              <div className="record-card-title">{t('record.payment')}</div>
+              <button type="button" className="record-row" onClick={() => setSheet('account')}>
+                <span className="record-row-label">{t('record.account')}</span>
+                <span className="record-row-value">{accountName(view.accountId)}</span>
+              </button>
+              <button type="button" className="record-row" onClick={() => setSheet('currency')}>
+                <span className="record-row-label">{t('record.currency')}</span>
+                <span className="record-row-value">{view.currency}</span>
+              </button>
+            </section>
+          )}
+
+          <section className="record-card">
+            <div className="record-card-title">{t('record.details')}</div>
+            <label className="record-row">
+              <span className="record-row-label">{t('common.name')}</span>
               <input
-                className="text-input"
+                className="record-row-input"
+                placeholder={t('schedule.namePlaceholder')}
+                value={nameStr}
+                onChange={(e) => {
+                  setNameStr(e.target.value);
+                  if (!isNew && e.target.value.trim()) commit({ name: e.target.value.trim() });
+                }}
+              />
+            </label>
+            {!isTransfer && (
+              <button type="button" className="record-row" onClick={() => setSheet('category')}>
+                <span className="record-row-label">{t('record.category')}</span>
+                <span className={`record-row-value${category ? '' : ' muted'}`}>
+                  {category ? categoryLabel(category) : t('category.uncategorized')}
+                </span>
+              </button>
+            )}
+            <label className="record-row">
+              <span className="record-row-label">{t('schedule.noteEach')}</span>
+              <input
+                className="record-row-input"
+                placeholder={nameStr || t('schedule.noteDefault')}
+                value={noteStr}
+                onChange={(e) => {
+                  setNoteStr(e.target.value);
+                  commit({ note: e.target.value.trim() || null });
+                }}
+              />
+            </label>
+            {!isTransfer && (
+              <button type="button" className="record-row" onClick={() => setSheet('location')}>
+                <span className="record-row-label">{t('transaction.location')}</span>
+                <span className={`record-row-value${merchantStr ? '' : ' muted'}`}>{merchantStr || t('transaction.optional')}</span>
+              </button>
+            )}
+            {!isTransfer && store.profiles.length > 1 && (
+              <div className="record-row record-row-stacked">
+                <span className="record-row-label">{t('transaction.paidBy')}</span>
+                <div className="chip-row">
+                  {store.profiles.map((p) => (
+                    <button
+                      key={p.id}
+                      className={`chip ${view.paidByUserId === p.id ? 'picked' : ''}`}
+                      onClick={() => commit({ paidByUserId: p.id })}
+                    >
+                      {p.displayName}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </section>
+
+          <section className="record-card">
+            <div className="record-card-title">{t('schedule.repeats')}</div>
+            {!isTransfer && (
+              <div className="record-row record-row-stacked">
+                <div className="chip-row">
+                  <button className={`chip ${view.kind === 'recurring' ? 'picked' : ''}`} onClick={() => setKind('recurring')}>
+                    {t('schedule.recurring')}
+                  </button>
+                  <button className={`chip ${view.kind === 'installment' ? 'picked' : ''}`} onClick={() => setKind('installment')}>
+                    {t('schedule.installments')}
+                  </button>
+                </div>
+              </div>
+            )}
+            {view.kind === 'installment' && (
+              <>
+                <label className="record-row">
+                  <span className="record-row-label">{t('schedule.installments')}</span>
+                  <input
+                    className="record-row-input"
+                    inputMode="numeric"
+                    placeholder="10"
+                    value={countStr}
+                    onChange={(e) => {
+                      setCountStr(e.target.value);
+                      commit({ occurrenceCount: parsePositiveInt(e.target.value) });
+                    }}
+                  />
+                </label>
+                <label className="record-row">
+                  <span className="record-row-label">{t('schedule.firstHereIs')}</span>
+                  <input
+                    className="record-row-input"
+                    inputMode="numeric"
+                    value={startIndexStr}
+                    onChange={(e) => {
+                      setStartIndexStr(e.target.value);
+                      commit({ startIndex: parsePositiveInt(e.target.value) ?? 1 });
+                    }}
+                  />
+                </label>
+                {perInstallment !== null && firstInstallment !== null && (
+                  <p className="field-hint record-card-hint">
+                    {view.occurrenceCount} × {formatAmount(perInstallment, view.currency)}
+                    {firstInstallment !== perInstallment && t('schedule.firstOne', { amount: formatAmount(firstInstallment, view.currency) })}
+                    {view.startIndex > 1 && t('schedule.startingAt', { index: view.startIndex, total: view.occurrenceCount })}
+                  </p>
+                )}
+              </>
+            )}
+            <div className="record-row record-row-stacked">
+              <div className="chip-row">
+                {FREQS.map((f) => (
+                  <button key={f.value} className={`chip ${view.freq === f.value ? 'picked' : ''}`} onClick={() => commit({ freq: f.value })}>
+                    {t(f.labelKey)}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <label className="record-row">
+              <span className="record-row-label">{t('schedule.every')}</span>
+              <input
+                className="record-row-input"
                 inputMode="numeric"
                 value={intervalStr}
                 onChange={(e) => {
@@ -440,10 +526,12 @@ function ScheduleEditor({ rule }: { rule: ScheduledPayment | null }) {
                 }}
               />
             </label>
-            <label className="field-label">
-              {stagesTiming && Object.keys(timingDraft).length > 0 ? t('schedule.newTimingStarts') : t('schedule.firstPayment')}
+            <label className="record-row">
+              <span className="record-row-label">
+                {stagesTiming && Object.keys(timingDraft).length > 0 ? t('schedule.newTimingStarts') : t('schedule.firstPayment')}
+              </span>
               <input
-                className="text-input"
+                className="record-row-input"
                 type="date"
                 value={view.anchorDate}
                 onChange={(e) => {
@@ -454,173 +542,95 @@ function ScheduleEditor({ rule }: { rule: ScheduledPayment | null }) {
                 }}
               />
             </label>
-          </div>
-          <p className="field-hint">{describeCadence(view)}</p>
+            <p className="field-hint record-card-hint">{describeCadence(view)}</p>
 
-          {stagesTiming && Object.keys(timingDraft).length > 0 && (
-            <div className="merge-conflict">
-              <p className="merge-conflict-title">{t('schedule.changeTimingFrom', { date: formatOccurrenceDate(view.anchorDate, today) })}</p>
-              <p className="merge-conflict-detail">
-                {t('schedule.changeTimingDetail', { cadence: describeCadence(view).toLowerCase() })}
-              </p>
-              <div className="chip-row">
-                <button className="save-btn" onClick={() => void applyTiming()}>{t('schedule.apply')}</button>
-                <button
-                  className="chip ghost"
-                  onClick={() => {
-                    setTimingDraft({});
-                    setIntervalStr(String(base.intervalCount));
-                    setError(null);
-                  }}
-                >
-                  {t('common.cancel')}
-                </button>
-              </div>
-            </div>
-          )}
-
-          {view.kind === 'recurring' && (
-            <div>
-              <div className="field-label">{t('schedule.ends')}</div>
-              <div className="chip-row">
-                <button className={`chip ${endMode === 'never' ? 'picked' : ''}`} onClick={() => setEnd('never')}>{t('schedule.never')}</button>
-                <button className={`chip ${endMode === 'date' ? 'picked' : ''}`} onClick={() => setEnd('date')}>{t('schedule.onDate')}</button>
-                <button className={`chip ${endMode === 'count' ? 'picked' : ''}`} onClick={() => setEnd('count')}>{t('schedule.afterN')}</button>
-              </div>
-              {endMode === 'date' && (
-                <input
-                  className="text-input"
-                  type="date"
-                  value={view.endDate ?? ''}
-                  onChange={(e) => {
-                    if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) commit({ endDate: e.target.value });
-                  }}
-                />
-              )}
-              {endMode === 'count' && (
-                <input
-                  className="text-input"
-                  inputMode="numeric"
-                  placeholder="12"
-                  value={countStr}
-                  onChange={(e) => {
-                    setCountStr(e.target.value);
-                    commit({ occurrenceCount: parsePositiveInt(e.target.value) });
-                  }}
-                />
-              )}
-            </div>
-          )}
-
-          <div>
-            <div className="field-label">{t('schedule.amount')}</div>
-            <div className="chip-row">
-              <button
-                className={`chip ${view.amountMode === 'fixed' ? 'picked' : ''}`}
-                onClick={() => commit({ amountMode: 'fixed' })}
-              >
-                {t('schedule.sameEveryTime')}
-              </button>
-              <button
-                className={`chip ${view.amountMode === 'estimated' ? 'picked' : ''}`}
-                onClick={() => commit({ amountMode: 'estimated', autoPost: false })}
-              >
-                {t('schedule.varies')}
-              </button>
-            </div>
-            {view.amountMode === 'estimated' && (
-              <p className="field-hint">{t('schedule.variesHint')}</p>
-            )}
-          </div>
-
-          {view.amountMode === 'fixed' && (
-            <label className="schedule-toggle">
-              <input type="checkbox" checked={view.autoPost} onChange={(e) => commit({ autoPost: e.target.checked })} />
-              <span>{t('schedule.autoLog')}</span>
-            </label>
-          )}
-          {view.amountMode === 'fixed' && view.autoPost && isNew && view.anchorDate < today && (
-            <p className="field-hint">
-              {t('schedule.backfillHint', { date: formatOccurrenceDate(view.anchorDate, today) })}
-            </p>
-          )}
-
-          {!isTransfer && (<div>
-            <button className="pill-tap" onClick={() => setCategoryOpen((o) => !o)}>
-              {category ? categoryLabel(category) : t('category.uncategorized')} ▾
-            </button>
-            {categoryOpen && (
-              <CategoryPicker
-                selectedId={view.categoryId}
-                onPick={(categoryId) => {
-                  commit({ categoryId });
-                  setCategoryOpen(false);
-                }}
-              />
-            )}
-          </div>)}
-
-          {!isTransfer && store.profiles.length > 1 && (
-            <div>
-              <div className="field-label">{t('transaction.paidBy')}</div>
-              <div className="chip-row">
-                {store.profiles.map((p) => (
+            {stagesTiming && Object.keys(timingDraft).length > 0 && (
+              <div className="merge-conflict record-card-box">
+                <p className="merge-conflict-title">{t('schedule.changeTimingFrom', { date: formatOccurrenceDate(view.anchorDate, today) })}</p>
+                <p className="merge-conflict-detail">
+                  {t('schedule.changeTimingDetail', { cadence: describeCadence(view).toLowerCase() })}
+                </p>
+                <div className="chip-row">
+                  <button className="save-btn" onClick={() => void applyTiming()}>{t('schedule.apply')}</button>
                   <button
-                    key={p.id}
-                    className={`chip ${view.paidByUserId === p.id ? 'picked' : ''}`}
-                    onClick={() => commit({ paidByUserId: p.id })}
+                    className="chip ghost"
+                    onClick={() => {
+                      setTimingDraft({});
+                      setIntervalStr(String(base.intervalCount));
+                      setError(null);
+                    }}
                   >
-                    {p.displayName}
+                    {t('common.cancel')}
                   </button>
-                ))}
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          <label className="field-label">
-            {t('schedule.noteEach')}
-            <input
-              className="text-input"
-              placeholder={nameStr || t('schedule.noteDefault')}
-              value={noteStr}
-              onChange={(e) => {
-                setNoteStr(e.target.value);
-                commit({ note: e.target.value.trim() || null });
-              }}
-            />
-          </label>
+            {view.kind === 'recurring' && (
+              <div className="record-row record-row-stacked">
+                <span className="record-row-label">{t('schedule.ends')}</span>
+                <div className="chip-row">
+                  <button className={`chip ${endMode === 'never' ? 'picked' : ''}`} onClick={() => setEnd('never')}>{t('schedule.never')}</button>
+                  <button className={`chip ${endMode === 'date' ? 'picked' : ''}`} onClick={() => setEnd('date')}>{t('schedule.onDate')}</button>
+                  <button className={`chip ${endMode === 'count' ? 'picked' : ''}`} onClick={() => setEnd('count')}>{t('schedule.afterN')}</button>
+                </div>
+                {endMode === 'date' && (
+                  <input
+                    className="text-input"
+                    type="date"
+                    value={view.endDate ?? ''}
+                    onChange={(e) => {
+                      if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) commit({ endDate: e.target.value });
+                    }}
+                  />
+                )}
+                {endMode === 'count' && (
+                  <input
+                    className="text-input"
+                    inputMode="numeric"
+                    placeholder="12"
+                    value={countStr}
+                    onChange={(e) => {
+                      setCountStr(e.target.value);
+                      commit({ occurrenceCount: parsePositiveInt(e.target.value) });
+                    }}
+                  />
+                )}
+              </div>
+            )}
+          </section>
 
-          {!isTransfer && (<label className="field-label">
-            {t('transaction.location')}
-            <input
-              className="text-input"
-              placeholder={t('transaction.optional')}
-              value={merchantStr}
-              onChange={(e) => {
-                const v = e.target.value;
-                setMerchantStr(v);
-                setMerchantTyping(true);
-                commit({ merchant: v.trim() || null });
-              }}
-            />
-          </label>)}
-          {!isTransfer && merchantSuggestions.length > 0 && (
-            <div className="chip-row">
-              {merchantSuggestions.map((m) => (
+          <section className="record-card">
+            <div className="record-card-title">{t('schedule.amount')}</div>
+            <div className="record-row record-row-stacked">
+              <div className="chip-row">
                 <button
-                  key={m}
-                  className={`chip ${m === merchantStr ? 'picked' : ''}`}
-                  onClick={() => {
-                    setMerchantStr(m);
-                    setMerchantTyping(false);
-                    commit({ merchant: m });
-                  }}
+                  className={`chip ${view.amountMode === 'fixed' ? 'picked' : ''}`}
+                  onClick={() => commit({ amountMode: 'fixed' })}
                 >
-                  {m}
+                  {t('schedule.sameEveryTime')}
                 </button>
-              ))}
+                <button
+                  className={`chip ${view.amountMode === 'estimated' ? 'picked' : ''}`}
+                  onClick={() => commit({ amountMode: 'estimated', autoPost: false })}
+                >
+                  {t('schedule.varies')}
+                </button>
+              </div>
+              {view.amountMode === 'estimated' && <p className="field-hint">{t('schedule.variesHint')}</p>}
             </div>
-          )}
+            {view.amountMode === 'fixed' && (
+              <label className="record-row schedule-autolog">
+                <span className="record-row-label">{t('schedule.autoLog')}</span>
+                <input type="checkbox" checked={view.autoPost} onChange={(e) => commit({ autoPost: e.target.checked })} />
+              </label>
+            )}
+            {view.amountMode === 'fixed' && view.autoPost && isNew && view.anchorDate < today && (
+              <p className="field-hint record-card-hint">
+                {t('schedule.backfillHint', { date: formatOccurrenceDate(view.anchorDate, today) })}
+              </p>
+            )}
+          </section>
 
           {error && <p className="field-hint schedule-overdue">{error}</p>}
 
@@ -629,7 +639,7 @@ function ScheduleEditor({ rule }: { rule: ScheduledPayment | null }) {
               <button className="save-btn" onClick={saveNew}>{t('schedule.save')}</button>
             </div>
           ) : (
-            <div className="form-actions">
+            <div className="form-actions schedule-actions">
               {!rule.archived && (
                 <button className="text-link" onClick={() => commit({ paused: !rule.paused })}>
                   {rule.paused ? t('schedule.resume') : t('schedule.pause')}
@@ -666,6 +676,113 @@ function ScheduleEditor({ rule }: { rule: ScheduledPayment | null }) {
                 </button>
               </div>
             </div>
+          )}
+
+          {keypadOpen && !wide && (
+            <div className="record-keypad-dock">
+              <AmountKeypad
+                amountCents={Math.abs(amountLocal)}
+                currency={view.currency}
+                direction={direction}
+                onDigit={(d) => {
+                  const abs = appendDigit(amountLocal, d, view.currency);
+                  setAmount(direction === 'expense' ? -abs : abs);
+                }}
+                onBackspace={() => {
+                  const cents = dropDigit(amountLocal, view.currency);
+                  setAmount(direction === 'expense' ? -cents : cents);
+                }}
+                onToggleDirection={() => !isTransfer && setAmount(-amountLocal)}
+                hidePreview
+                closeLabel={t('record.next')}
+                onClose={() => setKeypadOpen(false)}
+              />
+            </div>
+          )}
+
+          {(sheet === 'account' || sheet === 'from') && (
+            <BottomSheet title={sheet === 'from' ? t('transfer.from') : t('record.account')} onClose={() => setSheet(null)}>
+              <AccountCurrencyPicker
+                accountId={view.accountId}
+                currency={view.currency}
+                listOnly="account"
+                onChange={(accountId, currency) => {
+                  if (isTransfer) pickSide('from', accountId, currency);
+                  else commit(isNew ? { accountId, currency, paidByUserId: store.defaultPayerFor(accountId) } : { accountId, currency });
+                  setSheet(null);
+                }}
+              />
+              {sheet === 'from' && (
+                <>
+                  <div className="field-label sheet-sublabel">{t('record.currency')}</div>
+                  <AccountCurrencyPicker
+                    accountId={view.accountId}
+                    currency={view.currency}
+                    listOnly="currency"
+                    onChange={(_accountId, currency) => {
+                      commit({ currency });
+                      setAmountText(amountToText(Math.abs(amountLocal), currency));
+                      setSheet(null);
+                    }}
+                  />
+                </>
+              )}
+            </BottomSheet>
+          )}
+          {sheet === 'currency' && (
+            <BottomSheet title={t('record.currency')} onClose={() => setSheet(null)}>
+              <AccountCurrencyPicker
+                accountId={view.accountId}
+                currency={view.currency}
+                listOnly="currency"
+                onChange={(_accountId, currency) => {
+                  commit({ currency });
+                  setAmountText(amountToText(Math.abs(amountLocal), currency));
+                  setSheet(null);
+                }}
+              />
+            </BottomSheet>
+          )}
+          {sheet === 'to' && (
+            <BottomSheet title={t('transfer.to')} onClose={() => setSheet(null)}>
+              <AccountCurrencyPicker
+                accountId={view.toAccountId ?? null}
+                currency={view.currency}
+                listOnly="account"
+                onChange={(accountId, currency) => {
+                  pickSide('to', accountId, currency);
+                  setSheet(null);
+                }}
+              />
+            </BottomSheet>
+          )}
+          {sheet === 'category' && (
+            <BottomSheet title={t('record.category')} onClose={() => setSheet(null)}>
+              <CategoryPicker
+                selectedId={view.categoryId}
+                onPick={(categoryId) => {
+                  commit({ categoryId });
+                  setSheet(null);
+                }}
+              />
+            </BottomSheet>
+          )}
+          {sheet === 'location' && (
+            <LocationSheet
+              value={merchantStr}
+              suggestions={locationPanelSuggestions}
+              onType={(v) => {
+                setMerchantStr(v);
+                setMerchantTyping(true);
+                commit({ merchant: v.trim() || null });
+              }}
+              onPick={(m) => {
+                setMerchantStr(m ?? '');
+                setMerchantTyping(false);
+                commit({ merchant: m });
+              }}
+              onClose={() => setSheet(null)}
+            />
           )}
         </div>
 

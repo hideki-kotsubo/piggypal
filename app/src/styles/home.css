@@ -3240,3 +3240,19 @@ button.record-row .record-row-value::after {
   width: 9rem;
   text-align: right;
 }
+/* docs/87 — the schedule screen in the record layout. */
+.record-card-box {
+  margin: 0.2rem 0 0.8rem;
+}
+.schedule-autolog input[type='checkbox'] {
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--accent);
+  flex-shrink: 0;
+}
+.record-amount-block > .record-card-title {
+  padding: 0;
+}
+.schedule-actions {
+  justify-content: center;
+}

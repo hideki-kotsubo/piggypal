@@ -11,6 +11,7 @@ import { hasHousehold, householdMembers, personLabel, useHouseholdPeers } from '
 import { accountLabel, formatAmount, formatDateTime, nowUtc } from '../lib/format';
 import { useWidthClass } from '../lib/layout';
 import { BottomSheet } from './BottomSheet';
+import { LocationSheet } from './LocationSheet';
 import { locationSuggestions } from '../lib/locationSuggestions';
 import { useAuthAccount, useVerifiedProfileId } from '../lib/auth';
 import { getLocalUserId } from '../lib/identity';
@@ -577,65 +578,21 @@ export function TransactionEditForm({ transaction, onDone }: { transaction: Tran
         </BottomSheet>
       )}
       {sheet === 'location' && (
-        <BottomSheet title={t('transaction.location')} onClose={() => setSheet(null)} tall focusInput>
-          {/* docs/87 — the field at the top (the panel's Done beside the
-              title), so both stay above the phone keyboard; suggestions
-              right under, best first. Enter closes it too. */}
-          <div className="location-sheet-field">
-            <input
-              className="text-input"
-              placeholder={t('transaction.optional')}
-              value={merchantStr}
-              enterKeyHint="done"
-              onChange={(e) => {
-                const v = e.target.value;
-                setMerchantStr(v);
-                setMerchantTyping(true);
-                commit({ merchant: v.trim() || null });
-              }}
-              onKeyDown={(e) => {
-                // preventDefault: closing hands focus back to the Location
-                // row, and the rest of this Enter press would "click" it
-                // and open the panel again.
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  setSheet(null);
-                }
-              }}
-            />
-          </div>
-          {merchantStr && (
-            <button
-              type="button"
-              className="text-link location-clear"
-              onClick={() => {
-                setMerchantStr('');
-                setMerchantTyping(false);
-                commit({ merchant: null });
-              }}
-            >
-              {t('record.clearLocation')}
-            </button>
-          )}
-          <div className="chip-row location-suggestions">
-            {locationPanelSuggestions.map((m) => (
-              <button
-                type="button"
-                key={m}
-                title={m}
-                className={`chip${m === merchantStr ? ' picked' : ''}`}
-                onClick={() => {
-                  setMerchantStr(m);
-                  setMerchantTyping(false);
-                  commit({ merchant: m });
-                  setSheet(null);
-                }}
-              >
-                {m}
-              </button>
-            ))}
-          </div>
-        </BottomSheet>
+        <LocationSheet
+          value={merchantStr}
+          suggestions={locationPanelSuggestions}
+          onType={(v) => {
+            setMerchantStr(v);
+            setMerchantTyping(true);
+            commit({ merchant: v.trim() || null });
+          }}
+          onPick={(m) => {
+            setMerchantStr(m ?? '');
+            setMerchantTyping(false);
+            commit({ merchant: m });
+          }}
+          onClose={() => setSheet(null)}
+        />
       )}
       {sheet === 'account' && (
         <BottomSheet title={t('record.account')} onClose={() => setSheet(null)}>
