@@ -2,16 +2,18 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '../lib/store';
-import { appendDigit, dropDigit } from '../lib/cents';
-import { formatAmount } from '../lib/format';
+import { amountToText, appendDigit, dropDigit, textToCents } from '../lib/cents';
+import { accountLabel, formatAmount, formatDateTime } from '../lib/format';
 import { isFreshBlank, markFreshBlank } from '../lib/freshBlankTransactions';
 import { useAuthAccount, useVerifiedProfileId } from '../lib/auth';
 import { getLocalUserId } from '../lib/identity';
 import { hasHousehold, useHouseholdPeers } from '../lib/household';
 import { usePane } from '../lib/pane';
+import { useWidthClass } from '../lib/layout';
 import type { Transfer } from '../lib/types';
 import { AccountCurrencyPicker } from './AccountCurrencyPicker';
 import { AmountKeypad } from './AmountKeypad';
+import { BottomSheet } from './BottomSheet';
 import { OnlyMeToggle } from './TransactionEditForm';
 import { RecordKindSwitch, type RecordKind } from './RecordKindSwitch';
 
@@ -68,7 +70,14 @@ export function TransferScreen() {
       <div className="app-bar">
         <button className="back-link" onClick={finish}>← {t('common.back')}</button>
         <span className="wordmark">{t('transfer.title')}</span>
-        <span style={{ width: '3rem' }} />
+        {/* docs/87 — Done top right, like the record screen. */}
+        {transfer ? (
+          <button type="button" className="save-btn app-bar-done" onClick={finish}>
+            {t('common.done')}
+          </button>
+        ) : (
+          <span style={{ width: '3rem' }} />
+        )}
       </div>
       {transfer ? (
         <div className="transaction-screen-content">
@@ -96,6 +105,17 @@ function TransferForm({ transfer, onDone }: { transfer: Transfer; onDone: () => 
   // docs/87 ER-D2 — keypad on demand: open on a blank record.
   const [keypad, setKeypad] = useState<'from' | 'to' | null>(transfer.fromAmountCents === 0 ? 'from' : null);
   const sameCurrency = transfer.fromCurrency === transfer.toCurrency;
+  const wide = useWidthClass() !== 'compact';
+  // Wide windows type the amounts (docs/87); kept as text so "12." isn't
+  // rewritten mid-typing.
+  const [fromText, setFromText] = useState(() => amountToText(transfer.fromAmountCents, transfer.fromCurrency));
+  const [toText, setToText] = useState(() => amountToText(transfer.toAmountCents, transfer.toCurrency));
+  const [sheet, setSheetState] = useState<'from' | 'to' | 'when' | null>(null);
+  // A panel always closes the keypad first: it would sit behind it.
+  function setSheet(next: typeof sheet) {
+    if (next) setKeypad(null);
+    setSheetState(next);
+  }
 
   function commit(patch: Partial<Transfer>) {
     store.updateTransfer(transfer.id, patch);
@@ -106,6 +126,7 @@ function TransferForm({ transfer, onDone }: { transfer: Transfer; onDone: () => 
     setFromCents(cents);
     if (sameCurrency) {
       setToCents(cents);
+      setToText(amountToText(cents, transfer.toCurrency));
       commit({ fromAmountCents: cents, toAmountCents: cents });
     } else commit({ fromAmountCents: cents });
   }
@@ -130,6 +151,7 @@ function TransferForm({ transfer, onDone }: { transfer: Transfer; onDone: () => 
     if (nextFromCurrency === nextToCurrency && fromCents !== toCents) {
       patch.toAmountCents = fromCents;
       setToCents(fromCents);
+      setToText(amountToText(fromCents, nextToCurrency));
     }
     // Now two currencies: what arrived is unknown (never converted, T-D3),
     // so it starts empty with its keypad open, instead of a copy of the
@@ -137,7 +159,8 @@ function TransferForm({ transfer, onDone }: { transfer: Transfer; onDone: () => 
     if (nextFromCurrency !== nextToCurrency && transfer.fromCurrency === transfer.toCurrency) {
       patch.toAmountCents = 0;
       setToCents(0);
-      setKeypad('to');
+      setToText('');
+      if (!wide) setKeypad('to');
     }
     commit(patch);
   }
@@ -145,6 +168,8 @@ function TransferForm({ transfer, onDone }: { transfer: Transfer; onDone: () => 
   function swap() {
     setFromCents(toCents);
     setToCents(fromCents);
+    setFromText(amountToText(toCents, transfer.toCurrency));
+    setToText(amountToText(fromCents, transfer.fromCurrency));
     commit({
       fromAccountId: transfer.toAccountId,
       fromAmountCents: toCents,
@@ -178,109 +203,199 @@ function TransferForm({ transfer, onDone }: { transfer: Transfer; onDone: () => 
   const keypadCurrency = keypad === 'to' ? transfer.toCurrency : transfer.fromCurrency;
   const setKeypadCents = keypad === 'to' ? setTo : setFrom;
   const showOnlyMe = (hasHousehold(peers) || transfer.privateToProfileId) && transfer.createdByUserId === getLocalUserId();
+  const accountName = (accountId: string) => {
+    const a = store.accounts.find((x) => x.id === accountId);
+    return a ? accountLabel(a) : '—';
+  };
+  const sideAccountId = sheet === 'to' ? transfer.toAccountId : transfer.fromAccountId;
+  const sideCurrency = sheet === 'to' ? transfer.toCurrency : transfer.fromCurrency;
 
   return (
-    <div className="account-form">
-      <RecordKindSwitch value="transfer" onPick={pickKind} />
-
-      <button type="button" className={`amount-preview amount-tap ${keypad === 'from' ? 'editing' : ''}`} onClick={() => setKeypad(keypad === 'from' ? null : 'from')}>
-        {formatAmount(fromCents, transfer.fromCurrency)}
-      </button>
-      {!sameCurrency && (
-        <button type="button" className={`amount-tap amount-received ${keypad === 'to' ? 'editing' : ''}`} onClick={() => setKeypad(keypad === 'to' ? null : 'to')}>
-          {t('transfer.received', { amount: formatAmount(toCents, transfer.toCurrency) })}
-        </button>
-      )}
-      {keypad && (
-        <AmountKeypad
-          amountCents={keypadCents}
-          currency={keypadCurrency}
-          direction="income"
-          onDigit={(d) => setKeypadCents(appendDigit(keypadCents, d, keypadCurrency))}
-          onBackspace={() => setKeypadCents(dropDigit(keypadCents, keypadCurrency))}
-          onToggleDirection={() => {}}
-          hidePreview
-          closeLabel={t('transfer.next')}
-          onClose={() => setKeypad(null)}
-        />
-      )}
-
-      <div className="transfer-sides">
-        <div className="field-label">{t('transfer.from')}</div>
-        <AccountCurrencyPicker
-          accountId={transfer.fromAccountId}
-          currency={transfer.fromCurrency}
-          onChange={(accountId, currency) => pickSide('from', accountId, currency)}
-        />
-        <button type="button" className="text-link transfer-swap" onClick={swap}>
-          ⇅ {t('transfer.swap')}
-        </button>
-        <div className="field-label">{t('transfer.to')}</div>
-        <AccountCurrencyPicker
-          accountId={transfer.toAccountId}
-          currency={transfer.toCurrency}
-          onChange={(accountId, currency) => pickSide('to', accountId, currency)}
-        />
-        {!sameCurrency && <p className="field-hint">{t('transfer.crossCurrencyHint')}</p>}
+    <div className={`record-form${keypad && !wide ? ' with-keypad' : ''}`}>
+      {/* docs/87 — the amount on top (and what arrived, when the two
+          currencies differ, T-D3), Expense / Income / Transfer under it.
+          Phones use the docked keypad; wide windows type. */}
+      <div className="record-amount-block">
+        {wide ? (
+          <input
+            className="record-amount record-amount-input"
+            inputMode="decimal"
+            aria-label={t('record.amount')}
+            value={fromText}
+            onChange={(e) => {
+              setFromText(e.target.value);
+              const abs = textToCents(e.target.value, transfer.fromCurrency);
+              if (abs !== null) setFrom(abs);
+            }}
+          />
+        ) : (
+          <button
+            type="button"
+            className={`record-amount record-amount-tap${keypad === 'from' ? ' editing' : ''}`}
+            aria-label={t('record.amount')}
+            onClick={() => setKeypad(keypad === 'from' ? null : 'from')}
+          >
+            {formatAmount(fromCents, transfer.fromCurrency)}
+          </button>
+        )}
+        {!sameCurrency &&
+          (wide ? (
+            <label className="transfer-received-field">
+              <span>{t('transfer.receivedLabel')}</span>
+              <input
+                className="text-input"
+                inputMode="decimal"
+                value={toText}
+                onChange={(e) => {
+                  setToText(e.target.value);
+                  const abs = textToCents(e.target.value, transfer.toCurrency);
+                  if (abs !== null) setTo(abs);
+                }}
+              />
+              <span>{transfer.toCurrency}</span>
+            </label>
+          ) : (
+            <button
+              type="button"
+              className={`amount-tap amount-received${keypad === 'to' ? ' editing' : ''}`}
+              onClick={() => setKeypad(keypad === 'to' ? null : 'to')}
+            >
+              {t('transfer.received', { amount: formatAmount(toCents, transfer.toCurrency) })}
+            </button>
+          ))}
+        <RecordKindSwitch value="transfer" onPick={pickKind} />
       </div>
+
+      {/* From, Swap, To — each side opens its own panel. */}
+      <section className="record-card">
+        <div className="record-card-title">{t('transfer.accounts')}</div>
+        <button type="button" className="record-row" onClick={() => setSheet('from')}>
+          <span className="record-row-label">{t('transfer.from')}</span>
+          <span className="record-row-value">
+            {accountName(transfer.fromAccountId)} · {transfer.fromCurrency}
+          </span>
+        </button>
+        <button type="button" className="record-row record-row-action" onClick={swap}>
+          <span className="record-row-label">⇅ {t('transfer.swap')}</span>
+        </button>
+        <button type="button" className="record-row" onClick={() => setSheet('to')}>
+          <span className="record-row-label">{t('transfer.to')}</span>
+          <span className="record-row-value">
+            {accountName(transfer.toAccountId)} · {transfer.toCurrency}
+          </span>
+        </button>
+        {!sameCurrency && <p className="field-hint record-card-hint">{t('transfer.crossCurrencyHint')}</p>}
+      </section>
+
+      <section className="record-card">
+        <div className="record-card-title">{t('record.details')}</div>
+        <button type="button" className="record-row" onClick={() => setSheet('when')}>
+          <span className="record-row-label">{t('record.when')}</span>
+          <span className="record-row-value">{formatDateTime(transfer.occurredAt)}</span>
+        </button>
+        <label className="record-row">
+          <span className="record-row-label">{t('transaction.note')}</span>
+          <input
+            className="record-row-input"
+            placeholder={t('transaction.optional')}
+            value={noteStr}
+            onChange={(e) => {
+              setNoteStr(e.target.value);
+              commit({ note: e.target.value || null });
+            }}
+          />
+        </label>
+      </section>
 
       {showOnlyMe && (
-        <OnlyMeToggle
-          transaction={transfer}
-          accountIds={[transfer.fromAccountId, transfer.toAccountId]}
-          signedIn={authAccount !== null}
-          verified={verifiedProfileId === getLocalUserId()}
-          onChange={(privateToProfileId) => commit({ privateToProfileId })}
-        />
+        <section className="record-card">
+          <div className="record-card-title">{t('record.people')}</div>
+          <div className="record-row record-row-stacked">
+            <OnlyMeToggle
+              transaction={transfer}
+              accountIds={[transfer.fromAccountId, transfer.toAccountId]}
+              signedIn={authAccount !== null}
+              verified={verifiedProfileId === getLocalUserId()}
+              onChange={(privateToProfileId) => commit({ privateToProfileId })}
+            />
+          </div>
+        </section>
       )}
 
-      <div className="field-pair">
-        <label className="field-label">
-          {t('transaction.date')}
-          <input
-            className="text-input"
-            type="date"
-            value={datePart(transfer.occurredAt)}
-            onChange={(e) => {
-              if (!e.target.value) return;
-              commit({ occurredAt: combine(e.target.value, timePart(transfer.occurredAt)) });
-            }}
-          />
-        </label>
-        <label className="field-label">
-          {t('transaction.time')}
-          <input
-            className="text-input"
-            type="time"
-            value={timePart(transfer.occurredAt)}
-            onChange={(e) => {
-              if (!e.target.value) return;
-              commit({ occurredAt: combine(datePart(transfer.occurredAt), e.target.value) });
-            }}
-          />
-        </label>
-      </div>
-
-      <label className="field-label">
-        {t('transaction.note')}
-        <input
-          className="text-input"
-          placeholder={t('transaction.optional')}
-          value={noteStr}
-          onChange={(e) => {
-            setNoteStr(e.target.value);
-            commit({ note: e.target.value || null });
-          }}
-        />
-      </label>
-
-      <div className="form-actions">
-        <button className="save-btn" onClick={onDone}>{t('common.done')}</button>
-      </div>
       {/* docs/87 ER-D4 — Delete at the bottom, away from Back. */}
-      <div className="form-actions transfer-delete">
-        <button className="text-link delete-link" onClick={remove}>{t('transfer.delete')}</button>
-      </div>
+      <button type="button" className="text-link delete-link record-delete" onClick={remove}>
+        {t('transfer.delete')}
+      </button>
+
+      {keypad && !wide && (
+        <div className="record-keypad-dock">
+          <AmountKeypad
+            amountCents={keypadCents}
+            currency={keypadCurrency}
+            direction="income"
+            onDigit={(d) => setKeypadCents(appendDigit(keypadCents, d, keypadCurrency))}
+            onBackspace={() => setKeypadCents(dropDigit(keypadCents, keypadCurrency))}
+            onToggleDirection={() => {}}
+            hidePreview
+            closeLabel={t('record.next')}
+            onClose={() => setKeypad(null)}
+          />
+        </div>
+      )}
+
+      {(sheet === 'from' || sheet === 'to') && (
+        <BottomSheet title={sheet === 'from' ? t('transfer.from') : t('transfer.to')} onClose={() => setSheet(null)}>
+          <AccountCurrencyPicker
+            accountId={sideAccountId}
+            currency={sideCurrency}
+            listOnly="account"
+            onChange={(accountId, currency) => {
+              pickSide(sheet, accountId, currency);
+              setSheet(null);
+            }}
+          />
+          <div className="field-label sheet-sublabel">{t('record.currency')}</div>
+          <AccountCurrencyPicker
+            accountId={sideAccountId}
+            currency={sideCurrency}
+            listOnly="currency"
+            onChange={(_accountId, currency) => {
+              pickSide(sheet, sideAccountId, currency);
+              setSheet(null);
+            }}
+          />
+        </BottomSheet>
+      )}
+      {sheet === 'when' && (
+        <BottomSheet title={t('record.when')} onClose={() => setSheet(null)}>
+          <div className="field-pair">
+            <label className="field-label">
+              {t('transaction.date')}
+              <input
+                className="text-input"
+                type="date"
+                value={datePart(transfer.occurredAt)}
+                onChange={(e) => {
+                  if (!e.target.value) return;
+                  commit({ occurredAt: combine(e.target.value, timePart(transfer.occurredAt)) });
+                }}
+              />
+            </label>
+            <label className="field-label">
+              {t('transaction.time')}
+              <input
+                className="text-input"
+                type="time"
+                value={timePart(transfer.occurredAt)}
+                onChange={(e) => {
+                  if (!e.target.value) return;
+                  commit({ occurredAt: combine(datePart(transfer.occurredAt), e.target.value) });
+                }}
+              />
+            </label>
+          </div>
+        </BottomSheet>
+      )}
     </div>
   );
 }

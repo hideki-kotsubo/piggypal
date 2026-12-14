@@ -838,7 +838,9 @@
     "delete": "删除转账",
     "confirmDelete": "删除这笔转账吗？在这里无法撤销。",
     "in": "转入 · {{currency}}",
-    "out": "转出 · {{currency}}"
+    "out": "转出 · {{currency}}",
+    "accounts": "账户",
+    "receivedLabel": "到账"
   },
   "record": {
     "amount": "金额",

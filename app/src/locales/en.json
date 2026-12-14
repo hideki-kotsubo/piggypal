@@ -873,7 +873,9 @@
     "delete": "Delete transfer",
     "confirmDelete": "Delete this transfer? This can't be undone from here.",
     "in": "Transfers in · {{currency}}",
-    "out": "Transfers out · {{currency}}"
+    "out": "Transfers out · {{currency}}",
+    "accounts": "Accounts",
+    "receivedLabel": "Received"
   },
   "record": {
     "amount": "Amount",

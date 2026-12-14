@@ -167,3 +167,16 @@ long names cut with "…" but saved in full). Also fixed: Enter in the
 Location field closed the panel and then reopened it, because the same
 key press went on to the Location row once focus returned there; the
 earlier check had closed the panel with Done, so it never caught this.
+
+2026-12-14, the Transfer screen in the same layout (`TransferScreen.tsx`,
+branch `feat/transfer-screen`): the amount on top, with "Received" under
+it when the two currencies differ (its own keypad, or a typed field on
+wide windows), then Expense / Income / Transfer. An Accounts card with
+From, Swap and To rows; each side opens a panel with its account list and
+currency list, and picking the other side's account still swaps the two.
+A Details card with When (panel) and Note; People (Only me) when it
+applies; Delete at the bottom; Done in the app bar; the keypad docked,
+closed by OK. Behaviour unchanged. New strings `transfer.accounts`,
+`transfer.receivedLabel` in all 8 languages. The scheduled-transfer
+screen (ScheduleScreen) keeps its own layout. Checked in headless
+Chromium, phone and desktop sizes: 19/19, no page errors.

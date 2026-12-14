@@ -838,7 +838,9 @@
     "delete": "이체 삭제",
     "confirmDelete": "이 이체를 삭제할까요? 여기서는 되돌릴 수 없습니다.",
     "in": "이체 입금 · {{currency}}",
-    "out": "이체 출금 · {{currency}}"
+    "out": "이체 출금 · {{currency}}",
+    "accounts": "계좌",
+    "receivedLabel": "받은 금액"
   },
   "record": {
     "amount": "금액",

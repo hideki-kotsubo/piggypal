@@ -3216,3 +3216,27 @@ button.record-row .record-row-value::after {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* docs/87 — the transfer screen in the record layout. */
+.record-amount-block .amount-received {
+  text-align: center;
+  margin-top: -0.3rem;
+}
+.record-card-hint {
+  margin: 0;
+  padding: 0.2rem 0 0.7rem;
+}
+.sheet-sublabel {
+  margin-top: 1rem;
+}
+.transfer-received-field {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--ink-muted);
+  font-size: 0.95rem;
+}
+.transfer-received-field .text-input {
+  margin-top: 0;
+  width: 9rem;
+  text-align: right;
+}

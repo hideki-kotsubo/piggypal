@@ -838,7 +838,9 @@
     "delete": "振替を削除",
     "confirmDelete": "この振替を削除しますか？ここからは元に戻せません。",
     "in": "振替入金 · {{currency}}",
-    "out": "振替出金 · {{currency}}"
+    "out": "振替出金 · {{currency}}",
+    "accounts": "口座",
+    "receivedLabel": "受取額"
   },
   "record": {
     "amount": "金額",

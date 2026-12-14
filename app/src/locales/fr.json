@@ -903,7 +903,9 @@
     "delete": "Supprimer le virement",
     "confirmDelete": "Supprimer ce virement ? Impossible d’annuler depuis ici.",
     "in": "Virements reçus · {{currency}}",
-    "out": "Virements envoyés · {{currency}}"
+    "out": "Virements envoyés · {{currency}}",
+    "accounts": "Comptes",
+    "receivedLabel": "Reçu"
   },
   "record": {
     "amount": "Montant",

@@ -16,6 +16,12 @@ How to write an entry (docs/59):
   and Play Store release notes.
 -->
 
+## Unreleased
+
+- **Transfers get the new record layout.** The amount on top, then From
+  and To in one card, each opening its own panel to pick the account and
+  currency. When and the note sit in Details, Done is at the top.
+
 ## 0.21.0 — 2026-12-14
 
 - **A cleaner record screen.** Amount on top, then Payment, Details and

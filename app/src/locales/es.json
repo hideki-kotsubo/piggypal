@@ -902,7 +902,9 @@
     "delete": "Eliminar transferencia",
     "confirmDelete": "¿Eliminar esta transferencia? No se puede deshacer desde aquí.",
     "in": "Transferencias recibidas · {{currency}}",
-    "out": "Transferencias enviadas · {{currency}}"
+    "out": "Transferencias enviadas · {{currency}}",
+    "accounts": "Cuentas",
+    "receivedLabel": "Recibido"
   },
   "record": {
     "amount": "Importe",

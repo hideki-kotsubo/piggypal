@@ -838,7 +838,9 @@
     "delete": "刪除轉帳",
     "confirmDelete": "刪除這筆轉帳嗎？在這裡無法撤銷。",
     "in": "轉入 · {{currency}}",
-    "out": "轉出 · {{currency}}"
+    "out": "轉出 · {{currency}}",
+    "accounts": "帳戶",
+    "receivedLabel": "入帳"
   },
   "record": {
     "amount": "金額",
