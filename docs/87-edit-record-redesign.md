@@ -114,11 +114,21 @@ the fresh-blank cleanup in `TransactionScreen`).
   amount is 0 (not "New expense": at 0 the kind can still be Income).
   **Done** moved to the top bar, right.
 - **Payment card:** Account and Currency rows open sheets
-  (`AccountCurrencyPicker` got `listOnly`); split legs, Add account,
-  Cancel split inside the card, each leg still with its own keypad.
+  (`AccountCurrencyPicker` got `listOnly`). Split parts are rows too
+  (2026-12-14): "Visa ›" opens the account panel (picking another part's
+  account swaps the two), the amount opens the same docked keypad (typed
+  field on wide windows), × removes, then "+ add another account" and
+  "Cancel split" rows. A part's sign follows the record's kind, and
+  switching Expense/Income on a split record now flips every part (it
+  used to flip only the total, leaving it out of step with its parts).
+- Opening any panel closes the keypads first.
 - **Details card:** Category (sheet with `CategoryPicker`), When (one
-  row, sheet with date + time), Note and Location typed in place;
-  location chips under it while it has focus or is empty.
+  row, sheet with date + time), Note typed in place. **Location** opens
+  its own panel too (changed 2026-12-14 at the user's request, replacing
+  ER-D8's typed-in-place chips): tall (`BottomSheet tall focusInput`),
+  the field focused at the top beside the panel's Done so both stay above
+  the phone keyboard, up to 12 most-used places under it (narrowed while
+  typing), tap one to pick and close, Enter closes, "Clear location".
 - **People card** only with a household or Only me: Paid by chips,
   Logged by (read-only), Only me with today's hints.
 - **Delete** at the bottom, same confirm.
@@ -128,9 +138,14 @@ Not changed: the transfer screen (`TransferScreen.tsx`) keeps its own
 layout; bringing it into the same cards is a follow-up.
 
 Checked: `tsc -b`; 402 unit tests (3 new for typed amounts); headless
-Chromium on a temporary local-only dev server, 18/18 at 390px and
+Chromium on a temporary local-only dev server, 16/16 at 390px and
 1280px: "+" opens "New record" with the keypad, typing, Next, Category /
 When / Account sheets, note, Income title, Delete at the bottom, amount
 tap reopens the keypad, Done saves; desktop typed "45.60" saved. French
 and Portuguese labels fit at 390px. Not on a phone yet (keypad vs the
 iOS home indicator).
+
+2026-12-14 follow-up check: Location panel + split rows, 12/12 (field
+focused, typed place saved and suggested next time, pick closes, parts as
+rows, docked part keypad, total = sum, part account swap, Income on a
+split keeps the total and saves +$8.00); the first check rerun, 16/16.

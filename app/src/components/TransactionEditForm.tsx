@@ -43,9 +43,17 @@ export function TransactionEditForm({ transaction, onDone }: { transaction: Tran
   const verifiedProfileId = useVerifiedProfileId();
   // docs/87 — which picker sheet is open, and the keypad on demand: open
   // for a record still at 0 (a new one from "+"), closed otherwise.
-  const [sheet, setSheet] = useState<'account' | 'currency' | 'category' | 'when' | null>(null);
+  const [sheet, setSheetState] = useState<'account' | 'currency' | 'category' | 'when' | 'location' | 'leg-account' | null>(null);
+  const [sheetLegId, setSheetLegId] = useState<string | null>(null);
+  // A panel always closes the keypads first: they'd sit behind it.
+  function setSheet(next: typeof sheet) {
+    if (next) {
+      setKeypadOpen(false);
+      setOpenLegId(null);
+    }
+    setSheetState(next);
+  }
   const [keypadOpen, setKeypadOpen] = useState(() => transaction.amountCents === 0);
-  const [locationFocused, setLocationFocused] = useState(false);
   const wide = useWidthClass() !== 'compact';
   // Local mirror of the Note field — `transaction.note` comes straight
   // from the store, and commit() writes through an async DB round-trip
@@ -84,13 +92,16 @@ export function TransactionEditForm({ transaction, onDone }: { transaction: Tran
   // "Costco" found it.
   const [merchantTyping, setMerchantTyping] = useState(false);
   const activeTransactions = useMemo(() => store.transactions.filter((t) => !t.deletedAt), [store.transactions]);
-  const merchantSuggestions = useMemo(
+  // docs/87 — the Location panel's list: most used first, narrowed only
+  // while typing (a stored value isn't used as a filter, docs/15).
+  const locationPanelSuggestions = useMemo(
     () =>
-      merchantStr && !merchantTyping
-        ? [merchantStr]
-        : locationSuggestions(activeTransactions, merchantStr, { excludeId: transaction.id }),
+      locationSuggestions(activeTransactions, merchantTyping ? merchantStr : '', { excludeId: transaction.id, limit: 12 }).filter(
+        (m) => !merchantTyping || m !== merchantStr,
+      ),
     [activeTransactions, merchantStr, merchantTyping, transaction.id],
   );
+
   // <= 0, not < 0 — a brand-new blank transaction (docs/19's "+" quick-add)
   // starts at exactly $0, which a real, already-entered transaction never
   // is; treating that as expense (the common case) rather than income
@@ -153,6 +164,15 @@ export function TransactionEditForm({ transaction, onDone }: { transaction: Tran
   }
 
   function toggleDirection() {
+    // docs/50 — a split record's total is the legs' sum, so flipping its
+    // kind flips every leg (before, only the total flipped and no longer
+    // matched its legs).
+    if (isSplit) {
+      for (const l of legs) store.updateTransactionSplit(l.id, { amountCents: -l.amountCents });
+      syncTotalFromLegs(legs.map((l) => ({ amountCents: -l.amountCents })));
+      setAmountCentsLocal(-legsTotal);
+      return;
+    }
     if (amountCentsLocal === 0) {
       setZeroDirection((d) => (d === 'expense' ? 'income' : 'expense'));
       return;
@@ -252,6 +272,7 @@ export function TransactionEditForm({ transaction, onDone }: { transaction: Tran
       setOpenLegId(null);
       return;
     }
+    setKeypadOpen(false);
     setOpenLegId(legId);
     setLegAmountLocal(currentAmount);
   }
@@ -259,9 +280,11 @@ export function TransactionEditForm({ transaction, onDone }: { transaction: Tran
   // docs/50 (revised) — each leg edit below also recomputes the total from
   // the legs as they'll be *after* this change (not the current `legs`,
   // which is one render behind the edit in flight).
+  // A leg's sign follows the record's kind (the keypad has no sign key).
+  const legDir: 'expense' | 'income' = transaction.amountCents > 0 ? 'income' : 'expense';
   function legPressDigit(d: string) {
     if (!openLegId) return;
-    const dir: 'expense' | 'income' = legAmountLocal <= 0 ? 'expense' : 'income';
+    const dir = legDir;
     const abs = appendDigit(legAmountLocal, d, transaction.currency);
     const next = dir === 'expense' ? -abs : abs;
     setLegAmountLocal(next);
@@ -271,17 +294,9 @@ export function TransactionEditForm({ transaction, onDone }: { transaction: Tran
 
   function legBackspace() {
     if (!openLegId) return;
-    const dir: 'expense' | 'income' = legAmountLocal <= 0 ? 'expense' : 'income';
+    const dir = legDir;
     const cents = dropDigit(legAmountLocal, transaction.currency);
     const next = dir === 'expense' ? -cents : cents;
-    setLegAmountLocal(next);
-    store.updateTransactionSplit(openLegId, { amountCents: next });
-    syncTotalFromLegs(legs.map((l) => (l.id === openLegId ? { ...l, amountCents: next } : l)));
-  }
-
-  function legToggleDirection() {
-    if (!openLegId) return;
-    const next = -legAmountLocal;
     setLegAmountLocal(next);
     store.updateTransactionSplit(openLegId, { amountCents: next });
     syncTotalFromLegs(legs.map((l) => (l.id === openLegId ? { ...l, amountCents: next } : l)));
@@ -290,9 +305,15 @@ export function TransactionEditForm({ transaction, onDone }: { transaction: Tran
   const account = store.accounts.find((a) => a.id === transaction.accountId);
   const showOnlyMe = (showHousehold || transaction.privateToProfileId !== null) && transaction.createdByUserId === getLocalUserId();
   const showKeypad = keypadOpen && !wide && !isSplit;
+  const openLeg = legs.find((l) => l.id === openLegId);
+  const sheetLeg = legs.find((l) => l.id === sheetLegId);
+  const accountName = (id: string | null) => {
+    const a = store.accounts.find((x) => x.id === id);
+    return a ? accountLabel(a) : '—';
+  };
 
   return (
-    <div className={`record-form${showKeypad ? ' with-keypad' : ''}`}>
+    <div className={`record-form${showKeypad || openLeg ? ' with-keypad' : ''}`}>
       {/* docs/87 ER-D2/ER-D3/ER-D10 — the amount on top, Expense / Income /
           Transfer under it. Phones type with the keypad (on demand);
           wide windows type into a plain field. While split, the total is
@@ -313,7 +334,10 @@ export function TransactionEditForm({ transaction, onDone }: { transaction: Tran
             type="button"
             className={`record-amount record-amount-tap${keypadOpen ? ' editing' : ''}`}
             aria-label={t('record.amount')}
-            onClick={() => setKeypadOpen((o) => !o)}
+            onClick={() => {
+              setOpenLegId(null);
+              setKeypadOpen((o) => !o);
+            }}
           >
             {formatAmount(Math.abs(amountCentsLocal), transaction.currency)}
           </button>
@@ -353,20 +377,47 @@ export function TransactionEditForm({ transaction, onDone }: { transaction: Tran
             />
           </div>
         ) : isSplit ? (
-          <div className="split-editor">
+          <>
+            {/* ER-D5 — each part is a row: account (panel) and amount
+                (docked keypad, or typed on wide windows). */}
             {legs.map((leg) => (
-              <div className="split-leg-row" key={leg.id}>
-                <AccountCurrencyPicker
-                  accountId={leg.accountId}
-                  currency={transaction.currency}
-                  onChange={(accountId) => store.updateTransactionSplit(leg.id, { accountId })}
-                  showCurrency={false}
-                />
-                <button className="split-leg-amount" onClick={() => toggleLegKeypad(leg.id, leg.amountCents)}>
-                  {formatAmount(leg.amountCents, transaction.currency)}
+              <div className="record-row record-leg" key={leg.id}>
+                <button
+                  type="button"
+                  className="record-leg-account"
+                  onClick={() => {
+                    setSheetLegId(leg.id);
+                    setSheet('leg-account');
+                  }}
+                >
+                  {accountName(leg.accountId)} ›
                 </button>
+                {wide ? (
+                  <input
+                    className="record-row-input record-leg-input"
+                    inputMode="decimal"
+                    aria-label={t('record.amount')}
+                    defaultValue={amountToText(Math.abs(leg.amountCents), transaction.currency)}
+                    onChange={(e) => {
+                      const abs = textToCents(e.target.value, transaction.currency);
+                      if (abs === null) return;
+                      const next = legDir === 'expense' ? -abs : abs;
+                      store.updateTransactionSplit(leg.id, { amountCents: next });
+                      syncTotalFromLegs(legs.map((l) => (l.id === leg.id ? { ...l, amountCents: next } : l)));
+                    }}
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    className={`record-leg-amount${openLegId === leg.id ? ' editing' : ''}`}
+                    onClick={() => toggleLegKeypad(leg.id, leg.amountCents)}
+                  >
+                    {formatAmount(Math.abs(openLegId === leg.id ? legAmountLocal : leg.amountCents), transaction.currency)}
+                  </button>
+                )}
                 {legs.length > 2 && (
                   <button
+                    type="button"
                     className="split-leg-remove"
                     aria-label={t('transaction.removeLeg')}
                     onClick={() => {
@@ -378,23 +429,17 @@ export function TransactionEditForm({ transaction, onDone }: { transaction: Tran
                     ×
                   </button>
                 )}
-                {openLegId === leg.id && (
-                  <AmountKeypad
-                    amountCents={Math.abs(legAmountLocal)}
-                    currency={transaction.currency}
-                    direction={legAmountLocal <= 0 ? 'expense' : 'income'}
-                    onDigit={legPressDigit}
-                    onBackspace={legBackspace}
-                    onToggleDirection={legToggleDirection}
-                  />
-                )}
               </div>
             ))}
             {canAddLeg && (
-              <button className="text-link" onClick={addLeg}>{t('transaction.addLeg')}</button>
+              <button type="button" className="record-row record-row-action" onClick={addLeg}>
+                <span className="record-row-label">{t('transaction.addLeg')}</span>
+              </button>
             )}
-            <button className="text-link delete-link" onClick={cancelSplit}>{t('transaction.cancelSplit')}</button>
-          </div>
+            <button type="button" className="record-row record-row-action record-row-warn" onClick={cancelSplit}>
+              <span className="record-row-label">{t('transaction.cancelSplit')}</span>
+            </button>
+          </>
         ) : (
           <button type="button" className="record-row record-row-action" onClick={beginSplit}>
             <span className="record-row-label">{t('transaction.split')}</span>
@@ -428,39 +473,10 @@ export function TransactionEditForm({ transaction, onDone }: { transaction: Tran
             }}
           />
         </label>
-        <label className="record-row">
+        <button type="button" className="record-row" onClick={() => setSheet('location')}>
           <span className="record-row-label">{t('transaction.location')}</span>
-          <input
-            className="record-row-input"
-            placeholder={t('transaction.optional')}
-            value={merchantStr}
-            onFocus={() => setLocationFocused(true)}
-            onBlur={() => setTimeout(() => setLocationFocused(false), 150)}
-            onChange={(e) => {
-              const v = e.target.value;
-              setMerchantStr(v);
-              setMerchantTyping(true);
-              commit({ merchant: v || null });
-            }}
-          />
-        </label>
-        {(locationFocused || !merchantStr) && merchantSuggestions.length > 0 && (
-          <div className="chip-row record-chips">
-            {merchantSuggestions.map((m) => (
-              <button
-                key={m}
-                className={`chip ${m === merchantStr ? 'picked' : ''}`}
-                onClick={() => {
-                  setMerchantStr(m);
-                  setMerchantTyping(false);
-                  commit({ merchant: m });
-                }}
-              >
-                {m}
-              </button>
-            ))}
-          </div>
-        )}
+          <span className={`record-row-value${merchantStr ? '' : ' muted'}`}>{merchantStr || t('transaction.optional')}</span>
+        </button>
       </section>
 
       {/* ER-D6 — People, only when it has something to show. */}
@@ -527,6 +543,93 @@ export function TransactionEditForm({ transaction, onDone }: { transaction: Tran
         </div>
       )}
 
+      {openLeg && !wide && (
+        <div className="record-keypad-dock">
+          <AmountKeypad
+            amountCents={Math.abs(legAmountLocal)}
+            currency={transaction.currency}
+            direction={legDir}
+            onDigit={legPressDigit}
+            onBackspace={legBackspace}
+            onToggleDirection={() => {}}
+            hidePreview
+            closeLabel={t('record.next')}
+            onClose={() => setOpenLegId(null)}
+          />
+        </div>
+      )}
+
+      {sheet === 'leg-account' && sheetLeg && (
+        <BottomSheet title={t('record.account')} onClose={() => setSheet(null)}>
+          <AccountCurrencyPicker
+            accountId={sheetLeg.accountId}
+            currency={transaction.currency}
+            listOnly="account"
+            onChange={(accountId) => {
+              // Two parts on one account make no sense: picking another
+              // part's account swaps the two, like From/To on transfers.
+              const other = legs.find((l) => l.id !== sheetLeg.id && l.accountId === accountId);
+              if (other) store.updateTransactionSplit(other.id, { accountId: sheetLeg.accountId });
+              store.updateTransactionSplit(sheetLeg.id, { accountId });
+              setSheet(null);
+            }}
+          />
+        </BottomSheet>
+      )}
+      {sheet === 'location' && (
+        <BottomSheet title={t('transaction.location')} onClose={() => setSheet(null)} tall focusInput>
+          {/* docs/87 — the field at the top (the panel's Done beside the
+              title), so both stay above the phone keyboard; suggestions
+              right under, best first. Enter closes it too. */}
+          <div className="location-sheet-field">
+            <input
+              className="text-input"
+              placeholder={t('transaction.optional')}
+              value={merchantStr}
+              enterKeyHint="done"
+              onChange={(e) => {
+                const v = e.target.value;
+                setMerchantStr(v);
+                setMerchantTyping(true);
+                commit({ merchant: v.trim() || null });
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') setSheet(null);
+              }}
+            />
+          </div>
+          {merchantStr && (
+            <button
+              type="button"
+              className="text-link location-clear"
+              onClick={() => {
+                setMerchantStr('');
+                setMerchantTyping(false);
+                commit({ merchant: null });
+              }}
+            >
+              {t('record.clearLocation')}
+            </button>
+          )}
+          <div className="location-suggestions">
+            {locationPanelSuggestions.map((m) => (
+              <button
+                type="button"
+                key={m}
+                className={`record-row${m === merchantStr ? ' picked' : ''}`}
+                onClick={() => {
+                  setMerchantStr(m);
+                  setMerchantTyping(false);
+                  commit({ merchant: m });
+                  setSheet(null);
+                }}
+              >
+                <span>{m}</span>
+              </button>
+            ))}
+          </div>
+        </BottomSheet>
+      )}
       {sheet === 'account' && (
         <BottomSheet title={t('record.account')} onClose={() => setSheet(null)}>
           <AccountCurrencyPicker

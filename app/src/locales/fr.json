@@ -918,6 +918,7 @@
     "next": "OK",
     "expense": "Dépense",
     "income": "Revenu",
-    "newRecord": "Nouvelle entrée"
+    "newRecord": "Nouvelle entrée",
+    "clearLocation": "Effacer le lieu"
   }
 }

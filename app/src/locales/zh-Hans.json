@@ -853,6 +853,7 @@
     "next": "确定",
     "expense": "支出",
     "income": "收入",
-    "newRecord": "新记录"
+    "newRecord": "新记录",
+    "clearLocation": "清除地点"
   }
 }

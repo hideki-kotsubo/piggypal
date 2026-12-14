@@ -853,6 +853,7 @@
     "next": "OK",
     "expense": "支出",
     "income": "収入",
-    "newRecord": "新しい記録"
+    "newRecord": "新しい記録",
+    "clearLocation": "場所を消去"
   }
 }

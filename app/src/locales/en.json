@@ -888,6 +888,7 @@
     "next": "OK",
     "expense": "Expense",
     "income": "Income",
-    "newRecord": "New record"
+    "newRecord": "New record",
+    "clearLocation": "Clear location"
   }
 }

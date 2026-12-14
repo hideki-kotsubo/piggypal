@@ -17,11 +17,18 @@ export function BottomSheet({
   eyebrow,
   onClose,
   children,
+  tall = false,
+  focusInput = false,
 }: {
   title: string;
   eyebrow?: string;
   onClose: () => void;
   children: ReactNode;
+  // docs/87 — a panel you type in (Location): near full height so its
+  // field at the top stays above the phone keyboard, and the field gets
+  // focus instead of the panel itself.
+  tall?: boolean;
+  focusInput?: boolean;
 }) {
   const { t } = useTranslation();
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -35,7 +42,9 @@ export function BottomSheet({
 
   useEffect(() => {
     const previousFocus = document.activeElement as HTMLElement | null;
-    sheetRef.current?.focus();
+    const input = focusInput ? sheetRef.current?.querySelector('input') : null;
+    if (input) input.focus();
+    else sheetRef.current?.focus();
     const previousOverflow = document.body.style.overflow;
     if (!inline) document.body.style.overflow = 'hidden';
     const onKey = (e: KeyboardEvent) => {
@@ -73,7 +82,7 @@ export function BottomSheet({
   return createPortal(
     <div className={`sheet-layer${wide ? ' sheet-layer-dialog' : ''}`}>
       <div className="sheet-scrim" onClick={onClose} aria-hidden="true" />
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={sheetRef}>
+      <div className={`sheet${tall ? ' sheet-tall' : ''}`} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={sheetRef}>
         <div className="sheet-grab" aria-hidden="true" />
         <div className="sheet-head">
           <div className="sheet-titles">

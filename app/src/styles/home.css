@@ -3139,3 +3139,63 @@ button.record-row .record-row-value::after {
 .app-bar-done {
   padding: 0.35rem 0.9rem;
 }
+/* docs/87 — split parts as rows; the Location panel. */
+.record-leg {
+  gap: 0.5rem;
+}
+.record-leg-account,
+.record-leg-amount {
+  background: none;
+  border: none;
+  font-family: var(--sans);
+  font-size: 0.95rem;
+  color: var(--ink);
+  cursor: pointer;
+  padding: 0.3rem 0;
+}
+.record-leg-account {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.record-leg-amount {
+  font-variant-numeric: tabular-nums;
+  border-bottom: 2px solid transparent;
+}
+.record-leg-amount.editing {
+  border-bottom-color: var(--accent);
+}
+.record-leg-input {
+  flex: 0 0 7rem;
+}
+.record-row-warn .record-row-label {
+  color: var(--warn);
+}
+.sheet.sheet-tall {
+  height: 88svh;
+}
+.location-sheet-field {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.location-sheet-field .text-input {
+  margin-top: 0;
+  flex: 1 1 auto;
+}
+.location-clear {
+  margin-top: 0.5rem;
+}
+.location-suggestions {
+  margin-top: 0.6rem;
+}
+.location-suggestions .record-row:first-child {
+  border-top: none;
+}
+.location-suggestions .record-row.picked {
+  color: var(--accent);
+  font-weight: 600;
+}

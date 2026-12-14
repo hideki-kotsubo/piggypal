@@ -917,6 +917,7 @@
     "next": "OK",
     "expense": "Despesa",
     "income": "Receita",
-    "newRecord": "Novo registro"
+    "newRecord": "Novo registro",
+    "clearLocation": "Limpar local"
   }
 }
