@@ -3175,7 +3175,24 @@ button.record-row .record-row-value::after {
   color: var(--warn);
 }
 .sheet.sheet-tall {
-  height: 88svh;
+  height: 70dvh;
+}
+.sheet-layer:not(.sheet-layer-dialog) .sheet.sheet-tall {
+  /* The layer follows the area above the keyboard (BottomSheet), so fill
+     it, leaving a strip of scrim at the top to tap away. */
+  height: min(88svh, calc(100% - max(env(safe-area-inset-top, 0px), 12px) - 24px));
+  max-height: none;
+  /* Fade, not slide: the field is focused on open, and a field that is
+     still below the screen makes iOS scroll the page away from it. */
+  animation: sheet-fade 0.18s ease-out;
+}
+@keyframes sheet-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 .location-sheet-field {
   display: flex;

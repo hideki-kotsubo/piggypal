@@ -149,3 +149,14 @@ iOS home indicator).
 focused, typed place saved and suggested next time, pick closes, parts as
 rows, docked part keypad, total = sum, part account swap, Income on a
 split keeps the total and saves +$8.00); the first check rerun, 16/16.
+
+2026-12-14, first iPhone test (iPhone 17e, Safari): the Location panel
+opened as a blank white screen. The panel slid up from below the screen
+and its field was focused at the start of the slide, so Safari scrolled
+the whole view to the still-hidden field and left the panel out of sight.
+Fix: the tall panel fades in instead of sliding, the field is focused with
+`preventScroll`, and on phones the panel's layer follows
+`window.visualViewport` (top and height), so it always sits in the area
+above the keyboard. Checked in Chromium as a phone (10/10, with the
+visible area shrunk to stand in for the keyboard); WebKit can't run here,
+so the real check is the iPhone again.
