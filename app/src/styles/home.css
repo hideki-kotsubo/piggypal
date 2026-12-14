@@ -3207,12 +3207,12 @@ button.record-row .record-row-value::after {
   margin-top: 0.5rem;
 }
 .location-suggestions {
-  margin-top: 0.6rem;
+  margin-top: 0.8rem;
 }
-.location-suggestions .record-row:first-child {
-  border-top: none;
-}
-.location-suggestions .record-row.picked {
-  color: var(--accent);
-  font-weight: 600;
+/* Long place names are cut with "…"; the full name is what gets saved. */
+.location-suggestions .chip {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }

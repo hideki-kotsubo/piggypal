@@ -160,3 +160,10 @@ Fix: the tall panel fades in instead of sliding, the field is focused with
 above the keyboard. Checked in Chromium as a phone (10/10, with the
 visible area shrunk to stand in for the keyboard); WebKit can't run here,
 so the real check is the iPhone again.
+
+2026-12-14, follow-up: the Location panel's places are chips now, like
+Category's (more fit above the keyboard: 10 of 10 in the phone check,
+long names cut with "…" but saved in full). Also fixed: Enter in the
+Location field closed the panel and then reopened it, because the same
+key press went on to the Location row once focus returned there; the
+earlier check had closed the panel with Done, so it never caught this.

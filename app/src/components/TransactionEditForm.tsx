@@ -594,7 +594,13 @@ export function TransactionEditForm({ transaction, onDone }: { transaction: Tran
                 commit({ merchant: v.trim() || null });
               }}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') setSheet(null);
+                // preventDefault: closing hands focus back to the Location
+                // row, and the rest of this Enter press would "click" it
+                // and open the panel again.
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  setSheet(null);
+                }
               }}
             />
           </div>
@@ -611,12 +617,13 @@ export function TransactionEditForm({ transaction, onDone }: { transaction: Tran
               {t('record.clearLocation')}
             </button>
           )}
-          <div className="location-suggestions">
+          <div className="chip-row location-suggestions">
             {locationPanelSuggestions.map((m) => (
               <button
                 type="button"
                 key={m}
-                className={`record-row${m === merchantStr ? ' picked' : ''}`}
+                title={m}
+                className={`chip${m === merchantStr ? ' picked' : ''}`}
                 onClick={() => {
                   setMerchantStr(m);
                   setMerchantTyping(false);
@@ -624,7 +631,7 @@ export function TransactionEditForm({ transaction, onDone }: { transaction: Tran
                   setSheet(null);
                 }}
               >
-                <span>{m}</span>
+                {m}
               </button>
             ))}
           </div>
