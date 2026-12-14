@@ -1,7 +1,9 @@
 # 86 — Health insurance: coverage, reimbursements, savings
 
-Status: stub, 2026-12-09. **Proposals only (INS-D numbers), nothing
-decided or built.**
+Status: INS-D1–INS-D11 accepted 2026-12-14 ("we are good to start"),
+with a received reimbursement as its own record (INS-D14). Design
+INS-D12–INS-D21 written 2026-12-14 on `feat/health-insurance`; nothing
+built yet.
 
 ## The ask
 
@@ -115,7 +117,89 @@ Plan saving over a period = covered − premiums paid for that plan.
   like any other table for signed-in users. No new gate point (locked
   decision 5 unchanged).
 
-## To design
+## Design (2026-12-14)
+
+All schema lands in **one migration** in phase 1, so later phases are
+app-only releases.
+
+- **INS-D12. `coverage_sources` table** (docs/88 BEN-D9's name; the UI
+  says "plans"). `id`, `user_id`, `name`, `kind` (`insurance` now,
+  `benefit` for docs/88 later), `holder_profile_id` (nullable: whose plan
+  it is), `archived`, `deleted_at`, timestamps. Shared with the household
+  like accounts; never private. Archived, not deleted, while anything
+  references it.
+
+- **INS-D13. `transaction_coverages` table**, a child of the expense.
+  `id`, `user_id`, `transaction_id` (FK), `source_id` (FK), `kind`
+  (`counter` | `claim`), `amount_cents >= 0`, `status` for claims
+  (`claimed` | `received` | `denied`; null for counter),
+  `claimed_on` (date), `reimbursement_transaction_id` (FK, unique,
+  nullable), `note`, `private_to_profile_id` (server-kept copy of the
+  expense's, like `transaction_splits`, docs/77), `deleted_at`,
+  timestamps. No currency column: always the expense's (INS-D5). A claim's
+  amount is what's expected until it's received, then what arrived.
+  FK-safe: the expense row is always queued for upload before its
+  coverages (PowerSync uploads in order).
+
+- **INS-D14. A received claim is its own record.** Marking a claim
+  received creates a `transactions` row: **positive** amount, the account
+  the money arrived in, the date it arrived, the **expense's category**,
+  note "Reimbursement · <plan>", the expense's Only me flag. The coverage
+  row links to it. It shows in lists, the account page and balances like
+  any deposit (and the statement audit can match it, docs/81). Undoing
+  "received" soft-deletes that record. Editing its amount updates the
+  claim's amount.
+
+- **INS-D15. Money back reduces its category, never counts as income.**
+  A positive record in an **expense** category is money back: budgets,
+  category totals, Insights and the trend subtract it from that category;
+  income totals only count income categories. This also gives store
+  returns a proper home (INS-D9) with no extra machinery.
+  **Which month it reduces: see INS-D16.**
+
+- **INS-D16. Month of a linked reimbursement — open question.**
+  (a) *The expense's month (recommended)*: a December physio visit
+  reimbursed in January shows Health December = 20 once the money
+  arrives; January is untouched. Matches "the budget shows the real
+  cost". December's numbers change after the fact.
+  (b) *The month the money arrived*: December shows 100, January −80.
+  Simpler, matches the bank statement, but Health can go negative in a
+  month. An unlinked return always counts in its own month either way.
+
+- **INS-D17. Health categories.** `categories.is_health` (synced),
+  true for `cat-health` and its four children on day one (migration on
+  the server; a one-time local update for devices that never sync). A
+  switch on the category's edit panel. The Insurance section shows on
+  records in a health category, or that already have coverage.
+
+- **INS-D18. Patient.** `transactions.patient_profile_id`, nullable,
+  defaulting to the payer when coverage is first added. Shown only in
+  the Insurance section.
+
+- **INS-D19. Premiums.** `transactions.premium_source_id` and
+  `scheduled_payments.premium_source_id`: a premium is a normal expense
+  tagged with its plan, and a scheduled premium posts already tagged.
+  A plan with no tagged premiums is "premium not tracked" (INS-D6).
+
+- **INS-D20. Upload rules.** Coverage rows follow their expense's owner
+  and privacy (`privateGuard`, as for splits); a coverage pointing at a
+  plan or reimbursement in another account is refused; amounts `>= 0`;
+  status only on claims. Account deletion and P2P sync include both
+  tables; P2P leaves private coverage rows out of someone-else syncs.
+
+- **INS-D21. Phases.**
+  1. Schema + API + sync (all of the above). Settings → Insurance plans.
+     Health switch on categories. The Insurance section on the record
+     screen: add counter coverage or a claim per plan, mark a claim
+     received (creates the reimbursement record), denied, or undo. Money
+     back in budgets, category totals, Insights and the trend (INS-D15/16).
+     Patient on the record.
+  2. Insurance summary per plan, per patient and total for a year
+     (INS-D7), the pending claims list, premiums tagging (INS-D19).
+  3. Later: yearly per-service limits, tax export, matching insurer
+     deposits in statement import (docs/81).
+
+## To design (later)
 
 - Schema: `insurance_plans`; a child table of the transaction for
   coverages (`transaction_id`, `plan_id`, `kind` counter|claim,
