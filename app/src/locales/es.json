@@ -903,5 +903,21 @@
     "confirmDelete": "¿Eliminar esta transferencia? No se puede deshacer desde aquí.",
     "in": "Transferencias recibidas · {{currency}}",
     "out": "Transferencias enviadas · {{currency}}"
+  },
+  "record": {
+    "amount": "Importe",
+    "payment": "Pago",
+    "details": "Detalles",
+    "people": "Personas",
+    "account": "Cuenta",
+    "currency": "Moneda",
+    "category": "Categoría",
+    "when": "Cuándo",
+    "loggedBy": "Registrado por",
+    "next": "OK",
+    "expense": "Gasto",
+    "income": "Ingreso",
+    "newRecord": "Nuevo registro",
+    "clearLocation": "Borrar ubicación"
   }
 }

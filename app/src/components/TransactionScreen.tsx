@@ -73,12 +73,30 @@ export function TransactionScreen() {
     };
   }, [inPane, id]);
 
+  // docs/87 ER-D3 — the title follows the record's kind. A blank one
+  // from "+" is "New record" until it has an amount.
+  const title = !transaction
+    ? t('transaction.title')
+    : transaction.amountCents === 0
+      ? t('record.newRecord')
+      : transaction.amountCents > 0
+        ? t('record.income')
+        : t('record.expense');
+
   return (
     <main className="home">
       <div className="app-bar">
         <button className="back-link" onClick={finish}>← {t('common.back')}</button>
-        <span className="wordmark">{t('transaction.title')}</span>
-        <span style={{ width: '3rem' }} />
+        <span className="wordmark">{title}</span>
+        {/* docs/87 — Done top right; every field autosaves, so this only
+            makes it obvious that leaving is safe. */}
+        {transaction ? (
+          <button type="button" className="save-btn app-bar-done" onClick={finish}>
+            {t('common.done')}
+          </button>
+        ) : (
+          <span style={{ width: '3rem' }} />
+        )}
       </div>
 
       {transaction ? (

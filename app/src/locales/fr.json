@@ -904,5 +904,21 @@
     "confirmDelete": "Supprimer ce virement ? Impossible d’annuler depuis ici.",
     "in": "Virements reçus · {{currency}}",
     "out": "Virements envoyés · {{currency}}"
+  },
+  "record": {
+    "amount": "Montant",
+    "payment": "Paiement",
+    "details": "Détails",
+    "people": "Personnes",
+    "account": "Compte",
+    "currency": "Devise",
+    "category": "Catégorie",
+    "when": "Quand",
+    "loggedBy": "Saisi par",
+    "next": "OK",
+    "expense": "Dépense",
+    "income": "Revenu",
+    "newRecord": "Nouvelle entrée",
+    "clearLocation": "Effacer le lieu"
   }
 }

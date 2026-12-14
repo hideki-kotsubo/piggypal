@@ -17,14 +17,22 @@ export function BottomSheet({
   eyebrow,
   onClose,
   children,
+  tall = false,
+  focusInput = false,
 }: {
   title: string;
   eyebrow?: string;
   onClose: () => void;
   children: ReactNode;
+  // docs/87 — a panel you type in (Location): near full height so its
+  // field at the top stays above the phone keyboard, and the field gets
+  // focus instead of the panel itself.
+  tall?: boolean;
+  focusInput?: boolean;
 }) {
   const { t } = useTranslation();
   const sheetRef = useRef<HTMLDivElement>(null);
+  const layerRef = useRef<HTMLDivElement>(null);
   const slot = useDetailSlot();
   const wide = useWidthClass() !== 'compact';
   const inline = wide && slot !== null;
@@ -35,7 +43,11 @@ export function BottomSheet({
 
   useEffect(() => {
     const previousFocus = document.activeElement as HTMLElement | null;
-    sheetRef.current?.focus();
+    const input = focusInput ? sheetRef.current?.querySelector('input') : null;
+    // preventScroll: iOS Safari otherwise scrolls the whole page to "find"
+    // the field and can leave the panel off-screen behind the keyboard.
+    if (input) input.focus({ preventScroll: true });
+    else sheetRef.current?.focus();
     const previousOverflow = document.body.style.overflow;
     if (!inline) document.body.style.overflow = 'hidden';
     const onKey = (e: KeyboardEvent) => {
@@ -51,6 +63,28 @@ export function BottomSheet({
     // the sheet is open without remounting it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // A tall phone panel follows the visible area above the keyboard. iOS
+  // doesn't shrink fixed layers when the keyboard opens, so without this
+  // the panel's bottom (and on a scroll, all of it) sits behind it.
+  const followViewport = tall && !wide;
+  useEffect(() => {
+    const vv = window.visualViewport;
+    const layer = layerRef.current;
+    if (!followViewport || !vv || !layer) return;
+    const sync = () => {
+      layer.style.top = `${vv.offsetTop}px`;
+      layer.style.height = `${vv.height}px`;
+      layer.style.bottom = 'auto';
+    };
+    sync();
+    vv.addEventListener('resize', sync);
+    vv.addEventListener('scroll', sync);
+    return () => {
+      vv.removeEventListener('resize', sync);
+      vv.removeEventListener('scroll', sync);
+    };
+  }, [followViewport]);
 
   if (inline) {
     return createPortal(
@@ -71,9 +105,9 @@ export function BottomSheet({
   }
 
   return createPortal(
-    <div className={`sheet-layer${wide ? ' sheet-layer-dialog' : ''}`}>
+    <div className={`sheet-layer${wide ? ' sheet-layer-dialog' : ''}`} ref={layerRef}>
       <div className="sheet-scrim" onClick={onClose} aria-hidden="true" />
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={sheetRef}>
+      <div className={`sheet${tall ? ' sheet-tall' : ''}`} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={sheetRef}>
         <div className="sheet-grab" aria-hidden="true" />
         <div className="sheet-head">
           <div className="sheet-titles">

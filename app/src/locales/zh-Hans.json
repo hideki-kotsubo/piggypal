@@ -839,5 +839,21 @@
     "confirmDelete": "删除这笔转账吗？在这里无法撤销。",
     "in": "转入 · {{currency}}",
     "out": "转出 · {{currency}}"
+  },
+  "record": {
+    "amount": "金额",
+    "payment": "付款",
+    "details": "详情",
+    "people": "成员",
+    "account": "账户",
+    "currency": "货币",
+    "category": "类别",
+    "when": "时间",
+    "loggedBy": "记录人",
+    "next": "确定",
+    "expense": "支出",
+    "income": "收入",
+    "newRecord": "新记录",
+    "clearLocation": "清除地点"
   }
 }

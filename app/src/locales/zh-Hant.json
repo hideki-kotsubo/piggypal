@@ -839,5 +839,21 @@
     "confirmDelete": "刪除這筆轉帳嗎？在這裡無法撤銷。",
     "in": "轉入 · {{currency}}",
     "out": "轉出 · {{currency}}"
+  },
+  "record": {
+    "amount": "金額",
+    "payment": "付款",
+    "details": "詳情",
+    "people": "成員",
+    "account": "帳戶",
+    "currency": "貨幣",
+    "category": "類別",
+    "when": "時間",
+    "loggedBy": "記錄人",
+    "next": "確定",
+    "expense": "支出",
+    "income": "收入",
+    "newRecord": "新記錄",
+    "clearLocation": "清除地點"
   }
 }
