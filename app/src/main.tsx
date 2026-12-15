@@ -16,6 +16,7 @@ import { TransactionList } from './components/TransactionList'
 import { TransactionScreen } from './components/TransactionScreen'
 import { TransferScreen } from './components/TransferScreen'
 import { DuplicateTransactionsScreen } from './components/DuplicateTransactionsScreen'
+import { InsurancePlansScreen } from './components/InsurancePlansScreen'
 import { ImportScreen } from './components/ImportScreen'
 import { InboxScreen } from './components/InboxScreen'
 import { AccountsScreen } from './components/AccountsScreen'
@@ -83,6 +84,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="delete-account" element={<DeleteAccountScreen />} />
               <Route path="about" element={<AboutScreen />} />
               <Route path="import" element={<ImportScreen />} />
+              <Route path="insurance" element={<InsurancePlansScreen />} />
               {/* docs/71 — the old Profiles screen folded into Household. */}
               <Route path="profiles" element={<Navigate to="/settings/household" replace />} />
             </Route>

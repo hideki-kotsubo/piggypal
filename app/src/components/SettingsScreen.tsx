@@ -31,6 +31,7 @@ export function SettingsScreen() {
   const accountCount = store.accounts.filter((a) => !a.archived).length;
   const categoryCount = store.categories.filter((c) => !c.archived).length;
   const scheduleCount = store.scheduledPayments.filter((r) => !r.archived && !r.deletedAt).length;
+  const planCount = store.coverageSources.filter((p) => !p.archived && !p.deletedAt).length;
   const languageLabel = LANGUAGES.find((l) => l.tag === language)?.label ?? language;
   const themeLabel = t(themeMode === 'system' ? 'settings.themeSystem' : themeMode === 'light' ? 'settings.themeLight' : 'settings.themeDark');
 
@@ -76,6 +77,14 @@ export function SettingsScreen() {
           icon="calendar"
           label={t('settings.scheduledPayments')}
           meta={scheduleCount > 0 ? t('settingsHub.activeCount', { count: scheduleCount }) : undefined}
+        />
+        {/* docs/86 — health plans; coverage is recorded on each expense. */}
+        <HubRow
+          to="/settings/insurance"
+          icon="heart"
+          label={t('insurance.title')}
+          meta={planCount > 0 ? String(planCount) : undefined}
+          sub={planCount === 0 ? t('insurance.hubSub') : undefined}
         />
         {/* docs/81 — only the former-app adapter exists so far, which is
             useful to the owner alone, so the row shows in dev builds only;
@@ -179,9 +188,10 @@ function Chevron() {
   );
 }
 
-type IconName = 'wallet' | 'tag' | 'calendar' | 'people' | 'phone' | 'sun' | 'globe' | 'mic' | 'info' | 'download' | 'upload' | 'cloud';
+type IconName = 'heart' | 'wallet' | 'tag' | 'calendar' | 'people' | 'phone' | 'sun' | 'globe' | 'mic' | 'info' | 'download' | 'upload' | 'cloud';
 
 const ICON_PATHS: Record<IconName, ReactNode> = {
+  heart: <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />,
   wallet: <><rect x="3" y="6" width="18" height="13" rx="2" /><path d="M3 10h18" /></>,
   tag: <><path d="M3 12V4h8l9 9-8 8z" /><circle cx="7.5" cy="8.5" r="1.2" /></>,
   calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></>,

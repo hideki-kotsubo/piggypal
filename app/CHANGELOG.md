@@ -16,6 +16,22 @@ How to write an entry (docs/59):
   and Play Store release notes.
 -->
 
+## Unreleased
+
+Health insurance, first part.
+
+- **Health insurance plans.** Add the plans you use in Settings → Health
+  insurance, and whose plan each one is.
+- **Coverage on health expenses.** Records in health categories get an
+  Insurance section: note what a plan paid at the counter, or send a claim
+  and mark it received when the money arrives.
+- **Reimbursements lower your health spending.** The money back is logged
+  in the account it went into, counts against the expense's category and
+  month, and never counts as income.
+- **Choose your health categories.** Medical, Dental, Pharmacy and Vision
+  start as health categories; turn the Health switch on or off for any
+  expense category.
+
 ## 0.23.0 — 2026-12-14
 
 - **Scheduled payments get the new layout.** Rent, installments and

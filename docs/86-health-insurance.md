@@ -2,8 +2,17 @@
 
 Status: INS-D1–INS-D11 accepted 2026-12-14 ("we are good to start"),
 with a received reimbursement as its own record (INS-D14). Design
-INS-D12–INS-D21 written 2026-12-14 on `feat/health-insurance`; nothing
-built yet.
+INS-D12–INS-D21 written 2026-12-14 on `feat/health-insurance`. **Phase 1
+built 2026-12-14 on that branch, not released**: migration
+`2026-12-14-health-insurance.sql`, sync streams, upload rules, store,
+`lib/spending.ts` (money back nets its category in the expense's month,
+INS-D16a), Settings → Health insurance (`InsurancePlansScreen`), the
+record screen's Insurance card (`InsuranceCard`), the Health switch on
+categories, strings in all 8 languages. Checked: upload handler 13/13 +
+private copies 3/3 (rolled back on dev), 407 unit tests, browser 21/21
+(phone + desktop, not signed in). Not yet: a signed-in device, a phone,
+phase 2 (summary, pending claims list, premiums). Known gap: the list's
+Type filter counts a reimbursement as Income by its sign.
 
 ## The ask
 

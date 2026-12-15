@@ -3256,3 +3256,40 @@ button.record-row .record-row-value::after {
 .schedule-actions {
   justify-content: center;
 }
+
+/* docs/86 — health insurance */
+.insurance-amount-field {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+}
+.insurance-amount-field .text-input {
+  flex: 1;
+  min-width: 0;
+}
+.insurance-amount-field > span {
+  color: var(--muted, inherit);
+  font-variant-numeric: tabular-nums;
+}
+.insurance-claim-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+.insurance-numbers {
+  font-variant-numeric: tabular-nums;
+}
+.insurance-refund-of {
+  margin: 0.25rem 0 0.75rem;
+}
+.insurance-plan-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.health-toggle-hint {
+  display: block;
+  margin-top: 0.15rem;
+}

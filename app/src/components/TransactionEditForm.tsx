@@ -8,10 +8,12 @@ import { AmountKeypad } from './AmountKeypad';
 import { CategoryPicker } from './CategoryPicker';
 import { PayerBadge } from './PayerBadge';
 import { hasHousehold, householdMembers, personLabel, useHouseholdPeers } from '../lib/household';
-import { accountLabel, formatAmount, formatDateTime, nowUtc } from '../lib/format';
+import { accountLabel, formatAmount, formatDateTime, nowUtc, transactionTitle } from '../lib/format';
 import { useWidthClass } from '../lib/layout';
 import { BottomSheet } from './BottomSheet';
 import { LocationSheet } from './LocationSheet';
+import { InsuranceCard } from './InsuranceCard';
+import { isHealthCategory } from '../lib/insurance';
 import { locationSuggestions } from '../lib/locationSuggestions';
 import { useAuthAccount, useVerifiedProfileId } from '../lib/auth';
 import { getLocalUserId } from '../lib/identity';
@@ -85,6 +87,12 @@ export function TransactionEditForm({ transaction, onDone }: { transaction: Tran
   const [openLegId, setOpenLegId] = useState<string | null>(null);
   const [legAmountLocal, setLegAmountLocal] = useState(0);
   const category = store.categories.find((c) => c.id === transaction.categoryId);
+  // docs/86 — the Insurance card on health expenses or ones with coverage;
+  // a reimbursement record links back to its expense instead.
+  const hasCoverage = store.transactionCoverages.some((c) => c.transactionId === transaction.id && !c.deletedAt);
+  const showInsurance = transaction.amountCents <= 0 && (isHealthCategory(category) || hasCoverage);
+  const refundClaim = store.transactionCoverages.find((c) => c.reimbursementTransactionId === transaction.id && !c.deletedAt);
+  const refundOf = refundClaim ? store.transactions.find((x) => x.id === refundClaim.transactionId && !x.deletedAt) : undefined;
   // docs/15 Location chips: the six most used (lib/locationSuggestions).
   // Narrowing only happens while the user is typing in the field. A
   // location that's already set (stored, or just picked) shows as its
@@ -479,6 +487,18 @@ export function TransactionEditForm({ transaction, onDone }: { transaction: Tran
           <span className={`record-row-value${merchantStr ? '' : ' muted'}`}>{merchantStr || t('transaction.optional')}</span>
         </button>
       </section>
+
+      {/* docs/86 INS-D8 — Insurance, on health expenses (or any expense
+          that already has coverage). */}
+      {showInsurance && <InsuranceCard transaction={transaction} />}
+      {refundOf && (
+        <p className="field-hint insurance-refund-of">
+          {t('insurance.refundOf')}{' '}
+          <Link to={`/transactions/${refundOf.id}`} className="section-link">
+            {transactionTitle(refundOf, store.categories.find((c) => c.id === refundOf.categoryId))} · {formatAmount(Math.abs(refundOf.amountCents), refundOf.currency)}
+          </Link>
+        </p>
+      )}
 
       {/* ER-D6 — People, only when it has something to show. */}
       {(showHousehold || showOnlyMe) && (

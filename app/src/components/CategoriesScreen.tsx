@@ -478,6 +478,8 @@ function CategoryForm({
       kind: parent?.kind ?? initialKind,
       parentId: initialParentId,
       archived: false,
+      // docs/86 — a new subcategory of a health category is health too.
+      isHealth: parent?.isHealth ?? false,
       updatedAt: nowUtc(),
     };
   });
@@ -558,6 +560,17 @@ function CategoryForm({
           ))}
         </div>
       </div>
+
+      {/* docs/86 INS-D17 — records here get the Insurance section. */}
+      {current.kind === 'expense' && current.id !== ADJUSTMENT_CATEGORY_ID && (
+        <label className="schedule-toggle">
+          <input type="checkbox" checked={!!current.isHealth} onChange={(e) => commit({ isHealth: e.target.checked })} />
+          <span>
+            {t('insurance.healthCategory')}
+            <span className="field-hint health-toggle-hint">{t('insurance.healthCategoryHint')}</span>
+          </span>
+        </label>
+      )}
 
       {/* Only a category without subcategories can sit inside a group
           (D70's 2-level cap). */}
