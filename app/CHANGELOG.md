@@ -16,7 +16,7 @@ How to write an entry (docs/59):
   and Play Store release notes.
 -->
 
-## Unreleased
+## 0.24.0 — 2026-12-15
 
 Insurance, first part: health, car, home and more.
 
