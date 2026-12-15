@@ -3,7 +3,20 @@
 <!--
 How to write an entry (docs/59):
 
-- Write the next release's notes under "## Unreleased
+- Write the next release's notes under "## Unreleased", at the top.
+  Don't guess the version: scripts/deploy-app.sh turns the heading into
+  "## 0.3.0 — 2026-10-12" when you release, and refuses to release
+  without notes (pass --no-changelog for a silent release).
+- Write for people who use the app, not for developers: what they can
+  now do, or what works better. Skip refactors and internals.
+- An optional short paragraph, then "- " bullets. **Bold** is the only
+  formatting. Indent a line to continue the bullet above it.
+- The same text is shown in the app (About → What's new), on the
+  website's changelog page, and printed at release for the App Store
+  and Play Store release notes.
+-->
+
+## Unreleased
 
 Insurance, first part: health, car, home and more.
 
