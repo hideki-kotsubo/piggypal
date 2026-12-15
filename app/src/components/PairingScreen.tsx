@@ -10,7 +10,7 @@ import { scheduleTargetRefs, transferAccountRefs } from '../lib/transferList';
 import { usePairedPeers } from '../lib/peers';
 import { effectiveDeviceLabel } from '../lib/settings';
 import { useStore } from '../lib/store';
-import type { MergeSummary, PeerDataset, Transaction, TransactionSplit } from '../lib/types';
+import type { MergeSummary, PeerDataset, Transaction, TransactionCoverage, TransactionSplit } from '../lib/types';
 import { QrCanvas, QrScanStep } from './Qr';
 import { useAuthAccount } from '../lib/auth';
 
@@ -184,6 +184,10 @@ export function PairingScreen() {
         scheduledPayments: store.scheduledPayments,
         // docs/82 — transfers; "Only me" ones only to my own devices (D301).
         transfers: ownDevice ? store.transfers : store.transfers.filter((tr) => !tr.privateToProfileId),
+        // docs/86 — plans are shared; coverage of an "Only me" expense
+        // only goes to my own devices, like its split legs.
+        coverageSources: store.coverageSources,
+        transactionCoverages: coveragesWithoutPrivate(store.transactions, store.transactionCoverages, ownDevice),
         budgets: store.budgets,
       };
       const received = await exchangeJson<PeerDataset>(pc, localDataset);
@@ -191,6 +195,7 @@ export function PairingScreen() {
         ...received,
         ...withoutPrivate(received.transactions, received.transactionSplits, ownDevice),
         transfers: ownDevice ? received.transfers : received.transfers?.filter((tr) => !tr.privateToProfileId),
+        transactionCoverages: coveragesWithoutPrivate(received.transactions, received.transactionCoverages ?? [], ownDevice),
       };
       const summary = await store.applyPeerDataset(peerDataset, adoptPeerIdentity);
       // Upserts by peerLocalUserId (peers.ts) — a repeat sync with this
@@ -583,6 +588,18 @@ function QrShowStep({
   );
 }
 
+
+// docs/86 — the same for coverage rows: dropped when their expense or
+// refund is private (or unknown to the dataset), unless it's my own device.
+function coveragesWithoutPrivate(
+  transactions: Transaction[],
+  coverages: TransactionCoverage[],
+  ownDevice: boolean,
+): TransactionCoverage[] {
+  if (ownDevice) return coverages;
+  const shared = new Set(transactions.filter((t) => !t.privateToProfileId).map((t) => t.id));
+  return coverages.filter((c) => shared.has(c.transactionId) && (!c.reimbursementTransactionId || shared.has(c.reimbursementTransactionId)));
+}
 
 // docs/77 D301 — drops "Only me" rows (and their split legs) from a dataset
 // crossing between two people's devices. Kept when syncing with my own

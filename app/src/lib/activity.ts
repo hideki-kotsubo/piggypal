@@ -1,4 +1,5 @@
-import type { Transaction, TransactionSplit, Transfer } from './types';
+import { spendingRows } from './spending';
+import type { Transaction, TransactionCoverage, TransactionSplit, Transfer } from './types';
 
 // docs/79 — "this month" figures for the account page (D309) and the
 // Categories tree (C1). Pure, so they're unit-testable like balances.ts.
@@ -70,25 +71,36 @@ export interface CategoryMonth {
   count: number;
 }
 
-// Per category: what was spent (negative amounts) or received (positive
-// amounts) in a month, by currency, plus how many entries. Which side
-// counts follows the category's kind.
+// Per category: what was spent (expense categories) or received (income
+// categories) in a month, by currency, plus how many entries. Spending is
+// net of money back (docs/86 INS-D15), and an insurance refund counts in
+// its expense's month (INS-D16) — see spending.ts.
 export function categoryMonthTotals(
   transactions: Transaction[],
   kindOf: (categoryId: string) => 'expense' | 'income' | undefined,
   monthKey: string,
+  coverages: TransactionCoverage[] = [],
 ): Map<string, CategoryMonth> {
   const out = new Map<string, CategoryMonth>();
-  for (const t of transactions) {
-    if (!t.categoryId || !t.occurredAt.startsWith(monthKey)) continue;
-    const kind = kindOf(t.categoryId);
-    if (!kind) continue;
-    const cents = kind === 'expense' ? -t.amountCents : t.amountCents;
-    if (cents <= 0) continue;
-    const entry = out.get(t.categoryId) ?? { totals: new Map<string, number>(), count: 0 };
-    entry.totals.set(t.currency, (entry.totals.get(t.currency) ?? 0) + cents);
+  const add = (categoryId: string, currency: string, cents: number) => {
+    const entry = out.get(categoryId) ?? { totals: new Map<string, number>(), count: 0 };
+    entry.totals.set(currency, (entry.totals.get(currency) ?? 0) + cents);
     entry.count += 1;
-    out.set(t.categoryId, entry);
+    out.set(categoryId, entry);
+  };
+  for (const r of spendingRows(transactions, kindOf, coverages)) {
+    if (!r.categoryId || !r.date.startsWith(monthKey) || kindOf(r.categoryId) !== 'expense') continue;
+    add(r.categoryId, r.currency, r.cents);
+  }
+  for (const t of transactions) {
+    if (t.deletedAt || !t.categoryId || !t.occurredAt.startsWith(monthKey) || t.amountCents <= 0) continue;
+    if (kindOf(t.categoryId) === 'income') add(t.categoryId, t.currency, t.amountCents);
+  }
+  // A month fully refunded (or a lone return) shows nothing, never a
+  // negative total.
+  for (const [id, entry] of out) {
+    for (const [currency, cents] of entry.totals) if (cents <= 0) entry.totals.delete(currency);
+    if (entry.totals.size === 0) out.delete(id);
   }
   return out;
 }

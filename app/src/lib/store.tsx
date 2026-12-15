@@ -11,7 +11,8 @@ import { computeBalances } from './balances';
 import type { AccountRewrite, CategoryRewrite } from './mergeMatch';
 import type { ImportBatch } from './importPlan';
 import { effectiveDeviceLabel } from './settings';
-import type { Account, AccountKind, ApiProfileField, Budget, Category, CategoryKeyword, Device, MergeSummary, PeerDataset, Profile, ScheduledPayment, Transaction, TransactionSplit, Transfer } from './types';
+import type { Account, AccountKind, ApiProfileField, Budget, Category, CategoryKeyword, CoverageSource, Device, MergeSummary, PeerDataset, Profile, ScheduledPayment, Transaction, TransactionCoverage, TransactionSplit, Transfer } from './types';
+import { STARTER_HEALTH_CATEGORY_IDS } from './insurance';
 import {
   addDays,
   dueOccurrences,
@@ -77,6 +78,7 @@ interface CategoryRow {
   kind: string;
   parent_id: string | null;
   archived: number;
+  is_health: number | null; // docs/86 — null on rows from before the column
   updated_at: string | null;
 }
 function rowToCategory(r: CategoryRow): Category {
@@ -86,6 +88,7 @@ function rowToCategory(r: CategoryRow): Category {
     kind: r.kind as Category['kind'],
     parentId: r.parent_id,
     archived: Boolean(r.archived),
+    isHealth: Boolean(r.is_health),
     updatedAt: r.updated_at ?? NEVER_UPDATED,
   };
 }
@@ -114,6 +117,8 @@ interface TransactionRow {
   schedule_id: string | null; // docs/57 — absent (null) on every pre-docs/57 row
   occurrence_date: string | null;
   private_to_profile_id: string | null;
+  patient_profile_id: string | null; // docs/86
+  premium_source_id: string | null;
   updated_at: string | null;
 }
 function rowToTransaction(r: TransactionRow): Transaction {
@@ -141,6 +146,60 @@ function rowToTransaction(r: TransactionRow): Transaction {
     // part attached — only the date is ever meaningful here.
     occurrenceDate: r.occurrence_date ? r.occurrence_date.slice(0, 10) : null,
     privateToProfileId: r.private_to_profile_id ?? null,
+    patientProfileId: r.patient_profile_id ?? null,
+    premiumSourceId: r.premium_source_id ?? null,
+    updatedAt: r.updated_at ?? NEVER_UPDATED,
+  };
+}
+
+// docs/86 INS-D12/INS-D13 — health plans and what they covered.
+interface CoverageSourceRow {
+  id: string;
+  name: string;
+  kind: string | null;
+  holder_profile_id: string | null;
+  archived: number | null;
+  deleted_at: string | null;
+  updated_at: string | null;
+}
+function rowToCoverageSource(r: CoverageSourceRow): CoverageSource {
+  return {
+    id: r.id,
+    name: r.name,
+    kind: r.kind === 'benefit' ? 'benefit' : 'insurance',
+    holderProfileId: r.holder_profile_id ?? null,
+    archived: Boolean(r.archived),
+    deletedAt: r.deleted_at ?? null,
+    updatedAt: r.updated_at ?? NEVER_UPDATED,
+  };
+}
+interface TransactionCoverageRow {
+  id: string;
+  transaction_id: string;
+  source_id: string;
+  kind: string;
+  amount_cents: number | bigint;
+  status: string | null;
+  claimed_on: string | null;
+  reimbursement_transaction_id: string | null;
+  note: string | null;
+  deleted_at: string | null;
+  updated_at: string | null;
+}
+function rowToTransactionCoverage(r: TransactionCoverageRow): TransactionCoverage {
+  const status = r.status === 'claimed' || r.status === 'received' || r.status === 'denied' ? r.status : null;
+  return {
+    id: r.id,
+    transactionId: r.transaction_id,
+    sourceId: r.source_id,
+    kind: r.kind === 'claim' ? 'claim' : 'counter',
+    amountCents: centsFromRow(r.amount_cents),
+    status,
+    // A Postgres date can come down with a time part (see occurrence_date).
+    claimedOn: r.claimed_on ? r.claimed_on.slice(0, 10) : null,
+    reimbursementTransactionId: r.reimbursement_transaction_id ?? null,
+    note: r.note ?? null,
+    deletedAt: r.deleted_at ?? null,
     updatedAt: r.updated_at ?? NEVER_UPDATED,
   };
 }
@@ -230,6 +289,7 @@ interface ScheduledPaymentRow {
   archived: number;
   deleted_at: string | null;
   to_account_id: string | null;
+  premium_source_id: string | null; // docs/86
   updated_at: string | null;
 }
 function rowToScheduledPayment(r: ScheduledPaymentRow): ScheduledPayment {
@@ -257,6 +317,7 @@ function rowToScheduledPayment(r: ScheduledPaymentRow): ScheduledPayment {
     archived: Boolean(r.archived),
     deletedAt: r.deleted_at ?? null,
     toAccountId: r.to_account_id ?? null,
+    premiumSourceId: r.premium_source_id ?? null,
     updatedAt: r.updated_at ?? NEVER_UPDATED,
   };
 }
@@ -346,6 +407,7 @@ const CATEGORY_COLUMNS: Record<keyof Category, string> = {
   kind: 'kind',
   parentId: 'parent_id',
   archived: 'archived',
+  isHealth: 'is_health',
   updatedAt: 'updated_at',
 };
 
@@ -375,6 +437,8 @@ const TRANSACTION_COLUMNS: Record<keyof Transaction, string> = {
   scheduleId: 'schedule_id',
   occurrenceDate: 'occurrence_date',
   privateToProfileId: 'private_to_profile_id',
+  patientProfileId: 'patient_profile_id',
+  premiumSourceId: 'premium_source_id',
   updatedAt: 'updated_at',
 };
 
@@ -421,6 +485,7 @@ const SCHEDULED_PAYMENT_COLUMNS: Record<keyof ScheduledPayment, string> = {
   archived: 'archived',
   deletedAt: 'deleted_at',
   toAccountId: 'to_account_id',
+  premiumSourceId: 'premium_source_id',
   updatedAt: 'updated_at',
 };
 const SCHEDULED_PAYMENT_BOOLEANS = new Set<keyof ScheduledPayment>(['autoPost', 'paused', 'archived']);
@@ -430,6 +495,30 @@ const TRANSACTION_SPLIT_COLUMNS: Record<keyof TransactionSplit, string> = {
   transactionId: 'transaction_id',
   accountId: 'account_id',
   amountCents: 'amount_cents',
+  updatedAt: 'updated_at',
+};
+
+// docs/86
+const COVERAGE_SOURCE_COLUMNS: Record<keyof CoverageSource, string> = {
+  id: 'id',
+  name: 'name',
+  kind: 'kind',
+  holderProfileId: 'holder_profile_id',
+  archived: 'archived',
+  deletedAt: 'deleted_at',
+  updatedAt: 'updated_at',
+};
+const TRANSACTION_COVERAGE_COLUMNS: Record<keyof TransactionCoverage, string> = {
+  id: 'id',
+  transactionId: 'transaction_id',
+  sourceId: 'source_id',
+  kind: 'kind',
+  amountCents: 'amount_cents',
+  status: 'status',
+  claimedOn: 'claimed_on',
+  reimbursementTransactionId: 'reimbursement_transaction_id',
+  note: 'note',
+  deletedAt: 'deleted_at',
   updatedAt: 'updated_at',
 };
 
@@ -455,6 +544,9 @@ async function rewriteOwnerIdentity(tx: SqliteTransaction, oldId: string, newId:
   await tx.execute('UPDATE transactions SET created_by_user_id = ?, updated_at = ? WHERE created_by_user_id = ?', [newId, now, oldId]);
   await tx.execute('UPDATE scheduled_payments SET paid_by_user_id = ?, updated_at = ? WHERE paid_by_user_id = ?', [newId, now, oldId]);
   await tx.execute('UPDATE transfers SET created_by_user_id = ?, updated_at = ? WHERE created_by_user_id = ?', [newId, now, oldId]);
+  // docs/86 — whose plan, who was treated.
+  await tx.execute('UPDATE coverage_sources SET holder_profile_id = ?, updated_at = ? WHERE holder_profile_id = ?', [newId, now, oldId]);
+  await tx.execute('UPDATE transactions SET patient_profile_id = ?, updated_at = ? WHERE patient_profile_id = ?', [newId, now, oldId]);
   setLocalUserId(newId);
 }
 
@@ -553,9 +645,9 @@ async function insertAccountRow(a: Account): Promise<void> {
 // posted schedule occurrences and the P2P merge all write through it.
 async function insertTransactionRow(tx: Pick<SqliteTransaction, 'execute'>, t: Transaction): Promise<void> {
   await tx.execute(
-    `INSERT INTO transactions (id, account_id, category_id, amount_cents, currency, occurred_at, note, merchant, source, ai_raw, deleted_at, paid_by_user_id, created_by_user_id, schedule_id, occurrence_date, private_to_profile_id, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [t.id, t.accountId, t.categoryId, t.amountCents, t.currency, t.occurredAt, t.note, t.merchant, t.source, t.aiRaw, t.deletedAt, t.paidByUserId, t.createdByUserId, t.scheduleId, t.occurrenceDate, t.privateToProfileId ?? null, t.updatedAt],
+    `INSERT INTO transactions (id, account_id, category_id, amount_cents, currency, occurred_at, note, merchant, source, ai_raw, deleted_at, paid_by_user_id, created_by_user_id, schedule_id, occurrence_date, private_to_profile_id, patient_profile_id, premium_source_id, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [t.id, t.accountId, t.categoryId, t.amountCents, t.currency, t.occurredAt, t.note, t.merchant, t.source, t.aiRaw, t.deletedAt, t.paidByUserId, t.createdByUserId, t.scheduleId, t.occurrenceDate, t.privateToProfileId ?? null, t.patientProfileId ?? null, t.premiumSourceId ?? null, t.updatedAt],
   );
 }
 
@@ -568,12 +660,27 @@ async function insertTransferRow(tx: Pick<SqliteTransaction, 'execute'>, t: Tran
   );
 }
 
+// docs/86 — same, for plans and coverage rows.
+async function insertCoverageSourceRow(tx: Pick<SqliteTransaction, 'execute'>, c: CoverageSource): Promise<void> {
+  await tx.execute(
+    `INSERT INTO coverage_sources (id, name, kind, holder_profile_id, archived, deleted_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [c.id, c.name, c.kind, c.holderProfileId, c.archived ? 1 : 0, c.deletedAt, c.updatedAt],
+  );
+}
+async function insertCoverageRow(tx: Pick<SqliteTransaction, 'execute'>, c: TransactionCoverage): Promise<void> {
+  await tx.execute(
+    `INSERT INTO transaction_coverages (id, transaction_id, source_id, kind, amount_cents, status, claimed_on, reimbursement_transaction_id, note, deleted_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [c.id, c.transactionId, c.sourceId, c.kind, c.amountCents, c.status, c.claimedOn, c.reimbursementTransactionId, c.note, c.deletedAt, c.updatedAt],
+  );
+}
+
 // docs/57 — same, for scheduled_payments.
 async function insertScheduledPaymentRow(tx: Pick<SqliteTransaction, 'execute'>, r: ScheduledPayment): Promise<void> {
   await tx.execute(
-    `INSERT INTO scheduled_payments (id, name, account_id, category_id, amount_cents, amount_mode, currency, merchant, note, paid_by_user_id, kind, freq, interval_count, anchor_date, occurrence_count, end_date, start_index, auto_post, paused, archived, deleted_at, to_account_id, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [r.id, r.name, r.accountId, r.categoryId, r.amountCents, r.amountMode, r.currency, r.merchant, r.note, r.paidByUserId, r.kind, r.freq, r.intervalCount, r.anchorDate, r.occurrenceCount, r.endDate, r.startIndex, r.autoPost ? 1 : 0, r.paused ? 1 : 0, r.archived ? 1 : 0, r.deletedAt ?? null, r.toAccountId ?? null, r.updatedAt],
+    `INSERT INTO scheduled_payments (id, name, account_id, category_id, amount_cents, amount_mode, currency, merchant, note, paid_by_user_id, kind, freq, interval_count, anchor_date, occurrence_count, end_date, start_index, auto_post, paused, archived, deleted_at, to_account_id, premium_source_id, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [r.id, r.name, r.accountId, r.categoryId, r.amountCents, r.amountMode, r.currency, r.merchant, r.note, r.paidByUserId, r.kind, r.freq, r.intervalCount, r.anchorDate, r.occurrenceCount, r.endDate, r.startIndex, r.autoPost ? 1 : 0, r.paused ? 1 : 0, r.archived ? 1 : 0, r.deletedAt ?? null, r.toAccountId ?? null, r.premiumSourceId ?? null, r.updatedAt],
   );
 }
 
@@ -641,6 +748,7 @@ async function postOccurrenceRows(
         scheduleId: rule.id,
         occurrenceDate: occ.date,
         privateToProfileId: null,
+        premiumSourceId: rule.premiumSourceId ?? null, // docs/86 INS-D19
         updatedAt: now,
       });
     }
@@ -692,6 +800,18 @@ async function touchDevice(): Promise<void> {
 
 // ---- one-time seed on an empty database ----
 
+// docs/86 INS-D17 — a device from before is_health existed has no value
+// on its starter Health categories, and uploading them as they are would
+// switch them off on the server. Marks them once; a category someone has
+// already set (to either value) is left alone.
+async function backfillHealthCategories() {
+  const ids = [...STARTER_HEALTH_CATEGORY_IDS];
+  await db.execute(
+    `UPDATE categories SET is_health = 1, updated_at = ? WHERE is_health IS NULL AND id IN (${ids.map(() => '?').join(', ')})`,
+    [nowUtc(), ...ids],
+  );
+}
+
 async function seedIfEmpty() {
   // Categories/category_keywords plus two starter accounts (Cash,
   // Checking — seed.ts's seedAccounts) — real starter defaults every
@@ -735,8 +855,8 @@ async function seedIfEmpty() {
       const seededAt = nowUtc();
       for (const c of seedCategories) {
         await tx.execute(
-          `INSERT INTO categories (id, name, kind, parent_id, archived, updated_at) VALUES (?, ?, ?, ?, ?, ?)`,
-          [c.id, c.name, c.kind, c.parentId, c.archived ? 1 : 0, seededAt],
+          `INSERT INTO categories (id, name, kind, parent_id, archived, is_health, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          [c.id, c.name, c.kind, c.parentId, c.archived ? 1 : 0, STARTER_HEALTH_CATEGORY_IDS.has(c.id) ? 1 : 0, seededAt],
         );
       }
       for (const k of seedCategoryKeywords) {
@@ -768,6 +888,8 @@ interface StoreState {
   transactions: Transaction[];
   transactionSplits: TransactionSplit[];
   transfers: Transfer[]; // docs/82
+  coverageSources: CoverageSource[]; // docs/86
+  transactionCoverages: TransactionCoverage[]; // docs/86
   scheduledPayments: ScheduledPayment[];
   budgets: Budget[];
   categoryKeywords: CategoryKeyword[];
@@ -818,6 +940,22 @@ interface StoreApi extends StoreState {
   // second account to move money to).
   transactionToTransfer: (transactionId: string) => Promise<string | null>;
   transferToTransaction: (transferId: string, direction?: 'expense' | 'income') => Promise<string | null>;
+  // docs/86 — health plans (archived, never deleted, while anything
+  // points at them) and what they covered on an expense.
+  addCoverageSource: (source: CoverageSource) => void;
+  updateCoverageSource: (sourceId: string, patch: Partial<CoverageSource>) => void;
+  addCoverage: (coverage: TransactionCoverage) => void;
+  updateCoverage: (coverageId: string, patch: Partial<TransactionCoverage>) => void;
+  // Soft delete. A received claim must be un-received first.
+  deleteCoverage: (coverageId: string) => void;
+  // INS-D14 — logs the deposit as its own record (positive, the expense's
+  // category) and links the claim to it, atomically. Returns its id.
+  receiveClaim: (
+    coverageId: string,
+    deposit: { accountId: string; amountCents: number; occurredAt: string; note: string },
+  ) => Promise<string | null>;
+  // Back to "claimed": the deposit record is soft-deleted.
+  unreceiveClaim: (coverageId: string) => Promise<void>;
   // "Update balance": logs the difference between the account's balance in
   // `currency` and `targetCents`; null when it already matches.
   adjustBalance: (accountId: string, currency: string, targetCents: number) => Promise<string | null>;
@@ -970,6 +1108,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     transactions: [],
     transactionSplits: [],
     transfers: [],
+    coverageSources: [],
+    transactionCoverages: [],
     scheduledPayments: [],
     budgets: [],
     categoryKeywords: [],
@@ -981,6 +1121,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const controller = new AbortController();
 
     seedIfEmpty()
+      .then(backfillHealthCategories)
       .catch((err) => console.error('flowtab: seed failed', err instanceof Error ? `${err.message}\n${err.stack}` : err))
       .finally(() => {
         if (controller.signal.aborted) return;
@@ -1001,6 +1142,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           'transactions',
           'transactionSplits',
           'transfers',
+          'coverageSources',
+          'transactionCoverages',
           'scheduledPayments',
           'budgets',
           'categoryKeywords',
@@ -1100,6 +1243,37 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             onError: (err) => {
               console.error('flowtab: transfers watch failed', err);
               markFirstLoad('transfers');
+            },
+          },
+          { signal: controller.signal, triggerImmediate: true },
+        );
+        // docs/86 — health plans and what they covered.
+        db.watch(
+          'SELECT * FROM coverage_sources ORDER BY name',
+          [],
+          {
+            onResult: (r) => {
+              setState((s) => ({ ...s, coverageSources: r.rows?._array.map(rowToCoverageSource) ?? [] }));
+              markFirstLoad('coverageSources');
+            },
+            onError: (err) => {
+              console.error('flowtab: coverage_sources watch failed', err);
+              markFirstLoad('coverageSources');
+            },
+          },
+          { signal: controller.signal, triggerImmediate: true },
+        );
+        db.watch(
+          'SELECT * FROM transaction_coverages',
+          [],
+          {
+            onResult: (r) => {
+              setState((s) => ({ ...s, transactionCoverages: r.rows?._array.map(rowToTransactionCoverage) ?? [] }));
+              markFirstLoad('transactionCoverages');
+            },
+            onError: (err) => {
+              console.error('flowtab: transaction_coverages watch failed', err);
+              markFirstLoad('transactionCoverages');
             },
           },
           { signal: controller.signal, triggerImmediate: true },
@@ -1288,6 +1462,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           nowUtc(),
           transactionId,
         ]);
+        // docs/86 INS-D14 — editing a reimbursement record's amount is
+        // editing what the claim received.
+        if (patch.amountCents !== undefined) {
+          const claim = state.transactionCoverages.find((c) => c.reimbursementTransactionId === transactionId && !c.deletedAt);
+          if (claim) {
+            void db.execute('UPDATE transaction_coverages SET amount_cents = ?, updated_at = ? WHERE id = ?', [
+              Math.max(0, patch.amountCents),
+              nowUtc(),
+              claim.id,
+            ]);
+          }
+        }
       },
 
       // Soft delete (deleted_at), not a real DELETE — db/schema.sql's
@@ -1300,6 +1486,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           now,
           transactionId,
         ]);
+        // docs/86 — deleting a reimbursement record puts its claim back
+        // to "claimed" (the money didn't arrive after all).
+        const claim = state.transactionCoverages.find((c) => c.reimbursementTransactionId === transactionId && !c.deletedAt);
+        if (claim) {
+          void db.execute(
+            "UPDATE transaction_coverages SET status = 'claimed', reimbursement_transaction_id = NULL, updated_at = ? WHERE id = ?",
+            [now, claim.id],
+          );
+        }
       },
 
       deleteTransactions(transactionIds) {
@@ -1318,6 +1513,93 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           nowUtc(),
           transactionId,
         ]);
+      },
+
+      addCoverageSource(source) {
+        void insertCoverageSourceRow(db, source);
+      },
+
+      updateCoverageSource(sourceId, patch) {
+        const entries = (Object.entries(patch) as [keyof CoverageSource, unknown][]).filter(([k]) => k !== 'updatedAt' && k !== 'id');
+        if (entries.length === 0) return;
+        const setClause = entries.map(([k]) => `${COVERAGE_SOURCE_COLUMNS[k]} = ?`).join(', ');
+        const params = entries.map(([k, v]) => (k === 'archived' ? (v ? 1 : 0) : v));
+        void db.execute(`UPDATE coverage_sources SET ${setClause}, updated_at = ? WHERE id = ?`, [...params, nowUtc(), sourceId]);
+      },
+
+      addCoverage(coverage) {
+        void insertCoverageRow(db, coverage);
+      },
+
+      updateCoverage(coverageId, patch) {
+        const entries = (Object.entries(patch) as [keyof TransactionCoverage, unknown][]).filter(
+          ([k]) => k !== 'updatedAt' && k !== 'id',
+        );
+        if (entries.length === 0) return;
+        const setClause = entries.map(([k]) => `${TRANSACTION_COVERAGE_COLUMNS[k]} = ?`).join(', ');
+        void db.execute(`UPDATE transaction_coverages SET ${setClause}, updated_at = ? WHERE id = ?`, [
+          ...entries.map(([, v]) => v),
+          nowUtc(),
+          coverageId,
+        ]);
+      },
+
+      deleteCoverage(coverageId) {
+        const c = state.transactionCoverages.find((x) => x.id === coverageId);
+        if (!c || c.reimbursementTransactionId) return;
+        const now = nowUtc();
+        void db.execute('UPDATE transaction_coverages SET deleted_at = ?, updated_at = ? WHERE id = ?', [now, now, coverageId]);
+      },
+
+      async receiveClaim(coverageId, deposit) {
+        const c = state.transactionCoverages.find((x) => x.id === coverageId && !x.deletedAt);
+        const expense = c && state.transactions.find((t) => t.id === c.transactionId);
+        if (!c || c.kind !== 'claim' || c.reimbursementTransactionId || !expense) return null;
+        const id = crypto.randomUUID();
+        const now = nowUtc();
+        const amount = Math.max(0, deposit.amountCents);
+        await db.writeTransaction(async (tx) => {
+          await insertTransactionRow(tx, {
+            id,
+            accountId: deposit.accountId,
+            categoryId: expense.categoryId,
+            amountCents: amount,
+            currency: expense.currency,
+            occurredAt: deposit.occurredAt,
+            note: deposit.note,
+            merchant: null,
+            source: 'manual',
+            aiRaw: null,
+            deletedAt: null,
+            paidByUserId: expense.paidByUserId,
+            createdByUserId: getLocalUserId(),
+            scheduleId: null,
+            occurrenceDate: null,
+            // A private expense's refund is just as private (docs/77).
+            privateToProfileId: expense.privateToProfileId ?? null,
+            updatedAt: now,
+          });
+          await tx.execute(
+            "UPDATE transaction_coverages SET status = 'received', amount_cents = ?, reimbursement_transaction_id = ?, updated_at = ? WHERE id = ?",
+            [amount, id, now, coverageId],
+          );
+        });
+        return id;
+      },
+
+      async unreceiveClaim(coverageId) {
+        const c = state.transactionCoverages.find((x) => x.id === coverageId && !x.deletedAt);
+        if (!c) return;
+        const now = nowUtc();
+        await db.writeTransaction(async (tx) => {
+          if (c.reimbursementTransactionId) {
+            await tx.execute('UPDATE transactions SET deleted_at = ?, updated_at = ? WHERE id = ?', [now, now, c.reimbursementTransactionId]);
+          }
+          await tx.execute(
+            "UPDATE transaction_coverages SET status = 'claimed', reimbursement_transaction_id = NULL, updated_at = ? WHERE id = ?",
+            [now, coverageId],
+          );
+        });
       },
 
       addTransfer(transfer) {
@@ -1343,6 +1625,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       async transactionToTransfer(transactionId) {
         const t = state.transactions.find((x) => x.id === transactionId);
         if (!t || t.accountId === null) return null; // split purchases stay purchases
+        // docs/86 — so do expenses with insurance coverage, and refunds.
+        if (state.transactionCoverages.some((c) => !c.deletedAt && (c.transactionId === t.id || c.reimbursementTransactionId === t.id))) return null;
         const other = rankAccounts().find((a) => a.id !== t.accountId);
         if (!other) return null;
         const cents = Math.abs(t.amountCents);
@@ -1629,8 +1913,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
       addCategory(category) {
         void db.execute(
-          `INSERT INTO categories (id, name, kind, parent_id, archived, updated_at) VALUES (?, ?, ?, ?, ?, ?)`,
-          [category.id, category.name, category.kind, category.parentId, category.archived ? 1 : 0, category.updatedAt],
+          `INSERT INTO categories (id, name, kind, parent_id, archived, is_health, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          [category.id, category.name, category.kind, category.parentId, category.archived ? 1 : 0, category.isHealth ? 1 : 0, category.updatedAt],
         );
       },
 
@@ -1638,7 +1922,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const entries = (Object.entries(patch) as [keyof Category, unknown][]).filter(([k]) => k !== 'updatedAt');
         if (entries.length === 0) return;
         const setClause = entries.map(([k]) => `${CATEGORY_COLUMNS[k]} = ?`).join(', ');
-        const params = entries.map(([k, v]) => (k === 'archived' ? (v ? 1 : 0) : v));
+        const params = entries.map(([k, v]) => (k === 'archived' || k === 'isHealth' ? (v ? 1 : 0) : v));
         void db.execute(`UPDATE categories SET ${setClause}, updated_at = ? WHERE id = ?`, [...params, nowUtc(), categoryId]);
       },
 
@@ -1926,6 +2210,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           transactionSplitsAdded: 0,
           scheduledPaymentsAdded: 0,
           transfersAdded: 0,
+          coverageSourcesAdded: 0,
+          transactionCoveragesAdded: 0,
           budgetsAdded: 0,
           budgetsUpdated: 0,
         };
@@ -2042,6 +2328,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             if (existing.length > 0) continue;
             await insertTransferRow(tx, tr);
             summary.transfersAdded += 1;
+          }
+
+          // docs/86 — plans, then what they covered (after transactions,
+          // so each coverage's expense and refund exist locally).
+          for (const src of peer.coverageSources ?? []) {
+            const existing = await tx.getAll<{ id: string }>('SELECT id FROM coverage_sources WHERE id = ?', [src.id]);
+            if (existing.length > 0) continue;
+            await insertCoverageSourceRow(tx, src);
+            summary.coverageSourcesAdded += 1;
+          }
+          for (const cov of peer.transactionCoverages ?? []) {
+            const existing = await tx.getAll<{ id: string }>('SELECT id FROM transaction_coverages WHERE id = ?', [cov.id]);
+            if (existing.length > 0) continue;
+            await insertCoverageRow(tx, cov);
+            summary.transactionCoveragesAdded += 1;
           }
 
           // Budgets — docs/24's one real collision case: two pre-existing

@@ -43,6 +43,7 @@ const categories = new Table({
   icon: column.text,
   sort_order: column.integer,
   archived: column.integer,
+  is_health: column.integer, // docs/86 INS-D17
   updated_at: column.text,
 });
 
@@ -67,6 +68,8 @@ const transactions = new Table(
     schedule_id: column.text,
     occurrence_date: column.text, // "YYYY-MM-DD"
     private_to_profile_id: column.text, // docs/77 — "Only me"; null = shared
+    patient_profile_id: column.text, // docs/86 INS-D18
+    premium_source_id: column.text, // docs/86 INS-D19
     updated_at: column.text,
   },
   { indexes: { by_account: ['account_id'], by_category: ['category_id'], by_schedule: ['schedule_id'] } },
@@ -96,6 +99,7 @@ const scheduled_payments = new Table({
   archived: column.integer,
   deleted_at: column.text, // docs/57 D217
   to_account_id: column.text, // docs/82 phase 4 — set = a scheduled transfer
+  premium_source_id: column.text, // docs/86 INS-D19
   updated_at: column.text,
 });
 
@@ -136,6 +140,34 @@ const transfers = new Table(
     updated_at: column.text,
   },
   { indexes: { by_from: ['from_account_id'], by_to: ['to_account_id'], by_schedule: ['schedule_id'] } },
+);
+
+// docs/86 INS-D12/INS-D13 — health plans, and what they covered on each
+// expense. A coverage row's "Only me" copy is server-kept, like
+// transaction_splits', so it isn't a local column.
+const coverage_sources = new Table({
+  name: column.text,
+  kind: column.text, // insurance | benefit
+  holder_profile_id: column.text,
+  archived: column.integer,
+  deleted_at: column.text,
+  updated_at: column.text,
+});
+
+const transaction_coverages = new Table(
+  {
+    transaction_id: column.text,
+    source_id: column.text,
+    kind: column.text, // counter | claim
+    amount_cents: column.integer,
+    status: column.text, // claimed | received | denied; null for counter
+    claimed_on: column.text, // "YYYY-MM-DD"
+    reimbursement_transaction_id: column.text,
+    note: column.text,
+    deleted_at: column.text,
+    updated_at: column.text,
+  },
+  { indexes: { by_transaction: ['transaction_id'], by_reimbursement: ['reimbursement_transaction_id'] } },
 );
 
 const budgets = new Table(
@@ -187,6 +219,8 @@ export const AppSchema = new Schema({
   transactions,
   transaction_splits,
   transfers,
+  coverage_sources,
+  transaction_coverages,
   scheduled_payments,
   budgets,
   category_keywords,

@@ -97,6 +97,7 @@ export function CategoriesScreen() {
     store.transactions.filter((tx) => !tx.deletedAt),
     (id) => kindById.get(id),
     currentMonthKey(),
+    store.transactionCoverages,
   );
   const budgetsByCategory = new Map<string, Budget[]>();
   for (const b of store.budgets) {

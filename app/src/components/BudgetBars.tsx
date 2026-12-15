@@ -3,6 +3,7 @@ import { useStore } from '../lib/store';
 import { categoryLabel } from '../lib/starterLabels';
 import { formatAmount } from '../lib/format';
 import { committedForMonth, postedKeys } from '../lib/schedules';
+import { spendingRows } from '../lib/spending';
 
 export function BudgetBars() {
   const store = useStore();
@@ -20,12 +21,14 @@ export function BudgetBars() {
   // person's devices have those rows, so the rest of the household sees
   // lower totals. Said so, to the one person it applies to.
   const privateCountByKey = new Map<string, number>();
-  for (const tx of store.transactions) {
-    if (tx.deletedAt || !tx.categoryId || tx.amountCents >= 0) continue;
-    if (!tx.occurredAt.startsWith(monthStart.slice(0, 7))) continue;
-    const key = `${tx.categoryId}:${tx.currency}`;
-    spendByKey.set(key, (spendByKey.get(key) ?? 0) + -tx.amountCents);
-    if (tx.privateToProfileId) privateCountByKey.set(key, (privateCountByKey.get(key) ?? 0) + 1);
+  // docs/86 INS-D15/INS-D16 — money back (an insurance refund, a return)
+  // lowers its category; a refund counts in its expense's month.
+  const kindById = new Map(store.categories.map((c) => [c.id, c.kind]));
+  for (const r of spendingRows(store.transactions, (id) => kindById.get(id), store.transactionCoverages)) {
+    if (!r.categoryId || !r.date.startsWith(monthStart.slice(0, 7))) continue;
+    const key = `${r.categoryId}:${r.currency}`;
+    spendByKey.set(key, (spendByKey.get(key) ?? 0) + r.cents);
+    if (r.private) privateCountByKey.set(key, (privateCountByKey.get(key) ?? 0) + 1);
   }
 
   // docs/57 D213 — open scheduled payments still to come this month,
@@ -37,7 +40,7 @@ export function BudgetBars() {
     .map((b) => {
       const key = `${b.categoryId}:${b.currency}`;
       const category = store.categories.find((c) => c.id === b.categoryId);
-      const spent = spendByKey.get(key) ?? 0;
+      const spent = Math.max(0, spendByKey.get(key) ?? 0);
       const committed = committedByKey.get(key) ?? 0;
       return { ...b, categoryName: category ? categoryLabel(category) : '—', spent, committed };
     });

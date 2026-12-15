@@ -38,6 +38,9 @@ export interface Category {
   kind: 'expense' | 'income';
   parentId: string | null;
   archived: boolean;
+  // docs/86 INS-D17 — its records get the Insurance section. Optional so
+  // older call sites and peers without it read as false.
+  isHealth?: boolean;
   updatedAt: string; // docs/46 D170 — see Account.updatedAt
 }
 
@@ -74,6 +77,10 @@ export interface Transaction {
   // docs/77 — "Only me": the profile this row is private to (always its
   // creator), or null when it's shared with the household.
   privateToProfileId: string | null;
+  // docs/86 INS-D18 — who was treated (a profile id); INS-D19 — set when
+  // this expense is a premium for that plan. Optional, like isHealth.
+  patientProfileId?: string | null;
+  premiumSourceId?: string | null;
   updatedAt: string; // docs/46 D170 — see Account.updatedAt
 }
 
@@ -101,6 +108,9 @@ export interface ScheduledPayment {
   // amountCents is then never signed, and categoryId/merchant are null.
   // Posting writes a Transfer instead of a Transaction.
   toAccountId?: string | null;
+  // docs/86 INS-D19 — a premium for this plan; each posted payment is
+  // tagged with it.
+  premiumSourceId?: string | null;
   freq: ScheduleFreq;
   intervalCount: number; // every N freq units
   anchorDate: string; // "YYYY-MM-DD", the first occurrence in Flowtab
@@ -157,6 +167,36 @@ export interface Transfer {
   updatedAt: string;
 }
 
+// docs/86 INS-D12 — a health plan (docs/88's coverage source: an
+// insurance plan now, an employer benefit later). Shared, never private.
+export interface CoverageSource {
+  id: string;
+  name: string;
+  kind: 'insurance' | 'benefit';
+  holderProfileId: string | null; // whose plan it is
+  archived: boolean;
+  deletedAt: string | null;
+  updatedAt: string;
+}
+
+// docs/86 INS-D13 — what a plan covered on one expense. 'counter' = paid
+// by the plan at the counter (information only, no money moves); 'claim'
+// = sent to the plan, then received (its own deposit record, INS-D14) or
+// denied. Always in the expense's currency (INS-D5).
+export interface TransactionCoverage {
+  id: string;
+  transactionId: string;
+  sourceId: string;
+  kind: 'counter' | 'claim';
+  amountCents: number; // >= 0; a claim's expected amount until received
+  status: 'claimed' | 'received' | 'denied' | null; // null for 'counter'
+  claimedOn: string | null; // "YYYY-MM-DD"
+  reimbursementTransactionId: string | null;
+  note: string | null;
+  deletedAt: string | null;
+  updatedAt: string;
+}
+
 export interface Budget {
   id: string;
   categoryId: string;
@@ -195,6 +235,9 @@ export interface PeerDataset {
   scheduledPayments?: ScheduledPayment[];
   // docs/82 — optional for the same reason.
   transfers?: Transfer[];
+  // docs/86 — optional for the same reason.
+  coverageSources?: CoverageSource[];
+  transactionCoverages?: TransactionCoverage[];
 }
 
 // docs/48 D175 — one row per real person sharing this account. `id` is
@@ -240,6 +283,8 @@ export interface MergeSummary {
   transactionSplitsAdded: number;
   scheduledPaymentsAdded: number;
   transfersAdded: number; // docs/82
+  coverageSourcesAdded: number; // docs/86
+  transactionCoveragesAdded: number; // docs/86
   budgetsAdded: number;
   budgetsUpdated: number;
 }

@@ -1,4 +1,4 @@
-import { isAdjustment } from '../lib/balanceAdjustment';
+import { spendingRows } from '../lib/spending';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '../lib/store';
 import { formatAmount } from '../lib/format';
@@ -27,14 +27,14 @@ export function TrendSparkline() {
 
   const currency = trendCurrency(store.transactions, days[0]);
   const spendByDay = new Map<string, number>();
-  for (const tx of store.transactions) {
-    if (tx.deletedAt || tx.currency !== currency || tx.amountCents >= 0 || isAdjustment(tx)) continue;
-    // occurredAt now carries a time too — group by its date portion only.
-    const day = tx.occurredAt.slice(0, 10);
-    spendByDay.set(day, (spendByDay.get(day) ?? 0) + -tx.amountCents);
+  // docs/86 — net of money back; a refund lowers its expense's day.
+  const kindById = new Map(store.categories.map((c) => [c.id, c.kind]));
+  for (const r of spendingRows(store.transactions, (id) => kindById.get(id), store.transactionCoverages)) {
+    if (r.currency !== currency) continue;
+    spendByDay.set(r.date, (spendByDay.get(r.date) ?? 0) + r.cents);
   }
 
-  const values = days.map((d) => spendByDay.get(d) ?? 0);
+  const values = days.map((d) => Math.max(0, spendByDay.get(d) ?? 0));
   const total = values.reduce((a, b) => a + b, 0);
   const max = Math.max(1, ...values);
 
