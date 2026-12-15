@@ -66,6 +66,8 @@ create table categories (
   icon        text,                              -- emoji or icon key
   sort_order  int not null default 0,
   archived    boolean not null default false,
+  is_health   boolean not null default false,   -- docs/86 INS-D17 — shows the
+                                                -- Insurance section on its records
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now(),
   -- docs/46 D162 — composite, not a bare `id primary key`: the fixed
@@ -115,6 +117,8 @@ create table scheduled_payments (
                                                 -- transfer from account_id to here (no
                                                 -- category/merchant, amount never signed);
                                                 -- posting writes a transfers row
+  premium_source_id uuid,                       -- docs/86 INS-D19 — a scheduled premium
+                                                -- posts tagged with its plan (FK below)
   foreign key (user_id, category_id) references categories (user_id, id),
   -- A deleted rule is exempt, so an account merge can retire a rule whose
   -- two sides became one account.
@@ -165,6 +169,8 @@ create table transactions (
   private_to_profile_id uuid,         -- docs/77 — NULL = shared with the
                                        -- household; set = "Only me", synced
                                        -- only to that profile's devices
+  patient_profile_id  uuid,           -- docs/86 INS-D18 — who was treated
+  premium_source_id   uuid,           -- docs/86 INS-D19 — a premium for this plan (FK below)
   created_at   timestamptz not null default now(),
   updated_at   timestamptz not null default now(),
   -- docs/46 D162 — composite, matching categories' own composite key
@@ -230,6 +236,54 @@ create table transfers (
   -- T-D6: same currency on both sides means one amount.
   check (from_currency <> to_currency or from_amount_cents = to_amount_cents)
 );
+
+-- docs/86 INS-D12 — a health plan (docs/88 BEN-D9: a coverage source; an
+-- employer benefit later). Shared with the household like accounts.
+create table coverage_sources (
+  id                 uuid primary key,
+  user_id            uuid not null,
+  name               text not null,
+  kind               text not null default 'insurance' check (kind in ('insurance', 'benefit')),
+  holder_profile_id  uuid,          -- whose plan it is; no FK, like paid_by_user_id
+  archived           boolean not null default false,
+  deleted_at         timestamptz,
+  created_at         timestamptz not null default now(),
+  updated_at         timestamptz not null default now()
+);
+
+-- docs/86 INS-D13 — what a plan covered on one expense: at the counter
+-- (info only) or a claim (claimed -> received | denied). Currency is
+-- always the expense's (INS-D5). INS-D14: a received claim links to its
+-- own deposit record.
+create table transaction_coverages (
+  id                            uuid primary key,
+  user_id                       uuid not null,
+  transaction_id                uuid not null references transactions(id),
+  source_id                     uuid not null references coverage_sources(id),
+  kind                          text not null check (kind in ('counter', 'claim')),
+  amount_cents                  bigint not null check (amount_cents >= 0),
+  status                        text check (status in ('claimed', 'received', 'denied')),
+  claimed_on                    date,
+  reimbursement_transaction_id  uuid unique references transactions(id),
+  note                          text,
+  private_to_profile_id         uuid,   -- docs/77 — copy of its transaction's,
+                                        -- kept by the upload handler only
+  deleted_at                    timestamptz,
+  created_at                    timestamptz not null default now(),
+  updated_at                    timestamptz not null default now(),
+  constraint transaction_coverages_status check (
+    (kind = 'counter' and status is null and reimbursement_transaction_id is null)
+    or (kind = 'claim' and status is not null)
+  ),
+  constraint transaction_coverages_received check (
+    reimbursement_transaction_id is null or status = 'received'
+  )
+);
+
+-- coverage_sources is created after transactions/scheduled_payments, so
+-- their premium FKs are added here.
+alter table transactions add foreign key (premium_source_id) references coverage_sources(id);
+alter table scheduled_payments add foreign key (premium_source_id) references coverage_sources(id);
 
 
 create table budgets (
@@ -328,6 +382,11 @@ create index on transfers (from_account_id);
 create index on transfers (to_account_id);
 create index on transfers (private_to_profile_id) where private_to_profile_id is not null;
 create index on transfers (schedule_id) where schedule_id is not null;
+create index on coverage_sources (user_id);
+create index on transaction_coverages (user_id);
+create index on transaction_coverages (transaction_id);
+create index on transaction_coverages (source_id);
+create index on transaction_coverages (private_to_profile_id) where private_to_profile_id is not null;
 create index on scheduled_payments (to_account_id) where to_account_id is not null;
 create index on budgets      (user_id, month);
 create index on scheduled_payments (user_id);
@@ -482,4 +541,5 @@ insert into schema_migrations (filename) values
   ('2026-10-27-pin-recovery.sql'),
   ('2026-11-10-account-owner.sql'),
   ('2026-12-10-transfers.sql'),
-  ('2026-12-12-scheduled-transfers.sql');
+  ('2026-12-12-scheduled-transfers.sql'),
+  ('2026-12-14-health-insurance.sql');

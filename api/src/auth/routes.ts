@@ -559,10 +559,12 @@ authRouter.post('/devices/:deviceId/revoke', requireAccessToken, async (req: Aut
 const ACCOUNT_TABLES = [
   'transfers', // docs/82
   'transaction_splits',
+  'transaction_coverages', // docs/86
   'transactions',
   'budgets',
   'category_keywords',
   'scheduled_payments',
+  'coverage_sources', // docs/86 — after the rows that point at it
   'accounts',
   'categories',
   'devices',

@@ -157,7 +157,8 @@ app-only releases.
   returns a proper home (INS-D9) with no extra machinery.
   **Which month it reduces: see INS-D16.**
 
-- **INS-D16. Month of a linked reimbursement — open question.**
+- **INS-D16. Month of a linked reimbursement — decided 2026-12-14: (a), the
+  expense's month.**
   (a) *The expense's month (recommended)*: a December physio visit
   reimbursed in January shows Health December = 20 once the money
   arrives; January is untouched. Matches "the budget shows the real

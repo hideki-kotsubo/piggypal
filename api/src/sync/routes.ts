@@ -26,7 +26,7 @@ interface SyncOp {
 // for it now means nothing needs backfilling once that loop exists.
 const TABLE_COLUMNS: Record<string, readonly string[]> = {
   accounts: ['institution', 'name', 'kind', 'archived', 'owner_user_id'],
-  categories: ['name', 'kind', 'parent_id', 'icon', 'sort_order', 'archived'],
+  categories: ['name', 'kind', 'parent_id', 'icon', 'sort_order', 'archived', 'is_health'], // is_health: docs/86 INS-D17
   transactions: [
     'account_id',
     'category_id',
@@ -45,6 +45,9 @@ const TABLE_COLUMNS: Record<string, readonly string[]> = {
     'occurrence_date',
     // docs/77 — "Only me"; checked by privateGuard() below.
     'private_to_profile_id',
+    // docs/86 INS-D18/INS-D19 — who was treated; a premium for this plan.
+    'patient_profile_id',
+    'premium_source_id',
   ],
   // docs/57 — a recurring/installment rule. Bare-id table like
   // transactions (real crypto.randomUUID() ids).
@@ -70,6 +73,7 @@ const TABLE_COLUMNS: Record<string, readonly string[]> = {
     'archived',
     'deleted_at', // docs/57 D217
     'to_account_id', // docs/82 phase 4 — set = a scheduled transfer
+    'premium_source_id', // docs/86 INS-D19 — posts tagged with its plan
   ],
   // docs/50 — the per-account amount breakdown when a transaction is split
   // across 2+ accounts (that transaction's own account_id is then NULL).
@@ -98,6 +102,21 @@ const TABLE_COLUMNS: Record<string, readonly string[]> = {
     'schedule_id',
     'occurrence_date',
   ],
+  // docs/86 INS-D12 — health plans, shared with the household.
+  coverage_sources: ['name', 'kind', 'holder_profile_id', 'archived', 'deleted_at'],
+  // docs/86 INS-D13 — what a plan covered on one expense. Its "Only me"
+  // copy is kept here, never taken from the client (see below).
+  transaction_coverages: [
+    'transaction_id',
+    'source_id',
+    'kind',
+    'amount_cents',
+    'status',
+    'claimed_on',
+    'reimbursement_transaction_id',
+    'note',
+    'deleted_at',
+  ],
   budgets: ['category_id', 'month', 'currency', 'amount_cents'],
   category_keywords: ['category_id', 'keyword', 'hits'],
   // docs/48 D175/D176 — profiles.id/devices.id are client-generated
@@ -109,7 +128,7 @@ const TABLE_COLUMNS: Record<string, readonly string[]> = {
 
 // SQLite stores booleans as 0/1 (schema.ts's own convention); Postgres
 // columns are real `boolean`.
-const BOOLEAN_COLUMNS = new Set(['archived', 'auto_post', 'paused']);
+const BOOLEAN_COLUMNS = new Set(['archived', 'auto_post', 'paused', 'is_health']);
 
 // docs/46 D162 — categories/category_keywords use a composite
 // `(user_id, id)` primary key (db/migrations/2026-08-24-categories-
@@ -157,6 +176,10 @@ const COLUMN_VALIDATORS: Record<string, (value: unknown) => boolean> = {
   to_amount_cents: isCents,
   from_currency: isCurrency,
   to_currency: isCurrency,
+  // docs/86 — a claim's date. (A coverage's amount, kind and status are
+  // checked by the table's own constraints, which refGuarded turns into a
+  // per-op skip.)
+  claimed_on: (v) => v === null || v === undefined || isDate(v),
 };
 
 function coerce(column: string, value: unknown): unknown {
@@ -218,11 +241,14 @@ function isValidOp(op: unknown): op is SyncOp {
 //   doesn't have), so the whole batch is refused and retried once the
 //   device has picked its profile / entered its PIN.
 async function privateGuard(client: PoolClient, userId: string, profileId: string | null, op: SyncOp): Promise<string | null> {
-  if (op.table === 'transaction_splits') {
+  // docs/86 — a coverage row follows its expense, exactly like a split leg.
+  // The table name comes from this fixed pair, never from the payload.
+  if (op.table === 'transaction_splits' || op.table === 'transaction_coverages') {
+    const childTable = op.table === 'transaction_coverages' ? 'transaction_coverages' : 'transaction_splits';
     const parentId =
       op.op === 'PUT'
         ? op.data?.transaction_id
-        : (await client.query<{ transaction_id: string }>('SELECT transaction_id FROM transaction_splits WHERE id = $1 AND user_id = $2', [op.id, userId]))
+        : (await client.query<{ transaction_id: string }>(`SELECT transaction_id FROM ${childTable} WHERE id = $1 AND user_id = $2`, [op.id, userId]))
             .rows[0]?.transaction_id;
     if (typeof parentId !== 'string') return null;
     const parent = await client.query<{ private_to_profile_id: string | null }>(
@@ -318,7 +344,8 @@ syncRouter.post('/upload', requireAccessToken, async (req: AuthedRequest, res) =
   // merged accounts; the transfer must go before the account it points at).
   // Stable within each rank, so queue order still holds otherwise.
   const deletes = ops.filter((op) => op.op === 'DELETE');
-  const deleteRank = (t: string) => (t === 'transfers' || t === 'transaction_splits' ? 0 : t === 'transactions' ? 1 : 2);
+  const deleteRank = (t: string) =>
+    t === 'transfers' || t === 'transaction_splits' || t === 'transaction_coverages' ? 0 : t === 'transactions' ? 1 : 2;
   deletes.sort((a, b) => deleteRank(a.table) - deleteRank(b.table));
   const orderedOps = [...ops.filter((op) => op.op !== 'DELETE'), ...deletes];
   const result: UploadResult = { applied: [], skipped: [] };
@@ -376,6 +403,28 @@ syncRouter.post('/upload', requireAccessToken, async (req: AuthedRequest, res) =
         ]);
         if (profile.rowCount === 0) {
           result.skipped.push({ table: op.table, id: op.id, reason: 'unknown-profile' });
+          continue;
+        }
+      }
+
+      // docs/86 INS-D20 — a coverage may only point at this account's own
+      // expense, plan and reimbursement record. A foreign key alone would
+      // accept another account's id. Sees rows from earlier in this batch.
+      if (op.table === 'transaction_coverages' && op.op !== 'DELETE' && op.data) {
+        const refs: [string, string][] = [
+          ['transaction_id', 'transactions'],
+          ['source_id', 'coverage_sources'],
+          ['reimbursement_transaction_id', 'transactions'],
+        ];
+        let foreign = false;
+        for (const [column, table] of refs) {
+          const value = op.data[column];
+          if (typeof value !== 'string') continue;
+          const found = await client.query(`SELECT 1 FROM ${table} WHERE id = $1 AND user_id = $2`, [value, userId]);
+          if (found.rowCount === 0) foreign = true;
+        }
+        if (foreign) {
+          result.skipped.push({ table: op.table, id: op.id, reason: 'missing-reference' });
           continue;
         }
       }
@@ -537,6 +586,14 @@ syncRouter.post('/upload', requireAccessToken, async (req: AuthedRequest, res) =
        FROM transactions t
        WHERE t.id = s.transaction_id AND s.user_id = $1
          AND s.private_to_profile_id IS DISTINCT FROM t.private_to_profile_id`,
+      [userId],
+    );
+    // docs/86 — the same for coverage rows (transaction_coverages stream).
+    await client.query(
+      `UPDATE transaction_coverages c SET private_to_profile_id = t.private_to_profile_id
+       FROM transactions t
+       WHERE t.id = c.transaction_id AND c.user_id = $1
+         AND c.private_to_profile_id IS DISTINCT FROM t.private_to_profile_id`,
       [userId],
     );
 
