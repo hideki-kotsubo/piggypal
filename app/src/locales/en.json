@@ -957,6 +957,9 @@
     "allOf": "All of {{group}}",
     "deductible": "Deductible",
     "optional": "optional",
-    "deductibleLine": "Deductible {{amount}}"
+    "deductibleLine": "Deductible {{amount}}",
+    "rowFullPrice": "of {{amount}} · insured",
+    "rowBack": "{{amount}} back",
+    "rowPending": "{{amount}} claim pending"
   }
 }

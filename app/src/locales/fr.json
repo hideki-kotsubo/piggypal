@@ -987,6 +987,9 @@
     "allOf": "Tout {{group}}",
     "deductible": "Franchise",
     "optional": "facultatif",
-    "deductibleLine": "Franchise {{amount}}"
+    "deductibleLine": "Franchise {{amount}}",
+    "rowFullPrice": "sur {{amount}} · assuré",
+    "rowBack": "{{amount}} remboursé",
+    "rowPending": "{{amount}} réclamé, en attente"
   }
 }

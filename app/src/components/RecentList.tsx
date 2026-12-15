@@ -8,6 +8,7 @@ import { getLocalUserId } from '../lib/identity';
 import { hasHousehold, personLabel, useHouseholdPeers } from '../lib/household';
 import { PayerBadge } from './PayerBadge';
 import { PrivateMark } from './PrivateMark';
+import { RowAmount } from './RowAmount';
 import { useWidthClass } from '../lib/layout';
 import { TransferRow } from './TransferRow';
 
@@ -90,9 +91,7 @@ export function RecentList() {
                         <span className="tx-meta">{accountSegment}</span>
                       </div>
                     </div>
-                    <span className={`tx-amt ${tx.amountCents < 0 ? 'out' : 'in'}`}>
-                      {formatAmount(tx.amountCents, tx.currency)}
-                    </span>
+                    <RowAmount tx={tx} />
                   </Link>
                 );
               })}

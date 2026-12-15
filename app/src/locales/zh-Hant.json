@@ -922,6 +922,9 @@
     "allOf": "{{group}}全部",
     "deductible": "自負額",
     "optional": "選填",
-    "deductibleLine": "自負額 {{amount}}"
+    "deductibleLine": "自負額 {{amount}}",
+    "rowFullPrice": "總價 {{amount}} · 已投保",
+    "rowBack": "已理賠 {{amount}}",
+    "rowPending": "{{amount}} 理賠待入帳"
   }
 }

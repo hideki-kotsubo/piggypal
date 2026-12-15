@@ -922,6 +922,9 @@
     "allOf": "{{group}}全部",
     "deductible": "免赔额",
     "optional": "可选",
-    "deductibleLine": "免赔额 {{amount}}"
+    "deductibleLine": "免赔额 {{amount}}",
+    "rowFullPrice": "总价 {{amount}} · 已投保",
+    "rowBack": "已报销 {{amount}}",
+    "rowPending": "{{amount}} 理赔待到账"
   }
 }

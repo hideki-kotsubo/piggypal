@@ -17,6 +17,7 @@ import { adjustmentCents } from '../lib/balanceAdjustment';
 import type { Account } from '../lib/types';
 import { BottomSheet } from './BottomSheet';
 import { PrivateMark } from './PrivateMark';
+import { RowAmount } from './RowAmount';
 
 const RECENT_COUNT = 5;
 const UPCOMING_DAYS = 30;
@@ -229,7 +230,7 @@ export function AccountScreen() {
                           )}
                         </div>
                       </div>
-                      <span className={`tx-amt ${amount < 0 ? 'out' : 'in'}`}>{formatAmount(amount, tx.currency)}</span>
+                      <RowAmount tx={tx} cents={amount} />
                     </Link>
                   );
                 })}

@@ -21,6 +21,7 @@ import { getLocalUserId } from '../lib/identity';
 import { hasHousehold, personLabel, useHouseholdPeers } from '../lib/household';
 import { PayerBadge } from './PayerBadge';
 import { PrivateMark } from './PrivateMark';
+import { RowAmount } from './RowAmount';
 import type { Transaction } from '../lib/types';
 import { entryTotals, filterTransfers, mergeEntries } from '../lib/transferList';
 import { TransferRow } from './TransferRow';
@@ -444,9 +445,7 @@ export function TransactionList() {
                           </span>
                         </div>
                       </div>
-                      <span className={`tx-amt ${amountOf(tx) < 0 ? 'out' : 'in'}`}>
-                        {formatAmount(amountOf(tx), tx.currency)}
-                      </span>
+                      <RowAmount tx={tx} cents={amountOf(tx)} />
                     </NavLink>
                   );
                 })}

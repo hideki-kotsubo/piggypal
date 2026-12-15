@@ -56,3 +56,22 @@ export function coveragesOf(all: TransactionCoverage[], transactionId: string): 
     .filter((c) => c.transactionId === transactionId && !c.deletedAt)
     .sort((a, b) => (a.kind === b.kind ? a.id.localeCompare(b.id) : a.kind === 'counter' ? -1 : 1));
 }
+
+// The numbers of one expense's coverage (docs/86): what plans paid at the
+// counter, what came back, what's still claimed, and the full price
+// (what you paid plus what plans paid directly). Null without coverage.
+export function coverageSummary(
+  all: TransactionCoverage[],
+  tx: { id: string; amountCents: number },
+): { counterCents: number; receivedCents: number; pendingCents: number; fullPriceCents: number } | null {
+  const rows = coveragesOf(all, tx.id);
+  if (rows.length === 0) return null;
+  const sum = (f: (c: TransactionCoverage) => boolean) => rows.filter(f).reduce((s, c) => s + c.amountCents, 0);
+  const counterCents = sum((c) => c.kind === 'counter');
+  return {
+    counterCents,
+    receivedCents: sum((c) => c.status === 'received'),
+    pendingCents: sum((c) => c.status === 'claimed'),
+    fullPriceCents: Math.abs(tx.amountCents) + counterCents,
+  };
+}

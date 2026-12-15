@@ -986,6 +986,9 @@
     "allOf": "Todo {{group}}",
     "deductible": "Deducible",
     "optional": "opcional",
-    "deductibleLine": "Deducible {{amount}}"
+    "deductibleLine": "Deducible {{amount}}",
+    "rowFullPrice": "de {{amount}} · con seguro",
+    "rowBack": "{{amount}} reembolsado",
+    "rowPending": "{{amount}} de reembolso pendiente"
   }
 }

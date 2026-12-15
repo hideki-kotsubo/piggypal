@@ -232,6 +232,12 @@ plans were generalised before anything shipped. Migration
   other: none), editable in the plan form. The Insurance card shows on an
   expense in a category some live plan covers, or that already has
   coverage; covering plans are offered first.
+- **INS-D25. Full price in lists (2026-12-15, user's request).** A row's
+  amount stays what left the account (INS-D2: day totals, budgets and
+  balances keep matching the bank). An insured expense gets a small
+  line under it: "of $120 · insured" (counter coverage), "$80 back"
+  (received), "$80 claim pending" (claimed). `RowAmount.tsx`, used by
+  Home, the transaction list and the account page.
 - **INS-D24. Deductible.** `transaction_coverages.deductible_cents`,
   optional, information only; shown in the card's numbers line.
 - Later, only if needed: one claim spanning several expenses (repair +

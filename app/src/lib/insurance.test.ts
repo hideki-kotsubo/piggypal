@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultCategoryIds, parseCategoryIds, parsePlanType, planCovers, plansCovering } from './insurance';
+import { coverageSummary, defaultCategoryIds, parseCategoryIds, parsePlanType, planCovers, plansCovering } from './insurance';
 import type { Category, CoverageSource } from './types';
 
 const cat = (id: string, parentId: string | null = null, extra: Partial<Category> = {}): Category => ({
@@ -52,5 +52,35 @@ describe('insurance plans (docs/86 INS-D22/D23)', () => {
     expect(parseCategoryIds('["a","b",3]')).toEqual(['a', 'b']);
     expect(parseCategoryIds('not json')).toEqual([]);
     expect(parseCategoryIds(null)).toEqual([]);
+  });
+});
+
+describe('coverageSummary (list row line)', () => {
+  const cov = (kind: 'counter' | 'claim', amountCents: number, status: 'claimed' | 'received' | 'denied' | null = null) => ({
+    id: `${kind}-${amountCents}-${status}`,
+    transactionId: 't1',
+    sourceId: 'p1',
+    kind,
+    amountCents,
+    status,
+    claimedOn: null,
+    deductibleCents: null,
+    reimbursementTransactionId: null,
+    note: null,
+    deletedAt: null,
+    updatedAt: '2026-12-15T00:00:00Z',
+  });
+  it('physio: $20 paid, $100 at the counter → full price $120', () => {
+    expect(coverageSummary([cov('counter', 10000)], { id: 't1', amountCents: -2000 })).toEqual({
+      counterCents: 10000,
+      receivedCents: 0,
+      pendingCents: 0,
+      fullPriceCents: 12000,
+    });
+  });
+  it('splits claims by status; denied counts nowhere; none → null', () => {
+    const s = coverageSummary([cov('claim', 8000, 'claimed'), cov('claim', 500, 'received'), cov('claim', 300, 'denied')], { id: 't1', amountCents: -10000 });
+    expect(s).toMatchObject({ pendingCents: 8000, receivedCents: 500, fullPriceCents: 10000 });
+    expect(coverageSummary([], { id: 't1', amountCents: -100 })).toBeNull();
   });
 });

@@ -17,6 +17,9 @@ Insurance, first part: health, car, home and more.
 - **Money back lowers your spending, not your income.** A reimbursement
   is logged in the account it went into and counts against the
   expense's category and month.
+- **See the full price in your lists.** An insured expense keeps the
+  amount you paid, with a small line under it: "of $120 · insured", or
+  "$80 claim pending" until the money arrives.
 
 ## 0.23.0 — 2026-12-14
 

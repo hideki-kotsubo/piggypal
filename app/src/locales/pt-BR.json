@@ -986,6 +986,9 @@
     "allOf": "Tudo em {{group}}",
     "deductible": "Franquia",
     "optional": "opcional",
-    "deductibleLine": "Franquia {{amount}}"
+    "deductibleLine": "Franquia {{amount}}",
+    "rowFullPrice": "de {{amount}} · com seguro",
+    "rowBack": "{{amount}} reembolsado",
+    "rowPending": "{{amount}} de reembolso a receber"
   }
 }

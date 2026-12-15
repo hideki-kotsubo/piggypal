@@ -922,6 +922,9 @@
     "allOf": "{{group}} 전체",
     "deductible": "자기부담금",
     "optional": "선택",
-    "deductibleLine": "자기부담금 {{amount}}"
+    "deductibleLine": "자기부담금 {{amount}}",
+    "rowFullPrice": "총액 {{amount}} · 보험 적용",
+    "rowBack": "{{amount}} 환급됨",
+    "rowPending": "{{amount}} 청구 대기"
   }
 }
