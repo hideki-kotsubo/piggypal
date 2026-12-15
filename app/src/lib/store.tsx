@@ -117,6 +117,7 @@ interface TransactionRow {
   private_to_profile_id: string | null;
   patient_profile_id: string | null; // docs/86
   premium_source_id: string | null;
+  refund_of_transaction_id: string | null; // docs/90
   updated_at: string | null;
 }
 function rowToTransaction(r: TransactionRow): Transaction {
@@ -146,6 +147,7 @@ function rowToTransaction(r: TransactionRow): Transaction {
     privateToProfileId: r.private_to_profile_id ?? null,
     patientProfileId: r.patient_profile_id ?? null,
     premiumSourceId: r.premium_source_id ?? null,
+    refundOfTransactionId: r.refund_of_transaction_id ?? null,
     updatedAt: r.updated_at ?? NEVER_UPDATED,
   };
 }
@@ -442,6 +444,7 @@ const TRANSACTION_COLUMNS: Record<keyof Transaction, string> = {
   privateToProfileId: 'private_to_profile_id',
   patientProfileId: 'patient_profile_id',
   premiumSourceId: 'premium_source_id',
+  refundOfTransactionId: 'refund_of_transaction_id',
   updatedAt: 'updated_at',
 };
 
@@ -651,9 +654,9 @@ async function insertAccountRow(a: Account): Promise<void> {
 // posted schedule occurrences and the P2P merge all write through it.
 async function insertTransactionRow(tx: Pick<SqliteTransaction, 'execute'>, t: Transaction): Promise<void> {
   await tx.execute(
-    `INSERT INTO transactions (id, account_id, category_id, amount_cents, currency, occurred_at, note, merchant, source, ai_raw, deleted_at, paid_by_user_id, created_by_user_id, schedule_id, occurrence_date, private_to_profile_id, patient_profile_id, premium_source_id, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [t.id, t.accountId, t.categoryId, t.amountCents, t.currency, t.occurredAt, t.note, t.merchant, t.source, t.aiRaw, t.deletedAt, t.paidByUserId, t.createdByUserId, t.scheduleId, t.occurrenceDate, t.privateToProfileId ?? null, t.patientProfileId ?? null, t.premiumSourceId ?? null, t.updatedAt],
+    `INSERT INTO transactions (id, account_id, category_id, amount_cents, currency, occurred_at, note, merchant, source, ai_raw, deleted_at, paid_by_user_id, created_by_user_id, schedule_id, occurrence_date, private_to_profile_id, patient_profile_id, premium_source_id, refund_of_transaction_id, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [t.id, t.accountId, t.categoryId, t.amountCents, t.currency, t.occurredAt, t.note, t.merchant, t.source, t.aiRaw, t.deletedAt, t.paidByUserId, t.createdByUserId, t.scheduleId, t.occurrenceDate, t.privateToProfileId ?? null, t.patientProfileId ?? null, t.premiumSourceId ?? null, t.refundOfTransactionId ?? null, t.updatedAt],
   );
 }
 
@@ -952,6 +955,15 @@ interface StoreApi extends StoreState {
   // points at them) and what they covered on an expense.
   addCoverageSource: (source: CoverageSource) => void;
   updateCoverageSource: (sourceId: string, patch: Partial<CoverageSource>) => void;
+  // docs/90 R-D4 — logs money back for a purchase as its own positive
+  // record in the purchase's category and currency, linked to it.
+  logRefund: (
+    purchaseId: string,
+    refund: { accountId: string; amountCents: number; occurredAt: string; note: string | null },
+  ) => Promise<string | null>;
+  // R-D5 — links an existing positive record to a purchase (taking the
+  // purchase's category), or unlinks it with null.
+  linkRefund: (refundId: string, purchaseId: string | null) => void;
   addCoverage: (coverage: TransactionCoverage) => void;
   updateCoverage: (coverageId: string, patch: Partial<TransactionCoverage>) => void;
   // Soft delete. A received claim must be un-received first.
@@ -1558,6 +1570,44 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         void db.execute('UPDATE transaction_coverages SET deleted_at = ?, updated_at = ? WHERE id = ?', [now, now, coverageId]);
       },
 
+      async logRefund(purchaseId, refund) {
+        const purchase = state.transactions.find((t) => t.id === purchaseId && !t.deletedAt);
+        if (!purchase || purchase.amountCents >= 0 || refund.amountCents <= 0) return null;
+        const id = crypto.randomUUID();
+        await insertTransactionRow(db, {
+          id,
+          accountId: refund.accountId,
+          categoryId: purchase.categoryId,
+          amountCents: refund.amountCents,
+          currency: purchase.currency,
+          occurredAt: refund.occurredAt,
+          note: refund.note,
+          merchant: purchase.merchant,
+          source: 'manual',
+          aiRaw: null,
+          deletedAt: null,
+          paidByUserId: purchase.paidByUserId,
+          createdByUserId: getLocalUserId(),
+          scheduleId: null,
+          occurrenceDate: null,
+          privateToProfileId: purchase.privateToProfileId ?? null,
+          refundOfTransactionId: purchase.id,
+          updatedAt: nowUtc(),
+        });
+        return id;
+      },
+
+      linkRefund(refundId, purchaseId) {
+        const purchase = purchaseId ? state.transactions.find((t) => t.id === purchaseId && !t.deletedAt) : undefined;
+        if (purchaseId && (!purchase || purchaseId === refundId)) return;
+        void db.execute(
+          purchase
+            ? 'UPDATE transactions SET refund_of_transaction_id = ?, category_id = ?, updated_at = ? WHERE id = ?'
+            : 'UPDATE transactions SET refund_of_transaction_id = NULL, updated_at = ? WHERE id = ?',
+          purchase ? [purchase.id, purchase.categoryId, nowUtc(), refundId] : [nowUtc(), refundId],
+        );
+      },
+
       async receiveClaim(coverageId, deposit) {
         const c = state.transactionCoverages.find((x) => x.id === coverageId && !x.deletedAt);
         const expense = c && state.transactions.find((t) => t.id === c.transactionId);
@@ -1634,6 +1684,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (!t || t.accountId === null) return null; // split purchases stay purchases
         // docs/86 — so do expenses with insurance coverage, and refunds.
         if (state.transactionCoverages.some((c) => !c.deletedAt && (c.transactionId === t.id || c.reimbursementTransactionId === t.id))) return null;
+        // docs/90 — and refunds, or purchases with refunds.
+        if (t.refundOfTransactionId || state.transactions.some((x) => !x.deletedAt && x.refundOfTransactionId === t.id)) return null;
         const other = rankAccounts().find((a) => a.id !== t.accountId);
         if (!other) return null;
         const cents = Math.abs(t.amountCents);

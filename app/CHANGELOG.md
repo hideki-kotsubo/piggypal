@@ -16,6 +16,16 @@ How to write an entry (docs/59):
   and Play Store release notes.
 -->
 
+## Unreleased
+
+- **Refunds and returns.** On a purchase, tap **Log a refund** when money
+  comes back: it counts against that purchase's category and month, never
+  as income, and the purchase shows how much was refunded. You can also
+  link money you already logged to the purchase it came back for.
+- **Money back shows under Expense.** In the transaction list's Type
+  filter, refunds and insurance reimbursements are now part of Expense,
+  not Income.
+
 ## 0.24.0 — 2026-12-15
 
 Insurance, first part: health, car, home and more.

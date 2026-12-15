@@ -12,6 +12,7 @@ import { accountLabel, formatAmount, formatDateTime, nowUtc, transactionTitle } 
 import { useWidthClass } from '../lib/layout';
 import { BottomSheet } from './BottomSheet';
 import { LocationSheet } from './LocationSheet';
+import { RefundsCard } from './RefundsCard';
 import { InsuranceCard } from './InsuranceCard';
 import { plansCovering } from '../lib/insurance';
 import { locationSuggestions } from '../lib/locationSuggestions';
@@ -500,6 +501,9 @@ export function TransactionEditForm({ transaction, onDone }: { transaction: Tran
           </Link>
         </p>
       )}
+
+      {/* docs/90 — a purchase's refunds, or what a refund is for. */}
+      <RefundsCard transaction={transaction} />
 
       {/* ER-D6 — People, only when it has something to show. */}
       {(showHousehold || showOnlyMe) && (

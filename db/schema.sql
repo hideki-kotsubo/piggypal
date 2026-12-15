@@ -169,6 +169,7 @@ create table transactions (
                                        -- only to that profile's devices
   patient_profile_id  uuid,           -- docs/86 INS-D18 — who was treated
   premium_source_id   uuid,           -- docs/86 INS-D19 — a premium for this plan (FK below)
+  refund_of_transaction_id uuid references transactions(id),  -- docs/90 R-D1 — the purchase it refunds
   created_at   timestamptz not null default now(),
   updated_at   timestamptz not null default now(),
   -- docs/46 D162 — composite, matching categories' own composite key
@@ -376,6 +377,7 @@ create table devices (
 );
 
 -- Indexes the sync + app queries will lean on
+create index on transactions (refund_of_transaction_id) where refund_of_transaction_id is not null;  -- docs/90
 create index on transactions (user_id, occurred_at desc);
 create index on transactions (user_id, category_id, occurred_at);
 create index on transaction_splits (user_id, transaction_id);
@@ -546,4 +548,5 @@ insert into schema_migrations (filename) values
   ('2026-12-10-transfers.sql'),
   ('2026-12-12-scheduled-transfers.sql'),
   ('2026-12-14-health-insurance.sql'),
-  ('2026-12-14-insurance-plan-types.sql');
+  ('2026-12-14-insurance-plan-types.sql'),
+  ('2026-12-15-refunds.sql');

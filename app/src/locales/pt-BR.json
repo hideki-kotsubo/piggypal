@@ -990,5 +990,28 @@
     "rowFullPrice": "de {{amount}} · com seguro",
     "rowBack": "{{amount}} reembolsado",
     "rowPending": "{{amount}} de reembolso a receber"
+  },
+  "refunds": {
+    "title": "Reembolsos",
+    "refund": "Reembolso",
+    "log": "Registrar um reembolso",
+    "logAnother": "Registrar outro reembolso",
+    "refundOf": "Reembolso de",
+    "notLinked": "Não vinculado",
+    "openPurchase": "Abrir a compra",
+    "amount": "Valor reembolsado",
+    "paidInto": "Devolvido na conta",
+    "date": "Reembolsado em",
+    "save": "Registrar reembolso",
+    "hint": "Registrado como um registro próprio na categoria e no mês desta compra: reduz esse gasto e não conta como receita.",
+    "summary": "Reembolsado {{amount}} de {{total}}",
+    "fullyRefunded": "Reembolsado por completo",
+    "note": "Reembolso · {{title}}",
+    "search": "Buscar compras",
+    "linkHint": "Escolha a compra a que este dinheiro se refere. O registro fica na categoria dela e conta no mês dela.",
+    "noMatches": "Nenhuma compra em {{currency}} encontrada.",
+    "unlink": "Desvincular da compra",
+    "rowRefunded": "{{amount}} reembolsado",
+    "rowFully": "reembolsado"
   }
 }

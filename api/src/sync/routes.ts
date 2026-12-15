@@ -48,6 +48,8 @@ const TABLE_COLUMNS: Record<string, readonly string[]> = {
     // docs/86 INS-D18/INS-D19 — who was treated; a premium for this plan.
     'patient_profile_id',
     'premium_source_id',
+    // docs/90 R-D1 — the purchase this refund gives money back for.
+    'refund_of_transaction_id',
   ],
   // docs/57 — a recurring/installment rule. Bare-id table like
   // transactions (real crypto.randomUUID() ids).
@@ -439,6 +441,20 @@ syncRouter.post('/upload', requireAccessToken, async (req: AuthedRequest, res) =
           if (found.rowCount === 0) foreign = true;
         }
         if (foreign) {
+          result.skipped.push({ table: op.table, id: op.id, reason: 'missing-reference' });
+          continue;
+        }
+      }
+
+      // docs/90 R-D1 — same for a refund's purchase: this account's own,
+      // and never the record itself.
+      if (op.table === 'transactions' && op.op !== 'DELETE' && typeof op.data?.refund_of_transaction_id === 'string') {
+        const purchase = op.data.refund_of_transaction_id;
+        const found =
+          purchase === op.id
+            ? { rowCount: 0 }
+            : await client.query('SELECT 1 FROM transactions WHERE id = $1 AND user_id = $2', [purchase, userId]);
+        if (found.rowCount === 0) {
           result.skipped.push({ table: op.table, id: op.id, reason: 'missing-reference' });
           continue;
         }

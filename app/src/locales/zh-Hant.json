@@ -926,5 +926,28 @@
     "rowFullPrice": "總價 {{amount}} · 已投保",
     "rowBack": "已理賠 {{amount}}",
     "rowPending": "{{amount}} 理賠待入帳"
+  },
+  "refunds": {
+    "title": "退款",
+    "refund": "退款",
+    "log": "記錄退款",
+    "logAnother": "再記錄一筆退款",
+    "refundOf": "退款對應的購買",
+    "notLinked": "未連結",
+    "openPurchase": "開啟購買紀錄",
+    "amount": "退款金額",
+    "paidInto": "退回帳戶",
+    "date": "退款日期",
+    "save": "記錄退款",
+    "hint": "作為單獨的紀錄計入這筆購買的分類和月份：會減少該支出，不算作收入。",
+    "summary": "已退 {{amount}}，共 {{total}}",
+    "fullyRefunded": "已全額退款",
+    "note": "退款 · {{title}}",
+    "search": "搜尋購買紀錄",
+    "linkHint": "選擇這筆錢對應的購買。紀錄會使用它的分類，並計入它的月份。",
+    "noMatches": "沒有符合的 {{currency}} 購買紀錄。",
+    "unlink": "取消與購買的連結",
+    "rowRefunded": "已退 {{amount}}",
+    "rowFully": "已退款"
   }
 }

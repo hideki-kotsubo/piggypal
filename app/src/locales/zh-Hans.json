@@ -926,5 +926,28 @@
     "rowFullPrice": "总价 {{amount}} · 已投保",
     "rowBack": "已报销 {{amount}}",
     "rowPending": "{{amount}} 理赔待到账"
+  },
+  "refunds": {
+    "title": "退款",
+    "refund": "退款",
+    "log": "记录退款",
+    "logAnother": "再记录一笔退款",
+    "refundOf": "退款对应的购买",
+    "notLinked": "未关联",
+    "openPurchase": "打开购买记录",
+    "amount": "退款金额",
+    "paidInto": "退回账户",
+    "date": "退款日期",
+    "save": "记录退款",
+    "hint": "作为单独的记录计入这笔购买的分类和月份：会减少该支出，不算作收入。",
+    "summary": "已退 {{amount}}，共 {{total}}",
+    "fullyRefunded": "已全额退款",
+    "note": "退款 · {{title}}",
+    "search": "搜索购买记录",
+    "linkHint": "选择这笔钱对应的购买。记录会用它的分类，并计入它的月份。",
+    "noMatches": "没有匹配的 {{currency}} 购买记录。",
+    "unlink": "取消与购买的关联",
+    "rowRefunded": "已退 {{amount}}",
+    "rowFully": "已退款"
   }
 }

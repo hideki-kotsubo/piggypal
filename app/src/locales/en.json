@@ -961,5 +961,28 @@
     "rowFullPrice": "of {{amount}} · insured",
     "rowBack": "{{amount}} back",
     "rowPending": "{{amount}} claim pending"
+  },
+  "refunds": {
+    "title": "Refunds",
+    "refund": "Refund",
+    "log": "Log a refund",
+    "logAnother": "Log another refund",
+    "refundOf": "Refund of",
+    "notLinked": "Not linked",
+    "openPurchase": "Open the purchase",
+    "amount": "Amount refunded",
+    "paidInto": "Refunded to",
+    "date": "Refunded on",
+    "save": "Log refund",
+    "hint": "Logged as its own record in this purchase’s category and month: it lowers that spending and isn’t counted as income.",
+    "summary": "Refunded {{amount}} of {{total}}",
+    "fullyRefunded": "Fully refunded",
+    "note": "Refund · {{title}}",
+    "search": "Search purchases",
+    "linkHint": "Pick the purchase this money came back for. The record takes its category and counts in its month.",
+    "noMatches": "No purchases in {{currency}} match.",
+    "unlink": "Unlink from the purchase",
+    "rowRefunded": "{{amount}} refunded",
+    "rowFully": "refunded"
   }
 }

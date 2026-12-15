@@ -69,9 +69,10 @@ const transactions = new Table(
     private_to_profile_id: column.text, // docs/77 — "Only me"; null = shared
     patient_profile_id: column.text, // docs/86 INS-D18
     premium_source_id: column.text, // docs/86 INS-D19
+    refund_of_transaction_id: column.text, // docs/90 R-D1
     updated_at: column.text,
   },
-  { indexes: { by_account: ['account_id'], by_category: ['category_id'], by_schedule: ['schedule_id'] } },
+  { indexes: { by_account: ['account_id'], by_category: ['category_id'], by_schedule: ['schedule_id'], by_refund_of: ['refund_of_transaction_id'] } },
 );
 
 // docs/57 — recurring/installment rules. Occurrences are projected from

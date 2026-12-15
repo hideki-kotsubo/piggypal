@@ -78,6 +78,8 @@ export interface Transaction {
   // this expense is a premium for that plan. Optional: older rows lack them.
   patientProfileId?: string | null;
   premiumSourceId?: string | null;
+  // docs/90 R-D1 — on a refund: the purchase it gives money back for.
+  refundOfTransactionId?: string | null;
   updatedAt: string; // docs/46 D170 — see Account.updatedAt
 }
 
