@@ -1,8 +1,8 @@
 # 89 — More expense scenarios (brainstorm)
 
 Status: brainstorm, 2026-12-14. Nothing decided. Items 1 and 2 are in
-docs/00-backlog's Next; item 3 (tax-deductible expenses) is being
-discussed. Everything here is an expansion of the v1 scope (CLAUDE.md's
+docs/00-backlog's Next; item 3 (tax-deductible expenses) was discussed
+and parked for later (2026-12-15, backlog Later). Everything here is an expansion of the v1 scope (CLAUDE.md's
 "MVP scope — resist expansion"), so each item needs its own yes.
 
 ## Where this came from
@@ -61,7 +61,7 @@ matches how insurance works.
 
 Size: small.
 
-### 3. Tax-deductible expenses and a yearly summary — under discussion
+### 3. Tax-deductible expenses and a yearly summary — parked (backlog: Later)
 
 Many expenses lower your taxes: medical expenses, charitable donations,
 childcare, education. The insurance data already knows the out-of-pocket
@@ -83,11 +83,25 @@ totals, it doesn't give tax advice or compute a credit):
   needs the provider's name and CPF/CNPJ. Education is deductible up to a
   yearly limit per person.
 
-Questions to answer first (see the discussion in the session that wrote
-this doc): which countries' returns, which kinds of expenses, per-record
-or per-category marking, what output (screen, CSV for an accountant or
-tax software, both), and whether provider details (Brazil's CPF/CNPJ)
-are needed.
+Sketch from the discussion (2026-12-14), parked by the user on
+2026-12-15 before answering its questions:
+
+- A record is deductible by its category's default (Medical, Childcare,
+  Donations…) with a per-record override (not every pharmacy item
+  qualifies).
+- Amount = out of pocket: counter coverage is already excluded, received
+  claims are subtracted, self-paid health premiums count (Canada; needs
+  docs/86 phase 2's premium tagging).
+- Per person (the patient for medical), per currency (no FX).
+- Canada: find the best 12-month window ending in the tax year.
+- Brazil: provider name + CPF/CNPJ, likely on a saved provider.
+- Phases: A Canada medical + CSV; B donations, childcare; C Brazil IRPF.
+
+Open questions: which countries (does the user still file IRPF?), which
+kinds first, output (screen + CSV? an accountant's or tax software's
+format?), free or paid, and a "no receipt yet" flag once receipt photos
+(docs/77) exist. Suggested answers: Canada + medical first, screen + CSV,
+free, receipt flag later.
 
 Size: medium.
 

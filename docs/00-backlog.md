@@ -335,6 +335,12 @@ it needs doing.
 
 ## ⚫ Later / someday
 
+- [ ] **Tax-deductible expenses + yearly summary** (docs/89 item 3).
+      Parked 2026-12-15. Sketch and open questions in docs/89: category
+      default + record override, out-of-pocket after insurance, per
+      person and currency, Canada's best 12-month window, Brazil IRPF
+      provider CPF/CNPJ.
+
 - [ ] Admin/ops panel — a dev-only diagnostic tool for the owner (user
       lookup, sync/device state, session inspection), requested and
       scoped 2026-08-24: docs/47-admin-panel.md. Locked so far: a
