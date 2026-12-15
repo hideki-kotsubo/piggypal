@@ -33,38 +33,40 @@ export function InsurancePlansScreen() {
         <span style={{ width: '3rem' }} />
       </div>
 
-      <div className="record-form">
-        <section className="record-card">
-          <div className="record-card-title">{t('insurance.plans')}</div>
-          {active.length === 0 && <p className="field-hint record-card-hint">{t('insurance.noPlans')}</p>}
-          {active.map((p) => (
-            <button key={p.id} type="button" className="record-row" onClick={() => setSheet({ id: p.id })}>
-              <span className="record-row-label insurance-plan-name">{p.name}</span>
-              <span className="record-row-value muted">
-                {[t(`insurance.types.${p.planType}`), personName(p.holderProfileId)].filter(Boolean).join(' · ')}
-              </span>
-            </button>
-          ))}
-          <button type="button" className="record-row record-row-action" onClick={() => setSheet({ id: null })}>
-            <span className="record-row-label">+ {t('insurance.addPlan')}</span>
-          </button>
-        </section>
-
-        {archived.length > 0 && (
+      <div className="transaction-screen-content">
+        <div className="record-form">
           <section className="record-card">
-            <div className="record-card-title">{t('insurance.archived')}</div>
-            {archived.map((p) => (
-              <div key={p.id} className="record-row">
-                <span className="record-row-label">{p.name}</span>
-                <button type="button" className="text-link" onClick={() => store.updateCoverageSource(p.id, { archived: false })}>
-                  {t('insurance.restore')}
-                </button>
-              </div>
+            <div className="record-card-title">{t('insurance.plans')}</div>
+            {active.length === 0 && <p className="field-hint record-card-hint">{t('insurance.noPlans')}</p>}
+            {active.map((p) => (
+              <button key={p.id} type="button" className="record-row" onClick={() => setSheet({ id: p.id })}>
+                <span className="record-row-label insurance-plan-name">{p.name}</span>
+                <span className="record-row-value muted">
+                  {[t(`insurance.types.${p.planType}`), personName(p.holderProfileId)].filter(Boolean).join(' · ')}
+                </span>
+              </button>
             ))}
+            <button type="button" className="record-row record-row-action" onClick={() => setSheet({ id: null })}>
+              <span className="record-row-label">+ {t('insurance.addPlan')}</span>
+            </button>
           </section>
-        )}
 
-        <p className="field-hint">{t('insurance.plansHint')}</p>
+          {archived.length > 0 && (
+            <section className="record-card">
+              <div className="record-card-title">{t('insurance.archived')}</div>
+              {archived.map((p) => (
+                <div key={p.id} className="record-row">
+                  <span className="record-row-label">{p.name}</span>
+                  <button type="button" className="text-link" onClick={() => store.updateCoverageSource(p.id, { archived: false })}>
+                    {t('insurance.restore')}
+                  </button>
+                </div>
+              ))}
+            </section>
+          )}
+
+          <p className="field-hint">{t('insurance.plansHint')}</p>
+        </div>
       </div>
 
       {sheet && (
