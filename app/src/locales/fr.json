@@ -1013,6 +1013,7 @@
     "noMatches": "Aucun achat en {{currency}} ne correspond.",
     "unlink": "Délier de l’achat",
     "rowRefunded": "{{amount}} remboursé",
-    "rowFully": "remboursé"
+    "rowFully": "remboursé",
+    "failed": "Impossible d’enregistrer le remboursement. Rechargez l’app et réessayez."
   }
 }

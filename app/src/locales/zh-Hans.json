@@ -948,6 +948,7 @@
     "noMatches": "没有匹配的 {{currency}} 购买记录。",
     "unlink": "取消与购买的关联",
     "rowRefunded": "已退 {{amount}}",
-    "rowFully": "已退款"
+    "rowFully": "已退款",
+    "failed": "无法保存退款。请重新加载应用后再试。"
   }
 }

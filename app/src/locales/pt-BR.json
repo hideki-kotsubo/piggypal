@@ -1012,6 +1012,7 @@
     "noMatches": "Nenhuma compra em {{currency}} encontrada.",
     "unlink": "Desvincular da compra",
     "rowRefunded": "{{amount}} reembolsado",
-    "rowFully": "reembolsado"
+    "rowFully": "reembolsado",
+    "failed": "Não foi possível salvar o reembolso. Recarregue o app e tente de novo."
   }
 }

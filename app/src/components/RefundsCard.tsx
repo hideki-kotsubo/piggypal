@@ -103,6 +103,7 @@ function LogRefundForm({ purchase, remaining, onDone }: { purchase: Transaction;
   const [amountText, setAmountText] = useState(amountToText(remaining > 0 ? remaining : Math.abs(purchase.amountCents), currency));
   const [accountId, setAccountId] = useState(purchase.accountId ?? store.defaultAccountId());
   const [date, setDate] = useState(todayLocal());
+  const [failed, setFailed] = useState(false);
   const cents = textToCents(amountText, currency);
   const valid = cents !== null && cents > 0 && !!accountId;
   const category = store.categories.find((c) => c.id === purchase.categoryId);
@@ -110,13 +111,22 @@ function LogRefundForm({ purchase, remaining, onDone }: { purchase: Transaction;
   async function log() {
     if (!valid || cents === null) return;
     const now = nowLocal();
-    await store.logRefund(purchase.id, {
-      accountId,
-      amountCents: cents,
-      occurredAt: date === now.slice(0, 10) ? now : `${date}T12:00:00`,
-      note: t('refunds.note', { title: transactionTitle(purchase, category) }),
-    });
-    onDone();
+    setFailed(false);
+    try {
+      const id = await store.logRefund(purchase.id, {
+        accountId,
+        amountCents: cents,
+        occurredAt: date === now.slice(0, 10) ? now : `${date}T12:00:00`,
+        note: t('refunds.note', { title: transactionTitle(purchase, category) }),
+      });
+      if (!id) throw new Error('refund not logged');
+      onDone();
+    } catch (err) {
+      // Never close as if it worked (found 2026-12-15: a tab still on the
+      // old local schema failed the insert with no sign of it).
+      console.error('flowtab: log refund failed', err);
+      setFailed(true);
+    }
   }
 
   return (
@@ -144,6 +154,11 @@ function LogRefundForm({ purchase, remaining, onDone }: { purchase: Transaction;
         />
       </label>
       <p className="field-hint">{t('refunds.hint')}</p>
+      {failed && (
+        <p className="field-error" role="alert">
+          {t('refunds.failed')}
+        </p>
+      )}
       <div className="form-actions">
         <button type="button" className="save-btn" onClick={() => void log()} disabled={!valid}>
           {t('refunds.save')}

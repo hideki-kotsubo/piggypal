@@ -983,6 +983,7 @@
     "noMatches": "No purchases in {{currency}} match.",
     "unlink": "Unlink from the purchase",
     "rowRefunded": "{{amount}} refunded",
-    "rowFully": "refunded"
+    "rowFully": "refunded",
+    "failed": "Couldn’t save the refund. Reload the app and try again."
   }
 }

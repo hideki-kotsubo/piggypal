@@ -948,6 +948,7 @@
     "noMatches": "沒有符合的 {{currency}} 購買紀錄。",
     "unlink": "取消與購買的連結",
     "rowRefunded": "已退 {{amount}}",
-    "rowFully": "已退款"
+    "rowFully": "已退款",
+    "failed": "無法儲存退款。請重新載入應用程式後再試。"
   }
 }

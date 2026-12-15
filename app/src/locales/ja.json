@@ -948,6 +948,7 @@
     "noMatches": "{{currency}} の購入が見つかりません。",
     "unlink": "購入とのリンクを外す",
     "rowRefunded": "{{amount}} 返金済み",
-    "rowFully": "返金済み"
+    "rowFully": "返金済み",
+    "failed": "返金を保存できませんでした。アプリを再読み込みして、もう一度お試しください。"
   }
 }

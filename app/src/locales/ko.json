@@ -948,6 +948,7 @@
     "noMatches": "{{currency}} 구매가 없어요.",
     "unlink": "구매와 연결 해제",
     "rowRefunded": "{{amount}} 환불됨",
-    "rowFully": "환불됨"
+    "rowFully": "환불됨",
+    "failed": "환불을 저장하지 못했어요. 앱을 다시 불러온 뒤 다시 시도하세요."
   }
 }
