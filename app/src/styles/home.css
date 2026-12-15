@@ -3293,3 +3293,9 @@ button.record-row .record-row-value::after {
   display: block;
   margin-top: 0.15rem;
 }
+.insurance-covers .field-hint {
+  margin: 0.15rem 0 0.5rem;
+}
+.insurance-covers-group {
+  margin-top: 0.5rem;
+}

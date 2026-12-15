@@ -12,7 +12,7 @@ import type { AccountRewrite, CategoryRewrite } from './mergeMatch';
 import type { ImportBatch } from './importPlan';
 import { effectiveDeviceLabel } from './settings';
 import type { Account, AccountKind, ApiProfileField, Budget, Category, CategoryKeyword, CoverageSource, Device, MergeSummary, PeerDataset, Profile, ScheduledPayment, Transaction, TransactionCoverage, TransactionSplit, Transfer } from './types';
-import { STARTER_HEALTH_CATEGORY_IDS } from './insurance';
+import { parseCategoryIds, parsePlanType } from './insurance';
 import {
   addDays,
   dueOccurrences,
@@ -78,7 +78,6 @@ interface CategoryRow {
   kind: string;
   parent_id: string | null;
   archived: number;
-  is_health: number | null; // docs/86 — null on rows from before the column
   updated_at: string | null;
 }
 function rowToCategory(r: CategoryRow): Category {
@@ -88,7 +87,6 @@ function rowToCategory(r: CategoryRow): Category {
     kind: r.kind as Category['kind'],
     parentId: r.parent_id,
     archived: Boolean(r.archived),
-    isHealth: Boolean(r.is_health),
     updatedAt: r.updated_at ?? NEVER_UPDATED,
   };
 }
@@ -152,12 +150,14 @@ function rowToTransaction(r: TransactionRow): Transaction {
   };
 }
 
-// docs/86 INS-D12/INS-D13 — health plans and what they covered.
+// docs/86 INS-D12/INS-D13 — insurance plans and what they covered.
 interface CoverageSourceRow {
   id: string;
   name: string;
   kind: string | null;
   holder_profile_id: string | null;
+  plan_type: string | null;
+  category_ids: string | null;
   archived: number | null;
   deleted_at: string | null;
   updated_at: string | null;
@@ -168,6 +168,8 @@ function rowToCoverageSource(r: CoverageSourceRow): CoverageSource {
     name: r.name,
     kind: r.kind === 'benefit' ? 'benefit' : 'insurance',
     holderProfileId: r.holder_profile_id ?? null,
+    planType: parsePlanType(r.plan_type),
+    categoryIds: parseCategoryIds(r.category_ids),
     archived: Boolean(r.archived),
     deletedAt: r.deleted_at ?? null,
     updatedAt: r.updated_at ?? NEVER_UPDATED,
@@ -181,6 +183,7 @@ interface TransactionCoverageRow {
   amount_cents: number | bigint;
   status: string | null;
   claimed_on: string | null;
+  deductible_cents: number | bigint | null;
   reimbursement_transaction_id: string | null;
   note: string | null;
   deleted_at: string | null;
@@ -197,6 +200,7 @@ function rowToTransactionCoverage(r: TransactionCoverageRow): TransactionCoverag
     status,
     // A Postgres date can come down with a time part (see occurrence_date).
     claimedOn: r.claimed_on ? r.claimed_on.slice(0, 10) : null,
+    deductibleCents: r.deductible_cents === null || r.deductible_cents === undefined ? null : centsFromRow(r.deductible_cents),
     reimbursementTransactionId: r.reimbursement_transaction_id ?? null,
     note: r.note ?? null,
     deletedAt: r.deleted_at ?? null,
@@ -407,7 +411,6 @@ const CATEGORY_COLUMNS: Record<keyof Category, string> = {
   kind: 'kind',
   parentId: 'parent_id',
   archived: 'archived',
-  isHealth: 'is_health',
   updatedAt: 'updated_at',
 };
 
@@ -504,6 +507,8 @@ const COVERAGE_SOURCE_COLUMNS: Record<keyof CoverageSource, string> = {
   name: 'name',
   kind: 'kind',
   holderProfileId: 'holder_profile_id',
+  planType: 'plan_type',
+  categoryIds: 'category_ids',
   archived: 'archived',
   deletedAt: 'deleted_at',
   updatedAt: 'updated_at',
@@ -516,6 +521,7 @@ const TRANSACTION_COVERAGE_COLUMNS: Record<keyof TransactionCoverage, string> = 
   amountCents: 'amount_cents',
   status: 'status',
   claimedOn: 'claimed_on',
+  deductibleCents: 'deductible_cents',
   reimbursementTransactionId: 'reimbursement_transaction_id',
   note: 'note',
   deletedAt: 'deleted_at',
@@ -663,15 +669,29 @@ async function insertTransferRow(tx: Pick<SqliteTransaction, 'execute'>, t: Tran
 // docs/86 — same, for plans and coverage rows.
 async function insertCoverageSourceRow(tx: Pick<SqliteTransaction, 'execute'>, c: CoverageSource): Promise<void> {
   await tx.execute(
-    `INSERT INTO coverage_sources (id, name, kind, holder_profile_id, archived, deleted_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    [c.id, c.name, c.kind, c.holderProfileId, c.archived ? 1 : 0, c.deletedAt, c.updatedAt],
+    `INSERT INTO coverage_sources (id, name, kind, holder_profile_id, plan_type, category_ids, archived, deleted_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [c.id, c.name, c.kind, c.holderProfileId, c.planType, JSON.stringify(c.categoryIds), c.archived ? 1 : 0, c.deletedAt, c.updatedAt],
   );
 }
 async function insertCoverageRow(tx: Pick<SqliteTransaction, 'execute'>, c: TransactionCoverage): Promise<void> {
   await tx.execute(
-    `INSERT INTO transaction_coverages (id, transaction_id, source_id, kind, amount_cents, status, claimed_on, reimbursement_transaction_id, note, deleted_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [c.id, c.transactionId, c.sourceId, c.kind, c.amountCents, c.status, c.claimedOn, c.reimbursementTransactionId, c.note, c.deletedAt, c.updatedAt],
+    `INSERT INTO transaction_coverages (id, transaction_id, source_id, kind, amount_cents, status, claimed_on, deductible_cents, reimbursement_transaction_id, note, deleted_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      c.id,
+      c.transactionId,
+      c.sourceId,
+      c.kind,
+      c.amountCents,
+      c.status,
+      c.claimedOn,
+      c.deductibleCents,
+      c.reimbursementTransactionId,
+      c.note,
+      c.deletedAt,
+      c.updatedAt,
+    ],
   );
 }
 
@@ -800,18 +820,6 @@ async function touchDevice(): Promise<void> {
 
 // ---- one-time seed on an empty database ----
 
-// docs/86 INS-D17 — a device from before is_health existed has no value
-// on its starter Health categories, and uploading them as they are would
-// switch them off on the server. Marks them once; a category someone has
-// already set (to either value) is left alone.
-async function backfillHealthCategories() {
-  const ids = [...STARTER_HEALTH_CATEGORY_IDS];
-  await db.execute(
-    `UPDATE categories SET is_health = 1, updated_at = ? WHERE is_health IS NULL AND id IN (${ids.map(() => '?').join(', ')})`,
-    [nowUtc(), ...ids],
-  );
-}
-
 async function seedIfEmpty() {
   // Categories/category_keywords plus two starter accounts (Cash,
   // Checking — seed.ts's seedAccounts) — real starter defaults every
@@ -855,8 +863,8 @@ async function seedIfEmpty() {
       const seededAt = nowUtc();
       for (const c of seedCategories) {
         await tx.execute(
-          `INSERT INTO categories (id, name, kind, parent_id, archived, is_health, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-          [c.id, c.name, c.kind, c.parentId, c.archived ? 1 : 0, STARTER_HEALTH_CATEGORY_IDS.has(c.id) ? 1 : 0, seededAt],
+          `INSERT INTO categories (id, name, kind, parent_id, archived, updated_at) VALUES (?, ?, ?, ?, ?, ?)`,
+          [c.id, c.name, c.kind, c.parentId, c.archived ? 1 : 0, seededAt],
         );
       }
       for (const k of seedCategoryKeywords) {
@@ -1121,7 +1129,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const controller = new AbortController();
 
     seedIfEmpty()
-      .then(backfillHealthCategories)
       .catch((err) => console.error('flowtab: seed failed', err instanceof Error ? `${err.message}\n${err.stack}` : err))
       .finally(() => {
         if (controller.signal.aborted) return;
@@ -1523,7 +1530,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const entries = (Object.entries(patch) as [keyof CoverageSource, unknown][]).filter(([k]) => k !== 'updatedAt' && k !== 'id');
         if (entries.length === 0) return;
         const setClause = entries.map(([k]) => `${COVERAGE_SOURCE_COLUMNS[k]} = ?`).join(', ');
-        const params = entries.map(([k, v]) => (k === 'archived' ? (v ? 1 : 0) : v));
+        const params = entries.map(([k, v]) => (k === 'archived' ? (v ? 1 : 0) : k === 'categoryIds' ? JSON.stringify(v) : v));
         void db.execute(`UPDATE coverage_sources SET ${setClause}, updated_at = ? WHERE id = ?`, [...params, nowUtc(), sourceId]);
       },
 
@@ -1913,8 +1920,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
       addCategory(category) {
         void db.execute(
-          `INSERT INTO categories (id, name, kind, parent_id, archived, is_health, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-          [category.id, category.name, category.kind, category.parentId, category.archived ? 1 : 0, category.isHealth ? 1 : 0, category.updatedAt],
+          `INSERT INTO categories (id, name, kind, parent_id, archived, updated_at) VALUES (?, ?, ?, ?, ?, ?)`,
+          [category.id, category.name, category.kind, category.parentId, category.archived ? 1 : 0, category.updatedAt],
         );
       },
 
@@ -1922,7 +1929,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const entries = (Object.entries(patch) as [keyof Category, unknown][]).filter(([k]) => k !== 'updatedAt');
         if (entries.length === 0) return;
         const setClause = entries.map(([k]) => `${CATEGORY_COLUMNS[k]} = ?`).join(', ');
-        const params = entries.map(([k, v]) => (k === 'archived' || k === 'isHealth' ? (v ? 1 : 0) : v));
+        const params = entries.map(([k, v]) => (k === 'archived' ? (v ? 1 : 0) : v));
         void db.execute(`UPDATE categories SET ${setClause}, updated_at = ? WHERE id = ?`, [...params, nowUtc(), categoryId]);
       },
 

@@ -43,7 +43,6 @@ const categories = new Table({
   icon: column.text,
   sort_order: column.integer,
   archived: column.integer,
-  is_health: column.integer, // docs/86 INS-D17
   updated_at: column.text,
 });
 
@@ -149,6 +148,8 @@ const coverage_sources = new Table({
   name: column.text,
   kind: column.text, // insurance | benefit
   holder_profile_id: column.text,
+  plan_type: column.text, // docs/86 INS-D22
+  category_ids: column.text, // INS-D23 — JSON array of category ids
   archived: column.integer,
   deleted_at: column.text,
   updated_at: column.text,
@@ -162,6 +163,7 @@ const transaction_coverages = new Table(
     amount_cents: column.integer,
     status: column.text, // claimed | received | denied; null for counter
     claimed_on: column.text, // "YYYY-MM-DD"
+    deductible_cents: column.integer, // INS-D24
     reimbursement_transaction_id: column.text,
     note: column.text,
     deleted_at: column.text,

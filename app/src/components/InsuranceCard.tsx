@@ -4,16 +4,17 @@ import { useTranslation } from 'react-i18next';
 import { useStore } from '../lib/store';
 import { amountToText, textToCents } from '../lib/cents';
 import { accountLabel, formatAmount, formatOccurrenceDate, nowLocal, nowUtc } from '../lib/format';
-import { coveragesOf } from '../lib/insurance';
+import { coveragesOf, planCovers } from '../lib/insurance';
 import { todayLocal } from '../lib/schedules';
 import type { Transaction, TransactionCoverage } from '../lib/types';
 import { AccountCurrencyPicker } from './AccountCurrencyPicker';
 import { BottomSheet } from './BottomSheet';
 
-// docs/86 — the record screen's Insurance card, on health expenses
-// (INS-D8): who was treated, what each plan covered at the counter
-// (information only) and the claims sent (claimed → received | denied). A
-// received claim's money is its own record (INS-D14), created here.
+// docs/86 — the record screen's Insurance card, on expenses in a category
+// some plan covers (INS-D23): who was treated (health plans only), what
+// each plan covered at the counter (information only) and the claims sent
+// (claimed → received | denied). A received claim's money is its own
+// record (INS-D14), created here.
 export function InsuranceCard({ transaction }: { transaction: Transaction }) {
   const store = useStore();
   const { t } = useTranslation();
@@ -25,6 +26,12 @@ export function InsuranceCard({ transaction }: { transaction: Transaction }) {
   const people = store.profiles.filter((p) => !p.deletedAt);
   const planName = (id: string) => plans.find((p) => p.id === id)?.name ?? '—';
   const currency = transaction.currency;
+  const category = store.categories.find((c) => c.id === transaction.categoryId);
+  // INS-D18 — a patient only means something for health plans.
+  const health =
+    livePlans.some((p) => p.planType === 'health' && planCovers(p, category)) ||
+    coverages.some((c) => plans.find((p) => p.id === c.sourceId)?.planType === 'health');
+  const deductible = coverages.reduce((s, c) => s + (c.status === 'denied' ? 0 : c.deductibleCents ?? 0), 0);
 
   // The three numbers (docs/86): what left the account, what the plans
   // paid (at the counter, or received), and the two together.
@@ -39,7 +46,7 @@ export function InsuranceCard({ transaction }: { transaction: Transaction }) {
       <div className="record-card-title">{t('insurance.section')}</div>
 
       {/* INS-D18 — who was treated, once there's a household. */}
-      {people.length > 1 && (
+      {health && people.length > 1 && (
         <div className="record-row record-row-stacked">
           <span className="record-row-label">{t('insurance.patient')}</span>
           <div className="chip-row">
@@ -83,6 +90,7 @@ export function InsuranceCard({ transaction }: { transaction: Transaction }) {
             covered: formatAmount(counter + received, currency),
             fullPrice: formatAmount(paid + counter, currency),
           })}
+          {deductible > 0 && ` · ${t('insurance.deductibleLine', { amount: formatAmount(deductible, currency) })}`}
           {pending > 0 && ` · ${t('insurance.pending', { amount: formatAmount(pending, currency) })}`}
         </p>
       )}
@@ -113,11 +121,18 @@ function CoverageForm({
   const { t } = useTranslation();
   const isNew = coverage === null;
   const currency = transaction.currency;
-  const plans = store.coverageSources.filter((p) => !p.deletedAt && (!p.archived || p.id === coverage?.sourceId));
+  const category = store.categories.find((c) => c.id === transaction.categoryId);
+  // Plans that cover this category first (INS-D23), then the rest.
+  const plans = store.coverageSources
+    .filter((p) => !p.deletedAt && (!p.archived || p.id === coverage?.sourceId))
+    .sort((a, b) => Number(planCovers(b, category)) - Number(planCovers(a, category)));
   const [sourceId, setSourceId] = useState(coverage?.sourceId ?? plans[0]?.id ?? '');
   const [kind, setKind] = useState<TransactionCoverage['kind']>(coverage?.kind ?? 'claim');
   const [amountText, setAmountText] = useState(coverage ? amountToText(coverage.amountCents, currency) : '');
   const [claimedOn, setClaimedOn] = useState(coverage?.claimedOn ?? todayLocal());
+  const [deductibleText, setDeductibleText] = useState(
+    coverage?.deductibleCents ? amountToText(coverage.deductibleCents, currency) : '',
+  );
   const [receiving, setReceiving] = useState(false);
   const received = coverage?.status === 'received';
   const refund = received ? store.transactions.find((x) => x.id === coverage.reimbursementTransactionId) : undefined;
@@ -138,6 +153,7 @@ function CoverageForm({
       amountCents: cents,
       status: kind === 'claim' ? 'claimed' : null,
       claimedOn: kind === 'claim' ? claimedOn : null,
+      deductibleCents: deductibleFromText(deductibleText),
       reimbursementTransactionId: null,
       note: null,
       deletedAt: null,
@@ -146,6 +162,12 @@ function CoverageForm({
     // INS-D18 — the patient defaults to whoever paid, once coverage exists.
     if (!transaction.patientProfileId) store.updateTransaction(transaction.id, { patientProfileId: transaction.paidByUserId });
     onDone();
+  }
+
+  // INS-D24 — optional; empty or zero means none.
+  function deductibleFromText(text: string): number | null {
+    const cents = textToCents(text, currency);
+    return cents !== null && cents > 0 ? cents : null;
   }
 
   if (receiving && coverage) {
@@ -220,6 +242,25 @@ function CoverageForm({
         </span>
       </label>
       {received && <p className="field-hint">{t('insurance.receivedEditHint')}</p>}
+
+      <label className="field-label">
+        {t('insurance.deductible')}
+        <span className="insurance-amount-field">
+          <input
+            className="text-input"
+            inputMode="decimal"
+            placeholder={t('insurance.optional')}
+            value={deductibleText}
+            onChange={(e) => {
+              setDeductibleText(e.target.value);
+              const text = e.target.value.trim();
+              if (text === '') patch({ deductibleCents: null });
+              else if (textToCents(text, currency) !== null) patch({ deductibleCents: deductibleFromText(text) });
+            }}
+          />
+          <span>{currency}</span>
+        </span>
+      </label>
 
       {kind === 'claim' && (
         <label className="field-label">

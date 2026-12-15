@@ -38,9 +38,6 @@ export interface Category {
   kind: 'expense' | 'income';
   parentId: string | null;
   archived: boolean;
-  // docs/86 INS-D17 — its records get the Insurance section. Optional so
-  // older call sites and peers without it read as false.
-  isHealth?: boolean;
   updatedAt: string; // docs/46 D170 — see Account.updatedAt
 }
 
@@ -78,7 +75,7 @@ export interface Transaction {
   // creator), or null when it's shared with the household.
   privateToProfileId: string | null;
   // docs/86 INS-D18 — who was treated (a profile id); INS-D19 — set when
-  // this expense is a premium for that plan. Optional, like isHealth.
+  // this expense is a premium for that plan. Optional: older rows lack them.
   patientProfileId?: string | null;
   premiumSourceId?: string | null;
   updatedAt: string; // docs/46 D170 — see Account.updatedAt
@@ -169,11 +166,17 @@ export interface Transfer {
 
 // docs/86 INS-D12 — a health plan (docs/88's coverage source: an
 // insurance plan now, an employer benefit later). Shared, never private.
+export type PlanType = 'health' | 'car' | 'home' | 'travel' | 'pet' | 'other';
+
 export interface CoverageSource {
   id: string;
   name: string;
   kind: 'insurance' | 'benefit';
   holderProfileId: string | null; // whose plan it is
+  planType: PlanType; // docs/86 INS-D22
+  // INS-D23 — the categories whose expenses it covers; a group's id
+  // covers every subcategory of it.
+  categoryIds: string[];
   archived: boolean;
   deletedAt: string | null;
   updatedAt: string;
@@ -191,6 +194,7 @@ export interface TransactionCoverage {
   amountCents: number; // >= 0; a claim's expected amount until received
   status: 'claimed' | 'received' | 'denied' | null; // null for 'counter'
   claimedOn: string | null; // "YYYY-MM-DD"
+  deductibleCents: number | null; // INS-D24 — what you paid first, info only
   reimbursementTransactionId: string | null;
   note: string | null;
   deletedAt: string | null;

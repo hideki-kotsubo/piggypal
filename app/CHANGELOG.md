@@ -3,34 +3,20 @@
 <!--
 How to write an entry (docs/59):
 
-- Write the next release's notes under "## Unreleased", at the top.
-  Don't guess the version: scripts/deploy-app.sh turns the heading into
-  "## 0.3.0 — 2026-10-12" when you release, and refuses to release
-  without notes (pass --no-changelog for a silent release).
-- Write for people who use the app, not for developers: what they can
-  now do, or what works better. Skip refactors and internals.
-- An optional short paragraph, then "- " bullets. **Bold** is the only
-  formatting. Indent a line to continue the bullet above it.
-- The same text is shown in the app (About → What's new), on the
-  website's changelog page, and printed at release for the App Store
-  and Play Store release notes.
--->
+- Write the next release's notes under "## Unreleased
 
-## Unreleased
+Insurance, first part: health, car, home and more.
 
-Health insurance, first part.
-
-- **Health insurance plans.** Add the plans you use in Settings → Health
-  insurance, and whose plan each one is.
-- **Coverage on health expenses.** Records in health categories get an
-  Insurance section: note what a plan paid at the counter, or send a claim
-  and mark it received when the money arrives.
-- **Reimbursements lower your health spending.** The money back is logged
-  in the account it went into, counts against the expense's category and
-  month, and never counts as income.
-- **Choose your health categories.** Medical, Dental, Pharmacy and Vision
-  start as health categories; turn the Health switch on or off for any
-  expense category.
+- **Your insurance plans.** Add them in Settings → Insurance: what kind
+  each one is (health, car, home, travel, pet), whose it is, and which
+  categories it covers.
+- **Coverage on your expenses.** Expenses in a covered category get an
+  Insurance section: note what the plan paid directly (at the clinic, at
+  the body shop), or send a claim and mark it received when the money
+  arrives. You can note a deductible too.
+- **Money back lowers your spending, not your income.** A reimbursement
+  is logged in the account it went into and counts against the
+  expense's category and month.
 
 ## 0.23.0 — 2026-12-14
 

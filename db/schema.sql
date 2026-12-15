@@ -66,8 +66,6 @@ create table categories (
   icon        text,                              -- emoji or icon key
   sort_order  int not null default 0,
   archived    boolean not null default false,
-  is_health   boolean not null default false,   -- docs/86 INS-D17 — shows the
-                                                -- Insurance section on its records
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now(),
   -- docs/46 D162 — composite, not a bare `id primary key`: the fixed
@@ -245,6 +243,10 @@ create table coverage_sources (
   name               text not null,
   kind               text not null default 'insurance' check (kind in ('insurance', 'benefit')),
   holder_profile_id  uuid,          -- whose plan it is; no FK, like paid_by_user_id
+  plan_type          text not null default 'health'   -- docs/86 INS-D22
+    check (plan_type in ('health', 'car', 'home', 'travel', 'pet', 'other')),
+  category_ids       jsonb not null default '[]'::jsonb  -- INS-D23: the categories
+    check (jsonb_typeof(category_ids) = 'array'),       -- it covers (a group = all its children)
   archived           boolean not null default false,
   deleted_at         timestamptz,
   created_at         timestamptz not null default now(),
@@ -264,6 +266,7 @@ create table transaction_coverages (
   amount_cents                  bigint not null check (amount_cents >= 0),
   status                        text check (status in ('claimed', 'received', 'denied')),
   claimed_on                    date,
+  deductible_cents              bigint check (deductible_cents >= 0),  -- INS-D24, info only
   reimbursement_transaction_id  uuid unique references transactions(id),
   note                          text,
   private_to_profile_id         uuid,   -- docs/77 — copy of its transaction's,
@@ -542,4 +545,5 @@ insert into schema_migrations (filename) values
   ('2026-11-10-account-owner.sql'),
   ('2026-12-10-transfers.sql'),
   ('2026-12-12-scheduled-transfers.sql'),
-  ('2026-12-14-health-insurance.sql');
+  ('2026-12-14-health-insurance.sql'),
+  ('2026-12-14-insurance-plan-types.sql');

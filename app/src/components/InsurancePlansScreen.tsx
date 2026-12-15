@@ -3,13 +3,17 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '../lib/store';
 import { nowUtc } from '../lib/format';
-import type { CoverageSource } from '../lib/types';
+import { ADJUSTMENT_CATEGORY_ID } from '../lib/balanceAdjustment';
+import { PLAN_TYPES, defaultCategoryIds } from '../lib/insurance';
+import { categoryLabel } from '../lib/starterLabels';
+import type { CoverageSource, PlanType } from '../lib/types';
 import { BottomSheet } from './BottomSheet';
 
-// docs/86 INS-D12 — Settings → Health insurance: the plans you use. A plan
-// is archived, never deleted, so past records keep their coverage. What a
-// plan covered is recorded on each health expense (the record screen's
-// Insurance card), not here.
+// docs/86 INS-D12 — Settings → Insurance: the plans you use, each with a
+// type (INS-D22) and the categories it covers (INS-D23). A plan is
+// archived, never deleted, so past records keep their coverage. What a
+// plan covered is recorded on each expense (the record screen's Insurance
+// card), not here.
 export function InsurancePlansScreen() {
   const store = useStore();
   const { t } = useTranslation();
@@ -36,7 +40,9 @@ export function InsurancePlansScreen() {
           {active.map((p) => (
             <button key={p.id} type="button" className="record-row" onClick={() => setSheet({ id: p.id })}>
               <span className="record-row-label insurance-plan-name">{p.name}</span>
-              <span className="record-row-value muted">{personName(p.holderProfileId) ?? ''}</span>
+              <span className="record-row-value muted">
+                {[t(`insurance.types.${p.planType}`), personName(p.holderProfileId)].filter(Boolean).join(' · ')}
+              </span>
             </button>
           ))}
           <button type="button" className="record-row record-row-action" onClick={() => setSheet({ id: null })}>
@@ -76,7 +82,23 @@ function PlanForm({ plan, onDone }: { plan: CoverageSource | null; onDone: () =>
   const isNew = plan === null;
   const [name, setName] = useState(plan?.name ?? '');
   const [holder, setHolder] = useState<string | null>(plan?.holderProfileId ?? null);
+  const [planType, setPlanType] = useState<PlanType>(plan?.planType ?? 'health');
+  const [categoryIds, setCategoryIds] = useState<string[]>(plan?.categoryIds ?? defaultCategoryIds('health', store.categories));
+  // A new plan's categories follow its type until the person picks some.
+  const [touched, setTouched] = useState(!isNew);
   const people = store.profiles.filter((p) => !p.deletedAt);
+
+  function pickType(next: PlanType) {
+    setPlanType(next);
+    if (!isNew) store.updateCoverageSource(plan.id, { planType: next });
+    else if (!touched) setCategoryIds(defaultCategoryIds(next, store.categories));
+  }
+
+  function setCovered(next: string[]) {
+    setTouched(true);
+    setCategoryIds(next);
+    if (!isNew) store.updateCoverageSource(plan.id, { categoryIds: next });
+  }
 
   function save() {
     const trimmed = name.trim();
@@ -86,6 +108,8 @@ function PlanForm({ plan, onDone }: { plan: CoverageSource | null; onDone: () =>
       name: trimmed,
       kind: 'insurance',
       holderProfileId: holder,
+      planType,
+      categoryIds,
       archived: false,
       deletedAt: null,
       updatedAt: nowUtc(),
@@ -107,6 +131,21 @@ function PlanForm({ plan, onDone }: { plan: CoverageSource | null; onDone: () =>
           }}
         />
       </label>
+
+      <div>
+        <div className="field-label">{t('insurance.planType')}</div>
+        <div className="chip-row">
+          {PLAN_TYPES.map((k) => (
+            <button key={k} type="button" className={`chip ${planType === k ? 'picked' : ''}`} onClick={() => pickType(k)}>
+              {t(`insurance.types.${k}`)}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Remounted while a new plan's categories still follow its type, so
+          the open groups follow too. */}
+      <CoveredCategories key={isNew && !touched ? planType : 'picked'} selected={categoryIds} onChange={setCovered} />
 
       {/* Whose plan — only once there's a household to choose from. */}
       {people.length > 1 && (
@@ -154,6 +193,87 @@ function PlanForm({ plan, onDone }: { plan: CoverageSource | null; onDone: () =>
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+// INS-D23 — the expense categories a plan covers. A group's chip opens it:
+// "All of <group>" covers every subcategory, now and later; or pick some.
+function CoveredCategories({ selected, onChange }: { selected: string[]; onChange: (next: string[]) => void }) {
+  const store = useStore();
+  const { t } = useTranslation();
+  const live = store.categories.filter((c) => c.kind === 'expense' && !c.archived && c.id !== ADJUSTMENT_CATEGORY_ID);
+  const groups = live.filter((c) => !c.parentId);
+  const childrenOf = (id: string) => live.filter((c) => c.parentId === id);
+  const [open, setOpen] = useState<Set<string>>(
+    () => new Set(groups.filter((g) => childrenOf(g.id).some((c) => selected.includes(c.id))).map((g) => g.id)),
+  );
+  const has = (id: string) => selected.includes(id);
+  const toggle = (id: string) => onChange(has(id) ? selected.filter((x) => x !== id) : [...selected, id]);
+
+  return (
+    <div className="insurance-covers">
+      <div className="field-label">{t('insurance.covers')}</div>
+      <p className="field-hint">{t('insurance.coversHint')}</p>
+      <div className="chip-row">
+        {groups.map((g) => {
+          const kids = childrenOf(g.id);
+          if (kids.length === 0) {
+            return (
+              <button key={g.id} type="button" className={`chip ${has(g.id) ? 'picked' : ''}`} onClick={() => toggle(g.id)}>
+                {categoryLabel(g)}
+              </button>
+            );
+          }
+          const count = kids.filter((c) => has(c.id)).length;
+          const isOpen = open.has(g.id);
+          return (
+            <button
+              key={g.id}
+              type="button"
+              className={`chip ${has(g.id) || count > 0 ? 'picked' : ''}`}
+              aria-expanded={isOpen}
+              onClick={() =>
+                setOpen((prev) => {
+                  const next = new Set(prev);
+                  if (next.has(g.id)) next.delete(g.id);
+                  else next.add(g.id);
+                  return next;
+                })
+              }
+            >
+              {categoryLabel(g)} {isOpen ? '▾' : '▸'}
+              {has(g.id) ? ` ${t('insurance.all')}` : count > 0 ? ` ${count}` : ''}
+            </button>
+          );
+        })}
+      </div>
+      {groups
+        .filter((g) => open.has(g.id) && childrenOf(g.id).length > 0)
+        .map((g) => (
+          <div key={g.id} className="insurance-covers-group">
+            <div className="sheet-sublabel field-label">{categoryLabel(g)}</div>
+            <div className="chip-row">
+              <button
+                type="button"
+                className={`chip ${has(g.id) ? 'picked' : ''}`}
+                onClick={() => {
+                  const kids = new Set(childrenOf(g.id).map((c) => c.id));
+                  // The whole group replaces its single picks, and back.
+                  onChange(has(g.id) ? selected.filter((x) => x !== g.id) : [...selected.filter((x) => !kids.has(x)), g.id]);
+                }}
+              >
+                {t('insurance.allOf', { group: categoryLabel(g) })}
+              </button>
+              {!has(g.id) &&
+                childrenOf(g.id).map((c) => (
+                  <button key={c.id} type="button" className={`chip ${has(c.id) ? 'picked' : ''}`} onClick={() => toggle(c.id)}>
+                    {categoryLabel(c)}
+                  </button>
+                ))}
+            </div>
+          </div>
+        ))}
     </div>
   );
 }

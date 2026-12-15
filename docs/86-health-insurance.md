@@ -2,14 +2,15 @@
 
 Status: INS-D1–INS-D11 accepted 2026-12-14 ("we are good to start"),
 with a received reimbursement as its own record (INS-D14). Design
-INS-D12–INS-D21 written 2026-12-14 on `feat/health-insurance`. **Phase 1
+INS-D12–INS-D24 written 2026-12-14 on `feat/health-insurance`. **Phase 1
 built 2026-12-14 on that branch, not released**: migration
 `2026-12-14-health-insurance.sql`, sync streams, upload rules, store,
 `lib/spending.ts` (money back nets its category in the expense's month,
 INS-D16a), Settings → Health insurance (`InsurancePlansScreen`), the
-record screen's Insurance card (`InsuranceCard`), the Health switch on
-categories, strings in all 8 languages. Checked: upload handler 13/13 +
-private copies 3/3 (rolled back on dev), 407 unit tests, browser 21/21
+record screen's Insurance card (`InsuranceCard`), strings in all 8
+languages; then generalised to any insurance (INS-D22–D24, second
+migration). Checked: upload handler 15/15 + private copies 3/3, second
+migration 11/11 (all rolled back on dev), 411 unit tests, browser 29/29
 (phone + desktop, not signed in). Not yet: a signed-in device, a phone,
 phase 2 (summary, pending claims list, premiums). Known gap: the list's
 Type filter counts a reimbursement as Income by its sign.
@@ -176,7 +177,8 @@ app-only releases.
   Simpler, matches the bank statement, but Health can go negative in a
   month. An unlinked return always counts in its own month either way.
 
-- **INS-D17. Health categories.** `categories.is_health` (synced),
+- **INS-D17. Health categories.** *Superseded the same day by INS-D23,
+  before release.* `categories.is_health` (synced),
   true for `cat-health` and its four children on day one (migration on
   the server; a one-time local update for devices that never sync). A
   switch on the category's edit panel. The Insurance section shows on
@@ -208,6 +210,34 @@ app-only releases.
      (INS-D7), the pending claims list, premiums tagging (INS-D19).
   3. Later: yearly per-service limits, tax export, matching insurer
      deposits in statement import (docs/81).
+
+### Beyond health (2026-12-14, decided before the first release)
+
+The user asked how car, home and other insurance would work. The same
+pieces fit (premium = tagged expense; insurer pays the shop = counter
+coverage; insurer pays you = claim → received, netting the category), so
+plans were generalised before anything shipped. Migration
+`2026-12-14-insurance-plan-types.sql` (same release as the first one).
+
+- **INS-D22. Plan type.** `coverage_sources.plan_type`: health, car,
+  home, travel, pet, other. The patient (INS-D18) only shows for health
+  plans.
+- **INS-D23. Plans list the categories they cover.**
+  `coverage_sources.category_ids` (jsonb array; JSON text on the device).
+  A group's id covers all its subcategories, now and later. Replaces
+  `categories.is_health` (dropped; the migration gives plans made before
+  it that account's health categories). A new plan starts with its
+  type's starter categories (health: Medical/Dental/Pharmacy/Vision; car:
+  Car Costs; home: Maintenance & Repairs; travel: Travel; pet: Pets;
+  other: none), editable in the plan form. The Insurance card shows on an
+  expense in a category some live plan covers, or that already has
+  coverage; covering plans are offered first.
+- **INS-D24. Deductible.** `transaction_coverages.deductible_cents`,
+  optional, information only; shown in the card's numbers line.
+- Later, only if needed: one claim spanning several expenses (repair +
+  rental + towing; today one coverage per expense), and payouts with no
+  expense behind them (write-off, theft, settlement; today a normal
+  record in a category such as "Insurance payout").
 
 ## To design (later)
 

@@ -26,7 +26,7 @@ interface SyncOp {
 // for it now means nothing needs backfilling once that loop exists.
 const TABLE_COLUMNS: Record<string, readonly string[]> = {
   accounts: ['institution', 'name', 'kind', 'archived', 'owner_user_id'],
-  categories: ['name', 'kind', 'parent_id', 'icon', 'sort_order', 'archived', 'is_health'], // is_health: docs/86 INS-D17
+  categories: ['name', 'kind', 'parent_id', 'icon', 'sort_order', 'archived'],
   transactions: [
     'account_id',
     'category_id',
@@ -102,8 +102,9 @@ const TABLE_COLUMNS: Record<string, readonly string[]> = {
     'schedule_id',
     'occurrence_date',
   ],
-  // docs/86 INS-D12 — health plans, shared with the household.
-  coverage_sources: ['name', 'kind', 'holder_profile_id', 'archived', 'deleted_at'],
+  // docs/86 INS-D12 — insurance plans, shared with the household; their
+  // type and covered categories are INS-D22/INS-D23.
+  coverage_sources: ['name', 'kind', 'holder_profile_id', 'plan_type', 'category_ids', 'archived', 'deleted_at'],
   // docs/86 INS-D13 — what a plan covered on one expense. Its "Only me"
   // copy is kept here, never taken from the client (see below).
   transaction_coverages: [
@@ -113,6 +114,7 @@ const TABLE_COLUMNS: Record<string, readonly string[]> = {
     'amount_cents',
     'status',
     'claimed_on',
+    'deductible_cents',
     'reimbursement_transaction_id',
     'note',
     'deleted_at',
@@ -128,7 +130,7 @@ const TABLE_COLUMNS: Record<string, readonly string[]> = {
 
 // SQLite stores booleans as 0/1 (schema.ts's own convention); Postgres
 // columns are real `boolean`.
-const BOOLEAN_COLUMNS = new Set(['archived', 'auto_post', 'paused', 'is_health']);
+const BOOLEAN_COLUMNS = new Set(['archived', 'auto_post', 'paused']);
 
 // docs/46 D162 — categories/category_keywords use a composite
 // `(user_id, id)` primary key (db/migrations/2026-08-24-categories-
@@ -152,7 +154,7 @@ const COMPOSITE_KEY_TABLES = new Set(['categories', 'category_keywords']);
 // semantics correct for every genuinely nullable column (institution,
 // merchant, note, ...) — clearing one of those must still write a real
 // NULL, not silently leave a stale value in place.
-const COLUMN_DEFAULTS: Record<string, unknown> = { sort_order: 0 };
+const COLUMN_DEFAULTS: Record<string, unknown> = { sort_order: 0, plan_type: 'health', category_ids: '[]' };
 
 // Columns whose Postgres type can reject an otherwise well-formed op (e.g.
 // `timestamp` columns fed a malformed string by a client-side bug) —
@@ -180,6 +182,19 @@ const COLUMN_VALIDATORS: Record<string, (value: unknown) => boolean> = {
   // checked by the table's own constraints, which refGuarded turns into a
   // per-op skip.)
   claimed_on: (v) => v === null || v === undefined || isDate(v),
+  deductible_cents: (v) => v === null || v === undefined || isCents(v),
+  // INS-D23 — the device stores the list as JSON text: an array of
+  // category ids, nothing else.
+  category_ids: (v) => {
+    if (v === null || v === undefined) return true;
+    if (typeof v !== 'string' || v.length > 20000) return false;
+    try {
+      const list = JSON.parse(v);
+      return Array.isArray(list) && list.length <= 500 && list.every((x) => typeof x === 'string' && x.length > 0 && x.length <= 200);
+    } catch {
+      return false;
+    }
+  },
 };
 
 function coerce(column: string, value: unknown): unknown {

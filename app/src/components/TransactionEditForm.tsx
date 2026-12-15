@@ -13,7 +13,7 @@ import { useWidthClass } from '../lib/layout';
 import { BottomSheet } from './BottomSheet';
 import { LocationSheet } from './LocationSheet';
 import { InsuranceCard } from './InsuranceCard';
-import { isHealthCategory } from '../lib/insurance';
+import { plansCovering } from '../lib/insurance';
 import { locationSuggestions } from '../lib/locationSuggestions';
 import { useAuthAccount, useVerifiedProfileId } from '../lib/auth';
 import { getLocalUserId } from '../lib/identity';
@@ -87,10 +87,11 @@ export function TransactionEditForm({ transaction, onDone }: { transaction: Tran
   const [openLegId, setOpenLegId] = useState<string | null>(null);
   const [legAmountLocal, setLegAmountLocal] = useState(0);
   const category = store.categories.find((c) => c.id === transaction.categoryId);
-  // docs/86 — the Insurance card on health expenses or ones with coverage;
-  // a reimbursement record links back to its expense instead.
+  // docs/86 — the Insurance card on expenses in a category some plan
+  // covers (INS-D23), or that already have coverage; a reimbursement
+  // record links back to its expense instead.
   const hasCoverage = store.transactionCoverages.some((c) => c.transactionId === transaction.id && !c.deletedAt);
-  const showInsurance = transaction.amountCents <= 0 && (isHealthCategory(category) || hasCoverage);
+  const showInsurance = transaction.amountCents <= 0 && (plansCovering(store.coverageSources, category).length > 0 || hasCoverage);
   const refundClaim = store.transactionCoverages.find((c) => c.reimbursementTransactionId === transaction.id && !c.deletedAt);
   const refundOf = refundClaim ? store.transactions.find((x) => x.id === refundClaim.transactionId && !x.deletedAt) : undefined;
   // docs/15 Location chips: the six most used (lib/locationSuggestions).
