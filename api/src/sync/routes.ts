@@ -107,6 +107,8 @@ const TABLE_COLUMNS: Record<string, readonly string[]> = {
   // docs/86 INS-D12 — insurance plans, shared with the household; their
   // type and covered categories are INS-D22/INS-D23.
   coverage_sources: ['name', 'kind', 'holder_profile_id', 'plan_type', 'category_ids', 'archived', 'deleted_at'],
+  // docs/86 INS-D26 — children and pets, patients only; shared like plans.
+  dependents: ['name', 'kind', 'archived', 'deleted_at'],
   // docs/86 INS-D13 — what a plan covered on one expense. Its "Only me"
   // copy is kept here, never taken from the client (see below).
   transaction_coverages: [

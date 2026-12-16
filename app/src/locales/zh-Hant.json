@@ -957,5 +957,21 @@
     "rowRefunded": "已退 {{amount}}",
     "rowFully": "已退款",
     "failed": "無法儲存退款。請重新載入應用程式後再試。"
+  },
+  "dependents": {
+    "title": "孩子和寵物",
+    "add": "新增孩子或寵物",
+    "hint": "可以作為支出的就診者，但不會付款或使用 App。孩子出現在醫療支出中，寵物出現在寵物保險承保的支出中。",
+    "namePlaceholder": "例如：Mia、Rex",
+    "kind": "類型",
+    "kinds": {
+      "child": "孩子",
+      "pet": "寵物"
+    },
+    "childHint": "作為醫療支出的就診者顯示。",
+    "petHint": "作為寵物保險承保支出（獸醫）的就診者顯示。",
+    "archive": "封存",
+    "patientHint": "還沒有新增寵物。",
+    "me": "我"
   }
 }

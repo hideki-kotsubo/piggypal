@@ -247,6 +247,24 @@ plans were generalised before anything shipped. Migration
   Home, the transaction list and the account page.
 - **INS-D24. Deductible.** `transaction_coverages.deductible_cents`,
   optional, information only; shown in the card's numbers line.
+- **INS-D26. Children and pets (2026-12-15, user's request).** A new
+  shared `dependents` table (name, kind `child` | `pet`, archived; migration
+  `2026-12-15-dependents.sql`, its own PowerSync stream, in P2P and
+  account deletion). They are patients only: never Paid by, Logged by,
+  sign-in, "Only me" or owners, so they aren't household members.
+  `transactions.patient_profile_id` holds a profile id or a dependent id
+  (no foreign key, like `paid_by_user_id`), so no column change. Patient
+  choices: people and children on expenses a health plan covers, pets on
+  expenses a pet plan covers; with no household profiles (never signed
+  in) "Me" stands for this device's person. On a pet plan's first
+  coverage the patient defaults to the only pet, if there's one.
+  Managed on Settings → Insurance → Plans ("Children and pets"), not
+  Household, so it works without signing in. Archived ones stay on the
+  expenses they're already on. Later: turning a grown child into a
+  household member, keeping their id.
+- **INS-D27. A pending claim opens its panel.** Pending rows link to
+  `/transactions/:id?claim=<coverage id>`; the Insurance card opens that
+  claim's panel, and closing it drops the parameter.
 - Later, only if needed: one claim spanning several expenses (repair +
   rental + towing; today one coverage per expense), and payouts with no
   expense behind them (write-off, theft, settlement; today a normal

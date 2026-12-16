@@ -1025,5 +1025,21 @@
     "rowRefunded": "{{amount}} reembolsado",
     "rowFully": "reembolsado",
     "failed": "No se pudo guardar el reembolso. Recarga la app e inténtalo de nuevo."
+  },
+  "dependents": {
+    "title": "Hijos y mascotas",
+    "add": "Agregar hijo o mascota",
+    "hint": "Pueden ser el paciente de un gasto, pero nunca pagan ni usan la app. Un hijo aparece en gastos de salud; una mascota, en gastos que cubre un plan para mascotas.",
+    "namePlaceholder": "p. ej., Mia, Rex",
+    "kind": "Tipo",
+    "kinds": {
+      "child": "Hijo",
+      "pet": "Mascota"
+    },
+    "childHint": "Aparece como paciente en gastos de salud.",
+    "petHint": "Aparece como paciente en gastos que cubre un plan para mascotas (veterinario).",
+    "archive": "Archivar",
+    "patientHint": "Todavía no hay mascotas.",
+    "me": "Yo"
   }
 }

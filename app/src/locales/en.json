@@ -994,5 +994,21 @@
     "rowRefunded": "{{amount}} refunded",
     "rowFully": "refunded",
     "failed": "Couldn’t save the refund. Reload the app and try again."
+  },
+  "dependents": {
+    "title": "Children and pets",
+    "add": "Add a child or pet",
+    "hint": "They can be the patient on an expense, but never pay or use the app. A child is a patient on health expenses, a pet on expenses a pet plan covers.",
+    "namePlaceholder": "e.g. Mia, Rex",
+    "kind": "Kind",
+    "kinds": {
+      "child": "Child",
+      "pet": "Pet"
+    },
+    "childHint": "Shows as a patient on health expenses.",
+    "petHint": "Shows as a patient on expenses a pet plan covers (vet bills).",
+    "archive": "Archive",
+    "patientHint": "No pet set up yet.",
+    "me": "Me"
   }
 }

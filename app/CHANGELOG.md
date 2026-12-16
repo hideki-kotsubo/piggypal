@@ -28,6 +28,10 @@ How to write an entry (docs/59):
 - **Pending claims.** Settings → Insurance now has a Pending tab listing
   every claim still waiting for the insurer, oldest first, with how many days it has been
   waiting and the total. The Settings row shows how many are pending.
+  Tapping one opens the claim, ready to mark received or denied.
+- **Children and pets as patients.** Add them under Settings → Insurance
+  → Plans. A child can be the patient on health expenses and a pet on
+  vet bills a pet plan covers, without becoming a household member.
 
 ## 0.24.0 — 2026-12-15
 

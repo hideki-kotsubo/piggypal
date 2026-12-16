@@ -96,6 +96,11 @@ streams:
     auto_subscribe: true
     query: SELECT * FROM coverage_sources WHERE user_id = auth.user_id()
 
+  # docs/86 INS-D26 — children and pets (patients only), shared.
+  dependents:
+    auto_subscribe: true
+    query: SELECT * FROM dependents WHERE user_id = auth.user_id()
+
   transaction_coverages:
     auto_subscribe: true
     query: SELECT * FROM transaction_coverages WHERE user_id = auth.user_id() AND private_to_profile_id IS NULL

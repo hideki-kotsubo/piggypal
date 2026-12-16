@@ -156,6 +156,15 @@ const coverage_sources = new Table({
   updated_at: column.text,
 });
 
+// docs/86 INS-D26 — children and pets, patients only.
+const dependents = new Table({
+  name: column.text,
+  kind: column.text, // child | pet
+  archived: column.integer,
+  deleted_at: column.text,
+  updated_at: column.text,
+});
+
 const transaction_coverages = new Table(
   {
     transaction_id: column.text,
@@ -223,6 +232,7 @@ export const AppSchema = new Schema({
   transaction_splits,
   transfers,
   coverage_sources,
+  dependents,
   transaction_coverages,
   scheduled_payments,
   budgets,

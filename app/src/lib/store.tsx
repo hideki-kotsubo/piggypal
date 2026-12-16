@@ -11,7 +11,7 @@ import { computeBalances } from './balances';
 import type { AccountRewrite, CategoryRewrite } from './mergeMatch';
 import type { ImportBatch } from './importPlan';
 import { effectiveDeviceLabel } from './settings';
-import type { Account, AccountKind, ApiProfileField, Budget, Category, CategoryKeyword, CoverageSource, Device, MergeSummary, PeerDataset, Profile, ScheduledPayment, Transaction, TransactionCoverage, TransactionSplit, Transfer } from './types';
+import type { Account, AccountKind, ApiProfileField, Budget, Category, CategoryKeyword, CoverageSource, Dependent, Device, MergeSummary, PeerDataset, Profile, ScheduledPayment, Transaction, TransactionCoverage, TransactionSplit, Transfer } from './types';
 import { parseCategoryIds, parsePlanType } from './insurance';
 import {
   addDays,
@@ -172,6 +172,25 @@ function rowToCoverageSource(r: CoverageSourceRow): CoverageSource {
     holderProfileId: r.holder_profile_id ?? null,
     planType: parsePlanType(r.plan_type),
     categoryIds: parseCategoryIds(r.category_ids),
+    archived: Boolean(r.archived),
+    deletedAt: r.deleted_at ?? null,
+    updatedAt: r.updated_at ?? NEVER_UPDATED,
+  };
+}
+// docs/86 INS-D26
+interface DependentRow {
+  id: string;
+  name: string;
+  kind: string | null;
+  archived: number | null;
+  deleted_at: string | null;
+  updated_at: string | null;
+}
+function rowToDependent(r: DependentRow): Dependent {
+  return {
+    id: r.id,
+    name: r.name,
+    kind: r.kind === 'pet' ? 'pet' : 'child',
     archived: Boolean(r.archived),
     deletedAt: r.deleted_at ?? null,
     updatedAt: r.updated_at ?? NEVER_UPDATED,
@@ -691,6 +710,16 @@ async function insertCoverageSourceRow(tx: Pick<SqliteTransaction, 'execute'>, c
     [c.id, c.name, c.kind, c.holderProfileId, c.planType, JSON.stringify(c.categoryIds), c.archived ? 1 : 0, c.deletedAt, c.updatedAt],
   );
 }
+async function insertDependentRow(tx: Pick<SqliteTransaction, 'execute'>, d: Dependent): Promise<void> {
+  await tx.execute('INSERT INTO dependents (id, name, kind, archived, deleted_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)', [
+    d.id,
+    d.name,
+    d.kind,
+    d.archived ? 1 : 0,
+    d.deletedAt,
+    d.updatedAt,
+  ]);
+}
 async function insertCoverageRow(tx: Pick<SqliteTransaction, 'execute'>, c: TransactionCoverage): Promise<void> {
   await tx.execute(
     `INSERT INTO transaction_coverages (id, transaction_id, source_id, kind, amount_cents, status, claimed_on, deductible_cents, reimbursement_transaction_id, note, deleted_at, updated_at)
@@ -914,6 +943,7 @@ interface StoreState {
   transactionSplits: TransactionSplit[];
   transfers: Transfer[]; // docs/82
   coverageSources: CoverageSource[]; // docs/86
+  dependents: Dependent[]; // docs/86 INS-D26
   transactionCoverages: TransactionCoverage[]; // docs/86
   scheduledPayments: ScheduledPayment[];
   budgets: Budget[];
@@ -969,6 +999,9 @@ interface StoreApi extends StoreState {
   // points at them) and what they covered on an expense.
   addCoverageSource: (source: CoverageSource) => void;
   updateCoverageSource: (sourceId: string, patch: Partial<CoverageSource>) => void;
+  // docs/86 INS-D26 — children and pets (patients only).
+  addDependent: (dependent: Dependent) => void;
+  updateDependent: (dependentId: string, patch: Partial<Pick<Dependent, 'name' | 'kind' | 'archived'>>) => void;
   // docs/90 R-D4 — logs money back for a purchase as its own positive
   // record in the purchase's category and currency, linked to it.
   logRefund: (
@@ -1143,6 +1176,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     transactionSplits: [],
     transfers: [],
     coverageSources: [],
+    dependents: [],
     transactionCoverages: [],
     scheduledPayments: [],
     budgets: [],
@@ -1176,6 +1210,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           'transactionSplits',
           'transfers',
           'coverageSources',
+          'dependents',
           'transactionCoverages',
           'scheduledPayments',
           'budgets',
@@ -1292,6 +1327,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             onError: (err) => {
               console.error('flowtab: coverage_sources watch failed', err);
               markFirstLoad('coverageSources');
+            },
+          },
+          { signal: controller.signal, triggerImmediate: true },
+        );
+        // docs/86 INS-D26 — children and pets.
+        db.watch(
+          'SELECT * FROM dependents ORDER BY name',
+          [],
+          {
+            onResult: (r) => {
+              setState((s) => ({ ...s, dependents: r.rows?._array.map(rowToDependent) ?? [] }));
+              markFirstLoad('dependents');
+            },
+            onError: (err) => {
+              console.error('flowtab: dependents watch failed', err);
+              markFirstLoad('dependents');
             },
           },
           { signal: controller.signal, triggerImmediate: true },
@@ -1574,6 +1625,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const setClause = entries.map(([k]) => `${COVERAGE_SOURCE_COLUMNS[k]} = ?`).join(', ');
         const params = entries.map(([k, v]) => (k === 'archived' ? (v ? 1 : 0) : k === 'categoryIds' ? JSON.stringify(v) : v));
         void db.execute(`UPDATE coverage_sources SET ${setClause}, updated_at = ? WHERE id = ?`, [...params, nowUtc(), sourceId]);
+      },
+
+      addDependent(dependent) {
+        void insertDependentRow(db, dependent);
+      },
+
+      updateDependent(dependentId, patch) {
+        const cols: Record<string, unknown> = {};
+        if (patch.name !== undefined) cols.name = patch.name;
+        if (patch.kind !== undefined) cols.kind = patch.kind;
+        if (patch.archived !== undefined) cols.archived = patch.archived ? 1 : 0;
+        const keys = Object.keys(cols);
+        if (keys.length === 0) return;
+        void db.execute(`UPDATE dependents SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`, [
+          ...keys.map((k) => cols[k]),
+          nowUtc(),
+          dependentId,
+        ]);
       },
 
       addCoverage(coverage) {
@@ -2304,6 +2373,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           transfersAdded: 0,
           coverageSourcesAdded: 0,
           transactionCoveragesAdded: 0,
+          dependentsAdded: 0,
           budgetsAdded: 0,
           budgetsUpdated: 0,
         };
@@ -2429,6 +2499,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             if (existing.length > 0) continue;
             await insertCoverageSourceRow(tx, src);
             summary.coverageSourcesAdded += 1;
+          }
+          // docs/86 INS-D26 — before transactions would be fine too: an
+          // expense's patient id has no foreign key.
+          for (const dep of peer.dependents ?? []) {
+            const existing = await tx.getAll<{ id: string }>('SELECT id FROM dependents WHERE id = ?', [dep.id]);
+            if (existing.length > 0) continue;
+            await insertDependentRow(tx, dep);
+            summary.dependentsAdded += 1;
           }
           for (const cov of peer.transactionCoverages ?? []) {
             const existing = await tx.getAll<{ id: string }>('SELECT id FROM transaction_coverages WHERE id = ?', [cov.id]);

@@ -184,6 +184,19 @@ export interface CoverageSource {
   updatedAt: string;
 }
 
+// docs/86 INS-D26 — a child or pet: picked as an expense's patient, never
+// a payer, logger, signer-in or owner. Archived, never deleted, while
+// expenses point at it.
+export type DependentKind = 'child' | 'pet';
+export interface Dependent {
+  id: string;
+  name: string;
+  kind: DependentKind;
+  archived: boolean;
+  deletedAt: string | null;
+  updatedAt: string;
+}
+
 // docs/86 INS-D13 — what a plan covered on one expense. 'counter' = paid
 // by the plan at the counter (information only, no money moves); 'claim'
 // = sent to the plan, then received (its own deposit record, INS-D14) or
@@ -244,6 +257,7 @@ export interface PeerDataset {
   // docs/86 — optional for the same reason.
   coverageSources?: CoverageSource[];
   transactionCoverages?: TransactionCoverage[];
+  dependents?: Dependent[]; // docs/86 INS-D26
 }
 
 // docs/48 D175 — one row per real person sharing this account. `id` is
@@ -291,6 +305,7 @@ export interface MergeSummary {
   transfersAdded: number; // docs/82
   coverageSourcesAdded: number; // docs/86
   transactionCoveragesAdded: number; // docs/86
+  dependentsAdded: number; // docs/86 INS-D26
   budgetsAdded: number;
   budgetsUpdated: number;
 }

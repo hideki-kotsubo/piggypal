@@ -1026,5 +1026,21 @@
     "rowRefunded": "{{amount}} remboursé",
     "rowFully": "remboursé",
     "failed": "Impossible d’enregistrer le remboursement. Rechargez l’app et réessayez."
+  },
+  "dependents": {
+    "title": "Enfants et animaux",
+    "add": "Ajouter un enfant ou un animal",
+    "hint": "Ils peuvent être le patient d’une dépense, mais ne paient jamais et n’utilisent pas l’appli. Un enfant apparaît sur les dépenses de santé, un animal sur celles couvertes par une assurance pour animaux.",
+    "namePlaceholder": "ex. : Mia, Rex",
+    "kind": "Type",
+    "kinds": {
+      "child": "Enfant",
+      "pet": "Animal"
+    },
+    "childHint": "Apparaît comme patient sur les dépenses de santé.",
+    "petHint": "Apparaît comme patient sur les dépenses couvertes par une assurance pour animaux (vétérinaire).",
+    "archive": "Archiver",
+    "patientHint": "Aucun animal pour l’instant.",
+    "me": "Moi"
   }
 }

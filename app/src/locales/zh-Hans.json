@@ -957,5 +957,21 @@
     "rowRefunded": "已退 {{amount}}",
     "rowFully": "已退款",
     "failed": "无法保存退款。请重新加载应用后再试。"
+  },
+  "dependents": {
+    "title": "孩子和宠物",
+    "add": "添加孩子或宠物",
+    "hint": "可以作为支出的就诊者，但不会付款或使用应用。孩子出现在医疗支出中，宠物出现在宠物保险承保的支出中。",
+    "namePlaceholder": "例如：Mia、Rex",
+    "kind": "类型",
+    "kinds": {
+      "child": "孩子",
+      "pet": "宠物"
+    },
+    "childHint": "作为医疗支出的就诊者显示。",
+    "petHint": "作为宠物保险承保支出（兽医）的就诊者显示。",
+    "archive": "归档",
+    "patientHint": "还没有添加宠物。",
+    "me": "我"
   }
 }
