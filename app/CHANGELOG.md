@@ -16,7 +16,7 @@ How to write an entry (docs/59):
   and Play Store release notes.
 -->
 
-## Unreleased
+## 0.25.0 — 2026-12-16
 
 - **Refunds and returns.** On a purchase, tap **Log a refund** when money
   comes back: it counts against that purchase's category and month, never
