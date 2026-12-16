@@ -3,7 +3,12 @@
 
 import type { Category, CoverageSource, PlanType, Transaction, TransactionCoverage } from './types';
 
-export const PLAN_TYPES: readonly PlanType[] = ['health', 'car', 'home', 'travel', 'pet', 'other'];
+export const PLAN_TYPES: readonly PlanType[] = ['health', 'car', 'home', 'travel', 'pet', 'other', 'employer'];
+
+// docs/91 E-D1 — an employer is a coverage source of kind 'benefit'.
+export function kindForPlanType(type: PlanType): CoverageSource['kind'] {
+  return type === 'employer' ? 'benefit' : 'insurance';
+}
 
 export function parsePlanType(v: string | null | undefined): PlanType {
   return (PLAN_TYPES as readonly string[]).includes(v ?? '') ? (v as PlanType) : 'health';
@@ -31,6 +36,8 @@ export const DEFAULT_PLAN_CATEGORY_IDS: Record<PlanType, readonly string[]> = {
   travel: ['cat-recreation-travel'],
   pet: ['cat-personal-pets'],
   other: [],
+  // docs/91 E-D5 — a starting point; work expenses vary a lot.
+  employer: ['cat-recreation-travel', 'cat-shopping-office'],
 };
 
 export function defaultCategoryIds(type: PlanType, categories: Category[]): string[] {

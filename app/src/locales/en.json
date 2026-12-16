@@ -894,10 +894,10 @@
     "clearLocation": "Clear location"
   },
   "insurance": {
-    "title": "Insurance",
-    "hubSub": "Plans, coverage and claims",
+    "title": "Insurance & reimbursements",
+    "hubSub": "Plans, employers and claims",
     "plans": "Plans",
-    "noPlans": "No plans yet. Add the insurance you have (health, car, home…) and the categories each one covers.",
+    "noPlans": "No plans yet. Add the insurance you have (health, car, home…) or an employer that pays back work expenses, and the categories each one covers.",
     "plansHint": "What a plan covered is recorded on each expense, in its Insurance section. It shows on expenses in the categories a plan covers.",
     "addPlan": "Add a plan",
     "plan": "Plan",
@@ -949,7 +949,8 @@
       "home": "Home",
       "travel": "Travel",
       "pet": "Pet",
-      "other": "Other"
+      "other": "Other",
+      "employer": "Employer"
     },
     "covers": "Covers",
     "coversHint": "Expenses in these categories get an Insurance section.",
@@ -969,7 +970,13 @@
     "pendingCount_one": "{{count}} pending",
     "pendingCount_other": "{{count}} pending",
     "tabPending": "Pending",
-    "noPending": "No claims waiting. Claims you add on an expense’s Insurance card show here until they’re received or denied."
+    "noPending": "No claims waiting. Claims you add on an expense’s Insurance card show here until they’re received or denied.",
+    "employerNamePlaceholder": "Your company",
+    "whoseEmployer": "Who works there",
+    "sectionEmployer": "Work reimbursement",
+    "sectionBoth": "Insurance and reimbursement",
+    "employerClaimHint": "A work expense you paid yourself. It counts in your budget until your employer pays it back; then mark it received.",
+    "addClaim": "Add a claim"
   },
   "refunds": {
     "title": "Refunds",

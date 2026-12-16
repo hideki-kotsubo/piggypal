@@ -19,11 +19,10 @@ it needs doing.
       to the purchase's month, treated as Expense by the Type filter,
       "Refunded $X" on the purchase. Reuses docs/86's money-back netting;
       also fixes its Type-filter gap. After insurance is released.
-- [ ] **Work expenses reimbursed by the employer** (docs/89 item 2).
-      Added 2026-12-14. docs/86's claim flow with the employer as a plan
-      of kind `benefit`; pending reimbursements list (shared with docs/86
-      phase 2). Open: whether a work expense counts in budgets until paid
-      back.
+- [x] **Work expenses reimbursed by the employer** (docs/89 item 2,
+      docs/91). Added 2026-12-14; built 2026-12-16 on
+      `feat/employer-reimbursements`: Employer plan type, claims only,
+      counts in budgets until paid back. Not released.
 - [ ] **Statement import + transfers** (docs/81, docs/82). Added 2026-11-07.
   - [x] Step 1: import engine + former-app JSON adapter, transfers
         skipped. Built 2026-11-07 on `feat/statement-import`.

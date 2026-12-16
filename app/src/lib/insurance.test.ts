@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coverageSummary, daysWaiting, defaultCategoryIds, pendingClaims, parseCategoryIds, parsePlanType, planCovers, plansCovering } from './insurance';
+import { coverageSummary, daysWaiting, defaultCategoryIds, kindForPlanType, pendingClaims, parseCategoryIds, parsePlanType, planCovers, plansCovering } from './insurance';
 import type { Category, CoverageSource, Transaction, TransactionCoverage } from './types';
 
 const cat = (id: string, parentId: string | null = null, extra: Partial<Category> = {}): Category => ({
@@ -118,5 +118,20 @@ describe('pendingClaims (docs/86 INS-D7)', () => {
     expect(daysWaiting('2026-12-15', '2026-12-15')).toBe(0);
     expect(daysWaiting('2026-12-16', '2026-12-15')).toBe(0);
     expect(daysWaiting('2026-02-28', '2026-03-01')).toBe(1);
+  });
+});
+
+describe('employer plans (docs/91)', () => {
+  it('is a benefit, every other type is insurance', () => {
+    expect(kindForPlanType('employer')).toBe('benefit');
+    expect(kindForPlanType('health')).toBe('insurance');
+    expect(parsePlanType('employer')).toBe('employer');
+  });
+  it('starts with travel and office supplies when they exist', () => {
+    const cats = [
+      { id: 'cat-recreation-travel', name: 'Travel', kind: 'expense', parentId: 'cat-recreation', archived: false },
+      { id: 'cat-food-dining', name: 'Dining', kind: 'expense', parentId: 'cat-food', archived: false },
+    ] as Category[];
+    expect(defaultCategoryIds('employer', cats)).toEqual(['cat-recreation-travel']);
   });
 });

@@ -75,10 +75,23 @@ export function InsuranceCard({ transaction }: { transaction: Transaction }) {
   const received = coverages.filter((c) => c.status === 'received').reduce((s, c) => s + c.amountCents, 0);
   const pending = coverages.filter((c) => c.status === 'claimed').reduce((s, c) => s + c.amountCents, 0);
   const editing = sheet?.id ? coverages.find((c) => c.id === sheet.id) ?? null : null;
+  // docs/91 E-D3 — the card's title follows what's involved: insurance,
+  // an employer's reimbursement, or both.
+  const involved = new Set([
+    ...livePlans.filter((p) => planCovers(p, category)).map((p) => p.planType === 'employer'),
+    ...coverages.map((c) => plans.find((p) => p.id === c.sourceId)?.planType === 'employer'),
+  ]);
+  const title = involved.has(true)
+    ? involved.has(false)
+      ? t('insurance.sectionBoth')
+      : t('insurance.sectionEmployer')
+    : t('insurance.section');
+  // Only an employer here: you add a claim, not "coverage".
+  const addLabel = involved.has(true) && !involved.has(false) ? t('insurance.addClaim') : t('insurance.addCoverage');
 
   return (
     <section className="record-card">
-      <div className="record-card-title">{t('insurance.section')}</div>
+      <div className="record-card-title">{title}</div>
 
       {/* INS-D18/INS-D26 — who was treated: a person, a child or a pet. */}
       {showPatient && (
@@ -119,7 +132,7 @@ export function InsuranceCard({ transaction }: { transaction: Transaction }) {
 
       {livePlans.length > 0 ? (
         <button type="button" className="record-row record-row-action" onClick={() => setSheet({ id: null })}>
-          <span className="record-row-label">+ {t('insurance.addCoverage')}</span>
+          <span className="record-row-label">+ {addLabel}</span>
         </button>
       ) : (
         <button type="button" className="record-row record-row-action" onClick={() => navigate('/settings/insurance?tab=plans')}>
@@ -141,8 +154,8 @@ export function InsuranceCard({ transaction }: { transaction: Transaction }) {
 
       {sheet && (
         <BottomSheet
-          title={editing ? planName(editing.sourceId) : t('insurance.addCoverage')}
-          eyebrow={t('insurance.section')}
+          title={editing ? planName(editing.sourceId) : addLabel}
+          eyebrow={title}
           onClose={() => setSheet(null)}
         >
           <CoverageForm key={sheet.id ?? 'new'} transaction={transaction} coverage={editing} onDone={() => setSheet(null)} />
@@ -172,7 +185,13 @@ function CoverageForm({
     .sort((a, b) => Number(planCovers(b, category)) - Number(planCovers(a, category)));
   const [sourceId, setSourceId] = useState(coverage?.sourceId ?? plans[0]?.id ?? '');
   const [kind, setKind] = useState<TransactionCoverage['kind']>(coverage?.kind ?? 'claim');
-  const [amountText, setAmountText] = useState(coverage ? amountToText(coverage.amountCents, currency) : '');
+  const isEmployerPlan = (id: string) => store.coverageSources.find((p) => p.id === id)?.planType === 'employer';
+  // docs/91 E-D2 — an employer pays back the whole expense by default.
+  const fullAmount = amountToText(Math.abs(transaction.amountCents), currency);
+  const [amountText, setAmountText] = useState(
+    coverage ? amountToText(coverage.amountCents, currency) : isEmployerPlan(sourceId) ? fullAmount : '',
+  );
+  const employer = isEmployerPlan(sourceId);
   const [claimedOn, setClaimedOn] = useState(coverage?.claimedOn ?? todayLocal());
   const [deductibleText, setDeductibleText] = useState(
     coverage?.deductibleCents ? amountToText(coverage.deductibleCents, currency) : '',
@@ -205,7 +224,8 @@ function CoverageForm({
     });
     // INS-D18 — the patient defaults to whoever paid, once coverage exists;
     // INS-D26 — on a pet plan, to the only pet if there's just one.
-    if (!transaction.patientProfileId) {
+    // Employers (docs/91) have no patient.
+    if (!transaction.patientProfileId && !isEmployerPlan(sourceId)) {
       const planType = store.coverageSources.find((p) => p.id === sourceId)?.planType;
       const pets = store.dependents.filter((d) => d.kind === 'pet' && !d.archived && !d.deletedAt);
       if (planType === 'pet') {
@@ -244,7 +264,14 @@ function CoverageForm({
               className={`chip ${sourceId === p.id ? 'picked' : ''}`}
               onClick={() => {
                 setSourceId(p.id);
-                patch({ sourceId: p.id });
+                // docs/91 E-D2 — employers take claims only, nothing at the counter.
+                if (p.planType === 'employer' && kind === 'counter') {
+                  setKind('claim');
+                  patch({ sourceId: p.id, kind: 'claim', status: 'claimed', claimedOn });
+                } else {
+                  patch({ sourceId: p.id });
+                }
+                if (isNew && p.planType === 'employer' && amountText.trim() === '') setAmountText(fullAmount);
               }}
             >
               {p.name}
@@ -254,7 +281,7 @@ function CoverageForm({
       </div>
 
       {/* Counter vs claim: fixed once a claim's money has arrived. */}
-      {!received && (
+      {!received && !employer && (
         <div className="segmented" role="radiogroup" aria-label={t('insurance.how')}>
           {(['counter', 'claim'] as const).map((k) => (
             <button
@@ -274,7 +301,9 @@ function CoverageForm({
           ))}
         </div>
       )}
-      <p className="field-hint">{kind === 'counter' ? t('insurance.counterHint') : t('insurance.claimHint')}</p>
+      <p className="field-hint">
+        {employer ? t('insurance.employerClaimHint') : kind === 'counter' ? t('insurance.counterHint') : t('insurance.claimHint')}
+      </p>
 
       <label className="field-label">
         {kind === 'counter' ? t('insurance.amountCovered') : received ? t('insurance.amountReceived') : t('insurance.amountClaimed')}
@@ -296,24 +325,26 @@ function CoverageForm({
       </label>
       {received && <p className="field-hint">{t('insurance.receivedEditHint')}</p>}
 
-      <label className="field-label">
-        {t('insurance.deductible')}
-        <span className="insurance-amount-field">
-          <input
-            className="text-input"
-            inputMode="decimal"
-            placeholder={t('insurance.optional')}
-            value={deductibleText}
-            onChange={(e) => {
-              setDeductibleText(e.target.value);
-              const text = e.target.value.trim();
-              if (text === '') patch({ deductibleCents: null });
-              else if (textToCents(text, currency) !== null) patch({ deductibleCents: deductibleFromText(text) });
-            }}
-          />
-          <span>{currency}</span>
-        </span>
-      </label>
+      {!employer && (
+        <label className="field-label">
+          {t('insurance.deductible')}
+          <span className="insurance-amount-field">
+            <input
+              className="text-input"
+              inputMode="decimal"
+              placeholder={t('insurance.optional')}
+              value={deductibleText}
+              onChange={(e) => {
+                setDeductibleText(e.target.value);
+                const text = e.target.value.trim();
+                if (text === '') patch({ deductibleCents: null });
+                else if (textToCents(text, currency) !== null) patch({ deductibleCents: deductibleFromText(text) });
+              }}
+            />
+            <span>{currency}</span>
+          </span>
+        </label>
+      )}
 
       {kind === 'claim' && (
         <label className="field-label">

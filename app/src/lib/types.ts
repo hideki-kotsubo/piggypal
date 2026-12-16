@@ -168,7 +168,9 @@ export interface Transfer {
 
 // docs/86 INS-D12 — a health plan (docs/88's coverage source: an
 // insurance plan now, an employer benefit later). Shared, never private.
-export type PlanType = 'health' | 'car' | 'home' | 'travel' | 'pet' | 'other';
+// 'employer' (docs/91) is a workplace paying back work expenses: kind
+// 'benefit', claims only.
+export type PlanType = 'health' | 'car' | 'home' | 'travel' | 'pet' | 'other' | 'employer';
 
 export interface CoverageSource {
   id: string;

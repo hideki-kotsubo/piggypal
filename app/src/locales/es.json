@@ -923,10 +923,10 @@
     "clearLocation": "Borrar ubicación"
   },
   "insurance": {
-    "title": "Seguros",
-    "hubSub": "Planes, coberturas y reembolsos",
+    "title": "Seguros y reembolsos",
+    "hubSub": "Planes, empleadores y reclamos",
     "plans": "Planes",
-    "noPlans": "Todavía no hay planes. Agrega los seguros que tienes (salud, auto, hogar…) y las categorías que cubre cada uno.",
+    "noPlans": "Todavía no hay planes. Agrega los seguros que tienes (salud, auto, hogar…) o un empleador que te reembolsa gastos de trabajo, y las categorías que cubre cada uno.",
     "plansHint": "Lo que cubrió un plan se registra en cada gasto, en su sección Seguro. Aparece en los gastos de las categorías que cubre el plan.",
     "addPlan": "Agregar plan",
     "plan": "Plan",
@@ -978,7 +978,8 @@
       "home": "Hogar",
       "travel": "Viaje",
       "pet": "Mascota",
-      "other": "Otro"
+      "other": "Otro",
+      "employer": "Empleador"
     },
     "covers": "Cubre",
     "coversHint": "Los gastos en estas categorías tienen una sección Seguro.",
@@ -1000,7 +1001,13 @@
     "pendingCount_many": "{{count}} pendientes",
     "pendingCount_other": "{{count}} pendientes",
     "tabPending": "Pendientes",
-    "noPending": "No hay reclamos en espera. Los reclamos que agregas en la tarjeta Seguro de un gasto aparecen aquí hasta que se reciben o se rechazan."
+    "noPending": "No hay reclamos en espera. Los reclamos que agregas en la tarjeta Seguro de un gasto aparecen aquí hasta que se reciben o se rechazan.",
+    "employerNamePlaceholder": "Tu empresa",
+    "whoseEmployer": "Quién trabaja ahí",
+    "sectionEmployer": "Reembolso del trabajo",
+    "sectionBoth": "Seguro y reembolso",
+    "employerClaimHint": "Un gasto de trabajo que pagaste tú. Cuenta en tu presupuesto hasta que tu empleador te lo devuelva; luego márcalo como recibido.",
+    "addClaim": "Agregar reclamo"
   },
   "refunds": {
     "title": "Reembolsos",

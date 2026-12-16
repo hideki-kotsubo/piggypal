@@ -16,6 +16,15 @@ How to write an entry (docs/59):
   and Play Store release notes.
 -->
 
+## Unreleased
+
+- **Work expenses your employer pays back.** Add your employer under
+  Settings → Insurance & reimbursements, pick the categories it covers,
+  then add a claim on a work expense. It counts in your budget until the
+  money arrives; mark it received and the deposit is logged in the
+  expense's category, not as income. Waiting claims show in the Pending
+  tab with your insurance claims.
+
 ## 0.25.0 — 2026-12-16
 
 - **Refunds and returns.** On a purchase, tap **Log a refund** when money

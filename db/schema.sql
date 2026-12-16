@@ -245,7 +245,7 @@ create table coverage_sources (
   kind               text not null default 'insurance' check (kind in ('insurance', 'benefit')),
   holder_profile_id  uuid,          -- whose plan it is; no FK, like paid_by_user_id
   plan_type          text not null default 'health'   -- docs/86 INS-D22
-    check (plan_type in ('health', 'car', 'home', 'travel', 'pet', 'other')),
+    check (plan_type in ('health', 'car', 'home', 'travel', 'pet', 'other', 'employer')),  -- docs/91
   category_ids       jsonb not null default '[]'::jsonb  -- INS-D23: the categories
     check (jsonb_typeof(category_ids) = 'array'),       -- it covers (a group = all its children)
   archived           boolean not null default false,
@@ -563,4 +563,5 @@ insert into schema_migrations (filename) values
   ('2026-12-14-health-insurance.sql'),
   ('2026-12-14-insurance-plan-types.sql'),
   ('2026-12-15-refunds.sql'),
-  ('2026-12-15-dependents.sql');
+  ('2026-12-15-dependents.sql'),
+  ('2026-12-16-employer-plans.sql');

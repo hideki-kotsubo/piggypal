@@ -924,10 +924,10 @@
     "clearLocation": "Effacer le lieu"
   },
   "insurance": {
-    "title": "Assurances",
-    "hubSub": "Régimes, couvertures et réclamations",
+    "title": "Assurances et remboursements",
+    "hubSub": "Régimes, employeurs et demandes",
     "plans": "Régimes",
-    "noPlans": "Aucun régime pour l’instant. Ajoutez vos assurances (santé, auto, habitation…) et les catégories que chacune couvre.",
+    "noPlans": "Aucun régime pour l’instant. Ajoutez vos assurances (santé, auto, habitation…) ou un employeur qui rembourse vos dépenses de travail, et les catégories que chacun couvre.",
     "plansHint": "Ce qu’un régime a couvert s’inscrit sur chaque dépense, dans sa section Assurance. Elle s’affiche sur les dépenses des catégories couvertes.",
     "addPlan": "Ajouter un régime",
     "plan": "Régime",
@@ -979,7 +979,8 @@
       "home": "Habitation",
       "travel": "Voyage",
       "pet": "Animal",
-      "other": "Autre"
+      "other": "Autre",
+      "employer": "Employeur"
     },
     "covers": "Couvre",
     "coversHint": "Les dépenses de ces catégories ont une section Assurance.",
@@ -1001,7 +1002,13 @@
     "pendingCount_many": "{{count}} en attente",
     "pendingCount_other": "{{count}} en attente",
     "tabPending": "En attente",
-    "noPending": "Aucune réclamation en attente. Les réclamations ajoutées dans la carte Assurance d’une dépense apparaissent ici jusqu’à leur paiement ou leur refus."
+    "noPending": "Aucune réclamation en attente. Les réclamations ajoutées dans la carte Assurance d’une dépense apparaissent ici jusqu’à leur paiement ou leur refus.",
+    "employerNamePlaceholder": "Votre entreprise",
+    "whoseEmployer": "Qui y travaille",
+    "sectionEmployer": "Remboursement du travail",
+    "sectionBoth": "Assurance et remboursement",
+    "employerClaimHint": "Une dépense de travail payée par vous. Elle compte dans votre budget jusqu’au remboursement par votre employeur; marquez-la alors comme reçue.",
+    "addClaim": "Ajouter une demande"
   },
   "refunds": {
     "title": "Remboursements",

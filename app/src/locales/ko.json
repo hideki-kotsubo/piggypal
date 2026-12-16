@@ -859,10 +859,10 @@
     "clearLocation": "장소 지우기"
   },
   "insurance": {
-    "title": "보험",
-    "hubSub": "보험, 보장, 청구",
+    "title": "보험 및 환급",
+    "hubSub": "플랜, 회사, 청구",
     "plans": "보험",
-    "noPlans": "아직 보험이 없어요. 가입한 보험(건강, 자동차, 주택 등)과 각 보험이 보장하는 카테고리를 추가하세요.",
+    "noPlans": "아직 플랜이 없습니다. 가입한 보험(건강, 자동차, 주택 등)이나 업무 경비를 돌려주는 회사와 각각 적용되는 카테고리를 추가하세요.",
     "plansHint": "보험이 보장한 금액은 지출 기록마다 보험 항목에 입력해요. 보험이 보장하는 카테고리의 지출에 나타나요.",
     "addPlan": "보험 추가",
     "plan": "보험",
@@ -914,7 +914,8 @@
       "home": "주택",
       "travel": "여행",
       "pet": "반려동물",
-      "other": "기타"
+      "other": "기타",
+      "employer": "회사"
     },
     "covers": "보장 카테고리",
     "coversHint": "이 카테고리의 지출에 보험 항목이 생겨요.",
@@ -932,7 +933,13 @@
     "waitingDays_other": "{{count}}일째 대기",
     "pendingCount_other": "{{count}}건 대기",
     "tabPending": "대기 중",
-    "noPending": "대기 중인 청구가 없습니다. 지출의 보험 카드에서 추가한 청구는 받거나 거절될 때까지 여기에 표시됩니다."
+    "noPending": "대기 중인 청구가 없습니다. 지출의 보험 카드에서 추가한 청구는 받거나 거절될 때까지 여기에 표시됩니다.",
+    "employerNamePlaceholder": "회사 이름",
+    "whoseEmployer": "근무하는 사람",
+    "sectionEmployer": "업무 경비 환급",
+    "sectionBoth": "보험 및 환급",
+    "employerClaimHint": "직접 낸 업무 경비입니다. 회사에서 돌려받을 때까지 예산에 포함됩니다. 돈이 들어오면 받음으로 표시하세요.",
+    "addClaim": "청구 추가"
   },
   "refunds": {
     "title": "환불",

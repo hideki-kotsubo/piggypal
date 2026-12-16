@@ -859,10 +859,10 @@
     "clearLocation": "清除地點"
   },
   "insurance": {
-    "title": "保險",
-    "hubSub": "保險、保障與理賠",
+    "title": "保險和報銷",
+    "hubSub": "方案、雇主和申請",
     "plans": "保險",
-    "noPlans": "還沒有保險。新增你的保險（醫療、車險、住宅險…）以及每份保險涵蓋的分類。",
+    "noPlans": "還沒有方案。新增你的保險（健康、汽車、住房…）或報銷工作開支的雇主，以及各自涵蓋的類別。",
     "plansHint": "保險保障的金額記在每筆支出的「保險」部分。保險涵蓋的分類中的支出會顯示它。",
     "addPlan": "新增保險",
     "plan": "保險",
@@ -914,7 +914,8 @@
       "home": "住宅",
       "travel": "旅遊",
       "pet": "寵物",
-      "other": "其他"
+      "other": "其他",
+      "employer": "雇主"
     },
     "covers": "涵蓋分類",
     "coversHint": "這些分類中的支出會多一個「保險」部分。",
@@ -932,7 +933,13 @@
     "waitingDays_other": "已等待 {{count}} 天",
     "pendingCount_other": "{{count}} 筆待處理",
     "tabPending": "待處理",
-    "noPending": "沒有等待中的理賠。在支出的「保險」卡片中新增的理賠會顯示在這裡，直到收到或被拒。"
+    "noPending": "沒有等待中的理賠。在支出的「保險」卡片中新增的理賠會顯示在這裡，直到收到或被拒。",
+    "employerNamePlaceholder": "你的公司",
+    "whoseEmployer": "在那裡工作的人",
+    "sectionEmployer": "工作報銷",
+    "sectionBoth": "保險和報銷",
+    "employerClaimHint": "你自己墊付的工作開支。在雇主報銷之前它計入你的預算；錢入帳後標記為已收到。",
+    "addClaim": "新增申請"
   },
   "refunds": {
     "title": "退款",

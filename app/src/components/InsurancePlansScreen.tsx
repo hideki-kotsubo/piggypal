@@ -5,7 +5,7 @@ import { useStore } from '../lib/store';
 import { formatAmount, nowUtc, transactionTitle } from '../lib/format';
 import { todayLocal } from '../lib/schedules';
 import { ADJUSTMENT_CATEGORY_ID } from '../lib/balanceAdjustment';
-import { PLAN_TYPES, daysWaiting, defaultCategoryIds, pendingClaims } from '../lib/insurance';
+import { PLAN_TYPES, daysWaiting, defaultCategoryIds, kindForPlanType, pendingClaims } from '../lib/insurance';
 import { categoryLabel } from '../lib/starterLabels';
 import type { CoverageSource, Dependent, DependentKind, PlanType } from '../lib/types';
 import { BottomSheet } from './BottomSheet';
@@ -258,7 +258,7 @@ function PlanForm({ plan, onDone }: { plan: CoverageSource | null; onDone: () =>
 
   function pickType(next: PlanType) {
     setPlanType(next);
-    if (!isNew) store.updateCoverageSource(plan.id, { planType: next });
+    if (!isNew) store.updateCoverageSource(plan.id, { planType: next, kind: kindForPlanType(next) });
     else if (!touched) setCategoryIds(defaultCategoryIds(next, store.categories));
   }
 
@@ -274,7 +274,7 @@ function PlanForm({ plan, onDone }: { plan: CoverageSource | null; onDone: () =>
     store.addCoverageSource({
       id: crypto.randomUUID(),
       name: trimmed,
-      kind: 'insurance',
+      kind: kindForPlanType(planType),
       holderProfileId: holder,
       planType,
       categoryIds,
@@ -291,7 +291,7 @@ function PlanForm({ plan, onDone }: { plan: CoverageSource | null; onDone: () =>
         {t('common.name')}
         <input
           className="text-input"
-          placeholder={t('insurance.planNamePlaceholder')}
+          placeholder={planType === 'employer' ? t('insurance.employerNamePlaceholder') : t('insurance.planNamePlaceholder')}
           value={name}
           onChange={(e) => {
             setName(e.target.value);
@@ -318,7 +318,7 @@ function PlanForm({ plan, onDone }: { plan: CoverageSource | null; onDone: () =>
       {/* Whose plan — only once there's a household to choose from. */}
       {people.length > 1 && (
         <div>
-          <div className="field-label">{t('insurance.whosePlan')}</div>
+          <div className="field-label">{planType === 'employer' ? t('insurance.whoseEmployer') : t('insurance.whosePlan')}</div>
           <div className="chip-row">
             {people.map((p) => (
               <button
