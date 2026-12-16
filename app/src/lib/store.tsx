@@ -407,6 +407,20 @@ const ACCOUNT_COLUMNS: Record<keyof Account, string> = {
   updatedAt: 'updated_at',
 };
 
+// docs/90 R-D8 — what a refund (or an insurance reimbursement) always
+// takes from its purchase.
+const INHERITED_BY_REFUNDS = ['categoryId', 'currency', 'merchant', 'paidByUserId', 'privateToProfileId'] as const;
+
+// The live records that follow this purchase: refunds linked to it and
+// reimbursements of its insurance claims.
+function refundIdsOf(state: { transactions: Transaction[]; transactionCoverages: TransactionCoverage[] }, purchaseId: string): string[] {
+  const ids = new Set(state.transactions.filter((t) => !t.deletedAt && t.refundOfTransactionId === purchaseId).map((t) => t.id));
+  for (const c of state.transactionCoverages) {
+    if (!c.deletedAt && c.transactionId === purchaseId && c.reimbursementTransactionId) ids.add(c.reimbursementTransactionId);
+  }
+  return [...ids];
+}
+
 const CATEGORY_COLUMNS: Record<keyof Category, string> = {
   id: 'id',
   name: 'name',
@@ -1493,6 +1507,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             ]);
           }
         }
+        // docs/90 R-D8 — a purchase's refunds (and insurance
+        // reimbursements) follow it: same category, currency, location,
+        // payer and "Only me". They're locked on the refund's own screen.
+        const inherited = (Object.keys(patch) as (keyof Transaction)[]).filter((k) =>
+          (INHERITED_BY_REFUNDS as readonly string[]).includes(k),
+        );
+        if (inherited.length > 0) {
+          const followers = refundIdsOf(state, transactionId);
+          if (followers.length > 0) {
+            const set = inherited.map((k) => `${TRANSACTION_COLUMNS[k]} = ?`).join(', ');
+            void db.execute(
+              `UPDATE transactions SET ${set}, updated_at = ? WHERE id IN (${followers.map(() => '?').join(', ')})`,
+              [...inherited.map((k) => patch[k]), nowUtc(), ...followers],
+            );
+          }
+        }
       },
 
       // Soft delete (deleted_at), not a real DELETE — db/schema.sql's
@@ -1600,11 +1630,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       linkRefund(refundId, purchaseId) {
         const purchase = purchaseId ? state.transactions.find((t) => t.id === purchaseId && !t.deletedAt) : undefined;
         if (purchaseId && (!purchase || purchaseId === refundId)) return;
+        if (!purchase) {
+          void db.execute('UPDATE transactions SET refund_of_transaction_id = NULL, updated_at = ? WHERE id = ?', [nowUtc(), refundId]);
+          return;
+        }
+        // R-D8 — linking takes everything the purchase decides.
         void db.execute(
-          purchase
-            ? 'UPDATE transactions SET refund_of_transaction_id = ?, category_id = ?, updated_at = ? WHERE id = ?'
-            : 'UPDATE transactions SET refund_of_transaction_id = NULL, updated_at = ? WHERE id = ?',
-          purchase ? [purchase.id, purchase.categoryId, nowUtc(), refundId] : [nowUtc(), refundId],
+          `UPDATE transactions SET refund_of_transaction_id = ?, ${INHERITED_BY_REFUNDS.map((k) => `${TRANSACTION_COLUMNS[k]} = ?`).join(', ')}, updated_at = ? WHERE id = ?`,
+          [purchase.id, ...INHERITED_BY_REFUNDS.map((k) => purchase[k] ?? null), nowUtc(), refundId],
         );
       },
 
@@ -1624,7 +1657,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             currency: expense.currency,
             occurredAt: deposit.occurredAt,
             note: deposit.note,
-            merchant: null,
+            merchant: expense.merchant,
             source: 'manual',
             aiRaw: null,
             deletedAt: null,

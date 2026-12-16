@@ -75,8 +75,7 @@ export function RefundsCard({ transaction }: { transaction: Transaction }) {
         <span className={`record-row-value${purchase ? '' : ' muted'}`}>
           {purchase
             ? `${transactionTitle(purchase, categoryOf(purchase))} · ${formatAmount(Math.abs(purchase.amountCents), purchase.currency)}`
-            : t('refunds.notLinked')}{' '}
-          ›
+            : t('refunds.notLinked')}
         </span>
       </button>
       {purchase && (

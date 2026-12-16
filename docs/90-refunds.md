@@ -51,6 +51,16 @@ had been refunded.
   "Refund" (so is a received insurance reimbursement).
 - **R-D7. Not converted to a transfer.** A refund, or a purchase with
   refunds, can't become a transfer (docs/82), like insurance records.
+- **R-D8. A linked refund takes its details from the purchase**
+  (2026-12-15, the user's call after trying it). On a refund linked to a
+  purchase, and on a received insurance reimbursement, the
+  Expense/Income/Transfer switch, Location, Split and the People card are
+  hidden; Category and Currency show read-only. Category, currency,
+  location, payer and "Only me" are copied from the purchase when linked
+  or logged, and follow it when the purchase changes. Amount (partial
+  refunds, restocking fees), Account (replaced card, cash, store credit),
+  When (the day the money came back) and Note stay editable. Unlinking
+  gives the record back every field.
 
 ## Not done
 
@@ -69,3 +79,7 @@ unknown purchase refused), rolled back; 417 unit tests; browser 21/21 on
 a temporary dev server (phone + desktop, not signed in): log a refund,
 second refund starts at what's left, list line, Type filter, link back,
 link an existing record by search, unlink, category totals.
+
+R-D8 (same day): browser 31/31 including the locked fields and a refund
+following its purchase's category change; insurance 29/29, list line
+5/5 and record screen 16/16 still pass; 417 unit tests.

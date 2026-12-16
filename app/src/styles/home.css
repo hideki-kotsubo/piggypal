@@ -3225,6 +3225,11 @@ button.record-row .record-row-value::after {
   margin: 0;
   padding: 0.2rem 0 0.7rem;
 }
+.record-card-hint .section-link {
+  color: var(--accent);
+  text-decoration: none;
+  font-weight: 600;
+}
 .sheet-sublabel {
   margin-top: 1rem;
 }
