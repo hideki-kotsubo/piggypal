@@ -167,8 +167,9 @@ create table transactions (
   private_to_profile_id uuid,         -- docs/77 — NULL = shared with the
                                        -- household; set = "Only me", synced
                                        -- only to that profile's devices
-  patient_profile_id  uuid,           -- docs/86 INS-D18 — who was treated
+  patient_profile_id  uuid,           -- docs/86 INS-D18 — who was treated: a profile or a dependent (INS-D26)
   premium_source_id   uuid,           -- docs/86 INS-D19 — a premium for this plan (FK below)
+  refund_of_transaction_id uuid references transactions(id),  -- docs/90 R-D1 — the purchase it refunds
   created_at   timestamptz not null default now(),
   updated_at   timestamptz not null default now(),
   -- docs/46 D162 — composite, matching categories' own composite key
@@ -251,6 +252,18 @@ create table coverage_sources (
   deleted_at         timestamptz,
   created_at         timestamptz not null default now(),
   updated_at         timestamptz not null default now()
+);
+
+-- docs/86 INS-D26 — children and pets: patients only, never payers.
+create table dependents (
+  id          uuid primary key,
+  user_id     uuid not null,
+  name        text not null,
+  kind        text not null default 'child' check (kind in ('child', 'pet')),
+  archived    boolean not null default false,
+  deleted_at  timestamptz,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
 );
 
 -- docs/86 INS-D13 — what a plan covered on one expense: at the counter
@@ -376,6 +389,7 @@ create table devices (
 );
 
 -- Indexes the sync + app queries will lean on
+create index on transactions (refund_of_transaction_id) where refund_of_transaction_id is not null;  -- docs/90
 create index on transactions (user_id, occurred_at desc);
 create index on transactions (user_id, category_id, occurred_at);
 create index on transaction_splits (user_id, transaction_id);
@@ -386,6 +400,7 @@ create index on transfers (to_account_id);
 create index on transfers (private_to_profile_id) where private_to_profile_id is not null;
 create index on transfers (schedule_id) where schedule_id is not null;
 create index on coverage_sources (user_id);
+create index on dependents (user_id);
 create index on transaction_coverages (user_id);
 create index on transaction_coverages (transaction_id);
 create index on transaction_coverages (source_id);
@@ -546,4 +561,6 @@ insert into schema_migrations (filename) values
   ('2026-12-10-transfers.sql'),
   ('2026-12-12-scheduled-transfers.sql'),
   ('2026-12-14-health-insurance.sql'),
-  ('2026-12-14-insurance-plan-types.sql');
+  ('2026-12-14-insurance-plan-types.sql'),
+  ('2026-12-15-refunds.sql'),
+  ('2026-12-15-dependents.sql');

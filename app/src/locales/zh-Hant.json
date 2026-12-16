@@ -925,6 +925,53 @@
     "deductibleLine": "自負額 {{amount}}",
     "rowFullPrice": "總價 {{amount}} · 已投保",
     "rowBack": "已理賠 {{amount}}",
-    "rowPending": "{{amount}} 理賠待入帳"
+    "rowPending": "{{amount}} 理賠待入帳",
+    "pendingTitle": "待處理的理賠",
+    "pendingTotal": "等待 {{amount}}",
+    "waitingToday": "今天申請",
+    "waitingDays_other": "已等待 {{count}} 天",
+    "pendingCount_other": "{{count}} 筆待處理",
+    "tabPending": "待處理",
+    "noPending": "沒有等待中的理賠。在支出的「保險」卡片中新增的理賠會顯示在這裡，直到收到或被拒。"
+  },
+  "refunds": {
+    "title": "退款",
+    "refund": "退款",
+    "log": "記錄退款",
+    "logAnother": "再記錄一筆退款",
+    "refundOf": "退款對應的購買",
+    "notLinked": "未連結",
+    "openPurchase": "開啟購買紀錄",
+    "amount": "退款金額",
+    "paidInto": "退回帳戶",
+    "date": "退款日期",
+    "save": "記錄退款",
+    "hint": "作為單獨的紀錄計入這筆購買的分類和月份：會減少該支出，不算作收入。",
+    "summary": "已退 {{amount}}，共 {{total}}",
+    "fullyRefunded": "已全額退款",
+    "note": "退款 · {{title}}",
+    "search": "搜尋購買紀錄",
+    "linkHint": "選擇這筆錢對應的購買。紀錄會使用它的分類，並計入它的月份。",
+    "noMatches": "沒有符合的 {{currency}} 購買紀錄。",
+    "unlink": "取消與購買的連結",
+    "rowRefunded": "已退 {{amount}}",
+    "rowFully": "已退款",
+    "failed": "無法儲存退款。請重新載入應用程式後再試。"
+  },
+  "dependents": {
+    "title": "孩子和寵物",
+    "add": "新增孩子或寵物",
+    "hint": "可以作為支出的就診者，但不會付款或使用 App。孩子出現在醫療支出中，寵物出現在寵物保險承保的支出中。",
+    "namePlaceholder": "例如：Mia、Rex",
+    "kind": "類型",
+    "kinds": {
+      "child": "孩子",
+      "pet": "寵物"
+    },
+    "childHint": "作為醫療支出的就診者顯示。",
+    "petHint": "作為寵物保險承保支出（獸醫）的就診者顯示。",
+    "archive": "封存",
+    "patientHint": "還沒有新增寵物。",
+    "me": "我"
   }
 }

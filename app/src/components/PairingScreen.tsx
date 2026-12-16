@@ -187,6 +187,7 @@ export function PairingScreen() {
         // docs/86 — plans are shared; coverage of an "Only me" expense
         // only goes to my own devices, like its split legs.
         coverageSources: store.coverageSources,
+        dependents: store.dependents, // docs/86 INS-D26 — shared, like plans
         transactionCoverages: coveragesWithoutPrivate(store.transactions, store.transactionCoverages, ownDevice),
         budgets: store.budgets,
       };

@@ -925,6 +925,53 @@
     "deductibleLine": "免責 {{amount}}",
     "rowFullPrice": "総額 {{amount}} · 保険適用",
     "rowBack": "{{amount}} 払い戻し済み",
-    "rowPending": "{{amount}} 請求中"
+    "rowPending": "{{amount}} 請求中",
+    "pendingTitle": "未払いの請求",
+    "pendingTotal": "{{amount}}を待っています",
+    "waitingToday": "今日請求",
+    "waitingDays_other": "{{count}}日待ち",
+    "pendingCount_other": "{{count}}件待ち",
+    "tabPending": "未払い",
+    "noPending": "待っている請求はありません。支出の「保険」カードで追加した請求は、受け取りか却下までここに表示されます。"
+  },
+  "refunds": {
+    "title": "返金",
+    "refund": "返金",
+    "log": "返金を記録",
+    "logAnother": "別の返金を記録",
+    "refundOf": "返金元の購入",
+    "notLinked": "未リンク",
+    "openPurchase": "購入を開く",
+    "amount": "返金額",
+    "paidInto": "返金先",
+    "date": "返金日",
+    "save": "返金を記録",
+    "hint": "この購入のカテゴリと月に別の記録として入ります。その支出を減らし、収入には数えません。",
+    "summary": "{{total}} のうち {{amount}} 返金済み",
+    "fullyRefunded": "全額返金済み",
+    "note": "返金 · {{title}}",
+    "search": "購入を検索",
+    "linkHint": "このお金がどの購入の返金かを選んでください。記録はそのカテゴリに入り、その月に数えます。",
+    "noMatches": "{{currency}} の購入が見つかりません。",
+    "unlink": "購入とのリンクを外す",
+    "rowRefunded": "{{amount}} 返金済み",
+    "rowFully": "返金済み",
+    "failed": "返金を保存できませんでした。アプリを再読み込みして、もう一度お試しください。"
+  },
+  "dependents": {
+    "title": "子どもとペット",
+    "add": "子どもまたはペットを追加",
+    "hint": "支出の患者として選べますが、支払いやアプリの利用はしません。子どもは医療費に、ペットはペット保険の対象となる支出に表示されます。",
+    "namePlaceholder": "例：Mia、Rex",
+    "kind": "種類",
+    "kinds": {
+      "child": "子ども",
+      "pet": "ペット"
+    },
+    "childHint": "医療費の患者として表示されます。",
+    "petHint": "ペット保険の対象となる支出（動物病院）の患者として表示されます。",
+    "archive": "アーカイブ",
+    "patientHint": "まだペットが登録されていません。",
+    "me": "自分"
   }
 }

@@ -1,7 +1,7 @@
 // docs/86 — insurance plans (health, car, home, …): which expenses a plan
 // covers, and the coverage rows of one expense.
 
-import type { Category, CoverageSource, PlanType, TransactionCoverage } from './types';
+import type { Category, CoverageSource, PlanType, Transaction, TransactionCoverage } from './types';
 
 export const PLAN_TYPES: readonly PlanType[] = ['health', 'car', 'home', 'travel', 'pet', 'other'];
 
@@ -74,4 +74,31 @@ export function coverageSummary(
     pendingCents: sum((c) => c.status === 'claimed'),
     fullPriceCents: Math.abs(tx.amountCents) + counterCents,
   };
+}
+
+// docs/86 INS-D7 — claims still waiting for the insurer: status
+// 'claimed', on an expense that still exists. Oldest claim first (by the
+// day it was claimed, else the expense's date), so overdue ones lead.
+export interface PendingClaim {
+  coverage: TransactionCoverage;
+  expense: Transaction;
+  since: string; // "YYYY-MM-DD"
+}
+
+export function pendingClaims(coverages: TransactionCoverage[], transactions: Transaction[]): PendingClaim[] {
+  const byId = new Map(transactions.map((t) => [t.id, t]));
+  const out: PendingClaim[] = [];
+  for (const c of coverages) {
+    if (c.deletedAt || c.kind !== 'claim' || c.status !== 'claimed') continue;
+    const expense = byId.get(c.transactionId);
+    if (!expense || expense.deletedAt) continue;
+    out.push({ coverage: c, expense, since: c.claimedOn ?? expense.occurredAt.slice(0, 10) });
+  }
+  return out.sort((a, b) => a.since.localeCompare(b.since) || a.coverage.id.localeCompare(b.coverage.id));
+}
+
+// Whole days from `since` to `today`, both "YYYY-MM-DD"; never negative.
+export function daysWaiting(since: string, today: string): number {
+  const ms = Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1, +today.slice(8, 10)) - Date.UTC(+since.slice(0, 4), +since.slice(5, 7) - 1, +since.slice(8, 10));
+  return Math.max(0, Math.round(ms / 86_400_000));
 }

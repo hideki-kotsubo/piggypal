@@ -14,7 +14,7 @@ it needs doing.
 
 ## ⚪ Next
 
-- [ ] **Refunds and returns linked to the purchase** (docs/89 item 1).
+- [x] **Refunds and returns linked to the purchase** (docs/89 item 1 → docs/90). Built 2026-12-15 on `feat/refunds`.
       Added 2026-12-14. A "Refund of…" link on a positive record: dated
       to the purchase's month, treated as Expense by the Type filter,
       "Refunded $X" on the purchase. Reuses docs/86's money-back netting;

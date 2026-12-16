@@ -16,6 +16,23 @@ How to write an entry (docs/59):
   and Play Store release notes.
 -->
 
+## Unreleased
+
+- **Refunds and returns.** On a purchase, tap **Log a refund** when money
+  comes back: it counts against that purchase's category and month, never
+  as income, and the purchase shows how much was refunded. You can also
+  link money you already logged to the purchase it came back for.
+- **Money back shows under Expense.** In the transaction list's Type
+  filter, refunds and insurance reimbursements are now part of Expense,
+  not Income.
+- **Pending claims.** Settings → Insurance now has a Pending tab listing
+  every claim still waiting for the insurer, oldest first, with how many days it has been
+  waiting and the total. The Settings row shows how many are pending.
+  Tapping one opens the claim, ready to mark received or denied.
+- **Children and pets as patients.** Add them under Settings → Insurance
+  → Plans. A child can be the patient on health expenses and a pet on
+  vet bills a pet plan covers, without becoming a household member.
+
 ## 0.24.0 — 2026-12-15
 
 Insurance, first part: health, car, home and more.

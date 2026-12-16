@@ -3,6 +3,7 @@ import { Link, NavLink } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
 import i18n, { LANGUAGES, useLanguagePreference } from '../lib/i18n';
 import { useStore } from '../lib/store';
+import { pendingClaims } from '../lib/insurance';
 import { useDollarPreference } from '../lib/dollar';
 import { useThemeMode } from '../lib/settings';
 import { APP_VERSION } from '../lib/version';
@@ -32,6 +33,7 @@ export function SettingsScreen() {
   const categoryCount = store.categories.filter((c) => !c.archived).length;
   const scheduleCount = store.scheduledPayments.filter((r) => !r.archived && !r.deletedAt).length;
   const planCount = store.coverageSources.filter((p) => !p.archived && !p.deletedAt).length;
+  const pendingCount = pendingClaims(store.transactionCoverages, store.transactions).length;
   const languageLabel = LANGUAGES.find((l) => l.tag === language)?.label ?? language;
   const themeLabel = t(themeMode === 'system' ? 'settings.themeSystem' : themeMode === 'light' ? 'settings.themeLight' : 'settings.themeDark');
 
@@ -83,7 +85,7 @@ export function SettingsScreen() {
           to="/settings/insurance"
           icon="heart"
           label={t('insurance.title')}
-          meta={planCount > 0 ? String(planCount) : undefined}
+          meta={pendingCount > 0 ? t('insurance.pendingCount', { count: pendingCount }) : planCount > 0 ? String(planCount) : undefined}
           sub={planCount === 0 ? t('insurance.hubSub') : undefined}
         />
         {/* docs/81 — only the former-app adapter exists so far, which is

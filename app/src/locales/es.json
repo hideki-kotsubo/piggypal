@@ -989,6 +989,57 @@
     "deductibleLine": "Deducible {{amount}}",
     "rowFullPrice": "de {{amount}} · con seguro",
     "rowBack": "{{amount}} reembolsado",
-    "rowPending": "{{amount}} de reembolso pendiente"
+    "rowPending": "{{amount}} de reembolso pendiente",
+    "pendingTitle": "Reclamos pendientes",
+    "pendingTotal": "Esperando {{amount}}",
+    "waitingToday": "reclamado hoy",
+    "waitingDays_one": "{{count}} día de espera",
+    "waitingDays_many": "{{count}} días de espera",
+    "waitingDays_other": "{{count}} días de espera",
+    "pendingCount_one": "{{count}} pendiente",
+    "pendingCount_many": "{{count}} pendientes",
+    "pendingCount_other": "{{count}} pendientes",
+    "tabPending": "Pendientes",
+    "noPending": "No hay reclamos en espera. Los reclamos que agregas en la tarjeta Seguro de un gasto aparecen aquí hasta que se reciben o se rechazan."
+  },
+  "refunds": {
+    "title": "Reembolsos",
+    "refund": "Reembolso",
+    "log": "Registrar un reembolso",
+    "logAnother": "Registrar otro reembolso",
+    "refundOf": "Reembolso de",
+    "notLinked": "Sin vincular",
+    "openPurchase": "Abrir la compra",
+    "amount": "Monto reembolsado",
+    "paidInto": "Devuelto a",
+    "date": "Reembolsado el",
+    "save": "Registrar reembolso",
+    "hint": "Se registra como un registro propio en la categoría y el mes de esta compra: reduce ese gasto y no cuenta como ingreso.",
+    "summary": "Reembolsado {{amount}} de {{total}}",
+    "fullyRefunded": "Reembolsado por completo",
+    "note": "Reembolso · {{title}}",
+    "search": "Buscar compras",
+    "linkHint": "Elige la compra por la que volvió este dinero. El registro toma su categoría y cuenta en su mes.",
+    "noMatches": "Ninguna compra en {{currency}} coincide.",
+    "unlink": "Desvincular de la compra",
+    "rowRefunded": "{{amount}} reembolsado",
+    "rowFully": "reembolsado",
+    "failed": "No se pudo guardar el reembolso. Recarga la app e inténtalo de nuevo."
+  },
+  "dependents": {
+    "title": "Hijos y mascotas",
+    "add": "Agregar hijo o mascota",
+    "hint": "Pueden ser el paciente de un gasto, pero nunca pagan ni usan la app. Un hijo aparece en gastos de salud; una mascota, en gastos que cubre un plan para mascotas.",
+    "namePlaceholder": "p. ej., Mia, Rex",
+    "kind": "Tipo",
+    "kinds": {
+      "child": "Hijo",
+      "pet": "Mascota"
+    },
+    "childHint": "Aparece como paciente en gastos de salud.",
+    "petHint": "Aparece como paciente en gastos que cubre un plan para mascotas (veterinario).",
+    "archive": "Archivar",
+    "patientHint": "Todavía no hay mascotas.",
+    "me": "Yo"
   }
 }

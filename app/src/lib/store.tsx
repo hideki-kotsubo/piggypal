@@ -11,7 +11,7 @@ import { computeBalances } from './balances';
 import type { AccountRewrite, CategoryRewrite } from './mergeMatch';
 import type { ImportBatch } from './importPlan';
 import { effectiveDeviceLabel } from './settings';
-import type { Account, AccountKind, ApiProfileField, Budget, Category, CategoryKeyword, CoverageSource, Device, MergeSummary, PeerDataset, Profile, ScheduledPayment, Transaction, TransactionCoverage, TransactionSplit, Transfer } from './types';
+import type { Account, AccountKind, ApiProfileField, Budget, Category, CategoryKeyword, CoverageSource, Dependent, Device, MergeSummary, PeerDataset, Profile, ScheduledPayment, Transaction, TransactionCoverage, TransactionSplit, Transfer } from './types';
 import { parseCategoryIds, parsePlanType } from './insurance';
 import {
   addDays,
@@ -117,6 +117,7 @@ interface TransactionRow {
   private_to_profile_id: string | null;
   patient_profile_id: string | null; // docs/86
   premium_source_id: string | null;
+  refund_of_transaction_id: string | null; // docs/90
   updated_at: string | null;
 }
 function rowToTransaction(r: TransactionRow): Transaction {
@@ -146,6 +147,7 @@ function rowToTransaction(r: TransactionRow): Transaction {
     privateToProfileId: r.private_to_profile_id ?? null,
     patientProfileId: r.patient_profile_id ?? null,
     premiumSourceId: r.premium_source_id ?? null,
+    refundOfTransactionId: r.refund_of_transaction_id ?? null,
     updatedAt: r.updated_at ?? NEVER_UPDATED,
   };
 }
@@ -170,6 +172,25 @@ function rowToCoverageSource(r: CoverageSourceRow): CoverageSource {
     holderProfileId: r.holder_profile_id ?? null,
     planType: parsePlanType(r.plan_type),
     categoryIds: parseCategoryIds(r.category_ids),
+    archived: Boolean(r.archived),
+    deletedAt: r.deleted_at ?? null,
+    updatedAt: r.updated_at ?? NEVER_UPDATED,
+  };
+}
+// docs/86 INS-D26
+interface DependentRow {
+  id: string;
+  name: string;
+  kind: string | null;
+  archived: number | null;
+  deleted_at: string | null;
+  updated_at: string | null;
+}
+function rowToDependent(r: DependentRow): Dependent {
+  return {
+    id: r.id,
+    name: r.name,
+    kind: r.kind === 'pet' ? 'pet' : 'child',
     archived: Boolean(r.archived),
     deletedAt: r.deleted_at ?? null,
     updatedAt: r.updated_at ?? NEVER_UPDATED,
@@ -405,6 +426,20 @@ const ACCOUNT_COLUMNS: Record<keyof Account, string> = {
   updatedAt: 'updated_at',
 };
 
+// docs/90 R-D8 — what a refund (or an insurance reimbursement) always
+// takes from its purchase.
+const INHERITED_BY_REFUNDS = ['categoryId', 'currency', 'merchant', 'paidByUserId', 'privateToProfileId'] as const;
+
+// The live records that follow this purchase: refunds linked to it and
+// reimbursements of its insurance claims.
+function refundIdsOf(state: { transactions: Transaction[]; transactionCoverages: TransactionCoverage[] }, purchaseId: string): string[] {
+  const ids = new Set(state.transactions.filter((t) => !t.deletedAt && t.refundOfTransactionId === purchaseId).map((t) => t.id));
+  for (const c of state.transactionCoverages) {
+    if (!c.deletedAt && c.transactionId === purchaseId && c.reimbursementTransactionId) ids.add(c.reimbursementTransactionId);
+  }
+  return [...ids];
+}
+
 const CATEGORY_COLUMNS: Record<keyof Category, string> = {
   id: 'id',
   name: 'name',
@@ -442,6 +477,7 @@ const TRANSACTION_COLUMNS: Record<keyof Transaction, string> = {
   privateToProfileId: 'private_to_profile_id',
   patientProfileId: 'patient_profile_id',
   premiumSourceId: 'premium_source_id',
+  refundOfTransactionId: 'refund_of_transaction_id',
   updatedAt: 'updated_at',
 };
 
@@ -651,9 +687,9 @@ async function insertAccountRow(a: Account): Promise<void> {
 // posted schedule occurrences and the P2P merge all write through it.
 async function insertTransactionRow(tx: Pick<SqliteTransaction, 'execute'>, t: Transaction): Promise<void> {
   await tx.execute(
-    `INSERT INTO transactions (id, account_id, category_id, amount_cents, currency, occurred_at, note, merchant, source, ai_raw, deleted_at, paid_by_user_id, created_by_user_id, schedule_id, occurrence_date, private_to_profile_id, patient_profile_id, premium_source_id, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [t.id, t.accountId, t.categoryId, t.amountCents, t.currency, t.occurredAt, t.note, t.merchant, t.source, t.aiRaw, t.deletedAt, t.paidByUserId, t.createdByUserId, t.scheduleId, t.occurrenceDate, t.privateToProfileId ?? null, t.patientProfileId ?? null, t.premiumSourceId ?? null, t.updatedAt],
+    `INSERT INTO transactions (id, account_id, category_id, amount_cents, currency, occurred_at, note, merchant, source, ai_raw, deleted_at, paid_by_user_id, created_by_user_id, schedule_id, occurrence_date, private_to_profile_id, patient_profile_id, premium_source_id, refund_of_transaction_id, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [t.id, t.accountId, t.categoryId, t.amountCents, t.currency, t.occurredAt, t.note, t.merchant, t.source, t.aiRaw, t.deletedAt, t.paidByUserId, t.createdByUserId, t.scheduleId, t.occurrenceDate, t.privateToProfileId ?? null, t.patientProfileId ?? null, t.premiumSourceId ?? null, t.refundOfTransactionId ?? null, t.updatedAt],
   );
 }
 
@@ -673,6 +709,16 @@ async function insertCoverageSourceRow(tx: Pick<SqliteTransaction, 'execute'>, c
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [c.id, c.name, c.kind, c.holderProfileId, c.planType, JSON.stringify(c.categoryIds), c.archived ? 1 : 0, c.deletedAt, c.updatedAt],
   );
+}
+async function insertDependentRow(tx: Pick<SqliteTransaction, 'execute'>, d: Dependent): Promise<void> {
+  await tx.execute('INSERT INTO dependents (id, name, kind, archived, deleted_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)', [
+    d.id,
+    d.name,
+    d.kind,
+    d.archived ? 1 : 0,
+    d.deletedAt,
+    d.updatedAt,
+  ]);
 }
 async function insertCoverageRow(tx: Pick<SqliteTransaction, 'execute'>, c: TransactionCoverage): Promise<void> {
   await tx.execute(
@@ -897,6 +943,7 @@ interface StoreState {
   transactionSplits: TransactionSplit[];
   transfers: Transfer[]; // docs/82
   coverageSources: CoverageSource[]; // docs/86
+  dependents: Dependent[]; // docs/86 INS-D26
   transactionCoverages: TransactionCoverage[]; // docs/86
   scheduledPayments: ScheduledPayment[];
   budgets: Budget[];
@@ -952,6 +999,18 @@ interface StoreApi extends StoreState {
   // points at them) and what they covered on an expense.
   addCoverageSource: (source: CoverageSource) => void;
   updateCoverageSource: (sourceId: string, patch: Partial<CoverageSource>) => void;
+  // docs/86 INS-D26 — children and pets (patients only).
+  addDependent: (dependent: Dependent) => void;
+  updateDependent: (dependentId: string, patch: Partial<Pick<Dependent, 'name' | 'kind' | 'archived'>>) => void;
+  // docs/90 R-D4 — logs money back for a purchase as its own positive
+  // record in the purchase's category and currency, linked to it.
+  logRefund: (
+    purchaseId: string,
+    refund: { accountId: string; amountCents: number; occurredAt: string; note: string | null },
+  ) => Promise<string | null>;
+  // R-D5 — links an existing positive record to a purchase (taking the
+  // purchase's category), or unlinks it with null.
+  linkRefund: (refundId: string, purchaseId: string | null) => void;
   addCoverage: (coverage: TransactionCoverage) => void;
   updateCoverage: (coverageId: string, patch: Partial<TransactionCoverage>) => void;
   // Soft delete. A received claim must be un-received first.
@@ -1117,6 +1176,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     transactionSplits: [],
     transfers: [],
     coverageSources: [],
+    dependents: [],
     transactionCoverages: [],
     scheduledPayments: [],
     budgets: [],
@@ -1150,6 +1210,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           'transactionSplits',
           'transfers',
           'coverageSources',
+          'dependents',
           'transactionCoverages',
           'scheduledPayments',
           'budgets',
@@ -1266,6 +1327,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             onError: (err) => {
               console.error('flowtab: coverage_sources watch failed', err);
               markFirstLoad('coverageSources');
+            },
+          },
+          { signal: controller.signal, triggerImmediate: true },
+        );
+        // docs/86 INS-D26 — children and pets.
+        db.watch(
+          'SELECT * FROM dependents ORDER BY name',
+          [],
+          {
+            onResult: (r) => {
+              setState((s) => ({ ...s, dependents: r.rows?._array.map(rowToDependent) ?? [] }));
+              markFirstLoad('dependents');
+            },
+            onError: (err) => {
+              console.error('flowtab: dependents watch failed', err);
+              markFirstLoad('dependents');
             },
           },
           { signal: controller.signal, triggerImmediate: true },
@@ -1481,6 +1558,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             ]);
           }
         }
+        // docs/90 R-D8 — a purchase's refunds (and insurance
+        // reimbursements) follow it: same category, currency, location,
+        // payer and "Only me". They're locked on the refund's own screen.
+        const inherited = (Object.keys(patch) as (keyof Transaction)[]).filter((k) =>
+          (INHERITED_BY_REFUNDS as readonly string[]).includes(k),
+        );
+        if (inherited.length > 0) {
+          const followers = refundIdsOf(state, transactionId);
+          if (followers.length > 0) {
+            const set = inherited.map((k) => `${TRANSACTION_COLUMNS[k]} = ?`).join(', ');
+            void db.execute(
+              `UPDATE transactions SET ${set}, updated_at = ? WHERE id IN (${followers.map(() => '?').join(', ')})`,
+              [...inherited.map((k) => patch[k]), nowUtc(), ...followers],
+            );
+          }
+        }
       },
 
       // Soft delete (deleted_at), not a real DELETE — db/schema.sql's
@@ -1534,6 +1627,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         void db.execute(`UPDATE coverage_sources SET ${setClause}, updated_at = ? WHERE id = ?`, [...params, nowUtc(), sourceId]);
       },
 
+      addDependent(dependent) {
+        void insertDependentRow(db, dependent);
+      },
+
+      updateDependent(dependentId, patch) {
+        const cols: Record<string, unknown> = {};
+        if (patch.name !== undefined) cols.name = patch.name;
+        if (patch.kind !== undefined) cols.kind = patch.kind;
+        if (patch.archived !== undefined) cols.archived = patch.archived ? 1 : 0;
+        const keys = Object.keys(cols);
+        if (keys.length === 0) return;
+        void db.execute(`UPDATE dependents SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`, [
+          ...keys.map((k) => cols[k]),
+          nowUtc(),
+          dependentId,
+        ]);
+      },
+
       addCoverage(coverage) {
         void insertCoverageRow(db, coverage);
       },
@@ -1558,6 +1669,47 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         void db.execute('UPDATE transaction_coverages SET deleted_at = ?, updated_at = ? WHERE id = ?', [now, now, coverageId]);
       },
 
+      async logRefund(purchaseId, refund) {
+        const purchase = state.transactions.find((t) => t.id === purchaseId && !t.deletedAt);
+        if (!purchase || purchase.amountCents >= 0 || refund.amountCents <= 0) return null;
+        const id = crypto.randomUUID();
+        await insertTransactionRow(db, {
+          id,
+          accountId: refund.accountId,
+          categoryId: purchase.categoryId,
+          amountCents: refund.amountCents,
+          currency: purchase.currency,
+          occurredAt: refund.occurredAt,
+          note: refund.note,
+          merchant: purchase.merchant,
+          source: 'manual',
+          aiRaw: null,
+          deletedAt: null,
+          paidByUserId: purchase.paidByUserId,
+          createdByUserId: getLocalUserId(),
+          scheduleId: null,
+          occurrenceDate: null,
+          privateToProfileId: purchase.privateToProfileId ?? null,
+          refundOfTransactionId: purchase.id,
+          updatedAt: nowUtc(),
+        });
+        return id;
+      },
+
+      linkRefund(refundId, purchaseId) {
+        const purchase = purchaseId ? state.transactions.find((t) => t.id === purchaseId && !t.deletedAt) : undefined;
+        if (purchaseId && (!purchase || purchaseId === refundId)) return;
+        if (!purchase) {
+          void db.execute('UPDATE transactions SET refund_of_transaction_id = NULL, updated_at = ? WHERE id = ?', [nowUtc(), refundId]);
+          return;
+        }
+        // R-D8 — linking takes everything the purchase decides.
+        void db.execute(
+          `UPDATE transactions SET refund_of_transaction_id = ?, ${INHERITED_BY_REFUNDS.map((k) => `${TRANSACTION_COLUMNS[k]} = ?`).join(', ')}, updated_at = ? WHERE id = ?`,
+          [purchase.id, ...INHERITED_BY_REFUNDS.map((k) => purchase[k] ?? null), nowUtc(), refundId],
+        );
+      },
+
       async receiveClaim(coverageId, deposit) {
         const c = state.transactionCoverages.find((x) => x.id === coverageId && !x.deletedAt);
         const expense = c && state.transactions.find((t) => t.id === c.transactionId);
@@ -1574,7 +1726,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             currency: expense.currency,
             occurredAt: deposit.occurredAt,
             note: deposit.note,
-            merchant: null,
+            merchant: expense.merchant,
             source: 'manual',
             aiRaw: null,
             deletedAt: null,
@@ -1634,6 +1786,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (!t || t.accountId === null) return null; // split purchases stay purchases
         // docs/86 — so do expenses with insurance coverage, and refunds.
         if (state.transactionCoverages.some((c) => !c.deletedAt && (c.transactionId === t.id || c.reimbursementTransactionId === t.id))) return null;
+        // docs/90 — and refunds, or purchases with refunds.
+        if (t.refundOfTransactionId || state.transactions.some((x) => !x.deletedAt && x.refundOfTransactionId === t.id)) return null;
         const other = rankAccounts().find((a) => a.id !== t.accountId);
         if (!other) return null;
         const cents = Math.abs(t.amountCents);
@@ -2219,6 +2373,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           transfersAdded: 0,
           coverageSourcesAdded: 0,
           transactionCoveragesAdded: 0,
+          dependentsAdded: 0,
           budgetsAdded: 0,
           budgetsUpdated: 0,
         };
@@ -2344,6 +2499,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             if (existing.length > 0) continue;
             await insertCoverageSourceRow(tx, src);
             summary.coverageSourcesAdded += 1;
+          }
+          // docs/86 INS-D26 — before transactions would be fine too: an
+          // expense's patient id has no foreign key.
+          for (const dep of peer.dependents ?? []) {
+            const existing = await tx.getAll<{ id: string }>('SELECT id FROM dependents WHERE id = ?', [dep.id]);
+            if (existing.length > 0) continue;
+            await insertDependentRow(tx, dep);
+            summary.dependentsAdded += 1;
           }
           for (const cov of peer.transactionCoverages ?? []) {
             const existing = await tx.getAll<{ id: string }>('SELECT id FROM transaction_coverages WHERE id = ?', [cov.id]);

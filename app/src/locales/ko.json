@@ -925,6 +925,53 @@
     "deductibleLine": "자기부담금 {{amount}}",
     "rowFullPrice": "총액 {{amount}} · 보험 적용",
     "rowBack": "{{amount}} 환급됨",
-    "rowPending": "{{amount}} 청구 대기"
+    "rowPending": "{{amount}} 청구 대기",
+    "pendingTitle": "대기 중인 청구",
+    "pendingTotal": "{{amount}} 대기 중",
+    "waitingToday": "오늘 청구",
+    "waitingDays_other": "{{count}}일째 대기",
+    "pendingCount_other": "{{count}}건 대기",
+    "tabPending": "대기 중",
+    "noPending": "대기 중인 청구가 없습니다. 지출의 보험 카드에서 추가한 청구는 받거나 거절될 때까지 여기에 표시됩니다."
+  },
+  "refunds": {
+    "title": "환불",
+    "refund": "환불",
+    "log": "환불 기록",
+    "logAnother": "다른 환불 기록",
+    "refundOf": "환불 대상 구매",
+    "notLinked": "연결 안 됨",
+    "openPurchase": "구매 열기",
+    "amount": "환불 금액",
+    "paidInto": "환불 계좌",
+    "date": "환불일",
+    "save": "환불 기록",
+    "hint": "이 구매의 카테고리와 달에 별도 기록으로 들어가요. 그 지출을 줄이고 수입으로는 세지 않아요.",
+    "summary": "{{total}} 중 {{amount}} 환불됨",
+    "fullyRefunded": "전액 환불됨",
+    "note": "환불 · {{title}}",
+    "search": "구매 검색",
+    "linkHint": "이 돈이 어떤 구매의 환불인지 고르세요. 기록은 그 카테고리로 들어가고 그 달에 집계돼요.",
+    "noMatches": "{{currency}} 구매가 없어요.",
+    "unlink": "구매와 연결 해제",
+    "rowRefunded": "{{amount}} 환불됨",
+    "rowFully": "환불됨",
+    "failed": "환불을 저장하지 못했어요. 앱을 다시 불러온 뒤 다시 시도하세요."
+  },
+  "dependents": {
+    "title": "자녀와 반려동물",
+    "add": "자녀 또는 반려동물 추가",
+    "hint": "지출의 환자로 선택할 수 있지만 결제하거나 앱을 쓰지는 않습니다. 자녀는 의료비에, 반려동물은 반려동물 보험이 보장하는 지출에 표시됩니다.",
+    "namePlaceholder": "예: Mia, Rex",
+    "kind": "종류",
+    "kinds": {
+      "child": "자녀",
+      "pet": "반려동물"
+    },
+    "childHint": "의료비의 환자로 표시됩니다.",
+    "petHint": "반려동물 보험이 보장하는 지출(동물병원)의 환자로 표시됩니다.",
+    "archive": "보관",
+    "patientHint": "아직 등록된 반려동물이 없습니다.",
+    "me": "나"
   }
 }

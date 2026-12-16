@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '../lib/store';
+import { getLocalUserId } from '../lib/identity';
 import { amountToText, textToCents } from '../lib/cents';
 import { accountLabel, formatAmount, formatOccurrenceDate, nowLocal, nowUtc } from '../lib/format';
 import { coveragesOf, planCovers } from '../lib/insurance';
@@ -19,8 +20,22 @@ export function InsuranceCard({ transaction }: { transaction: Transaction }) {
   const store = useStore();
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const [sheet, setSheet] = useState<{ id: string | null } | null>(null);
+  // `?claim=<id>` (from Settings → Insurance → Pending) opens that
+  // claim's panel straight away; closing it drops the parameter.
+  const [params, setParams] = useSearchParams();
   const coverages = coveragesOf(store.transactionCoverages, transaction.id);
+  const [sheet, setSheetState] = useState<{ id: string | null } | null>(() => {
+    const id = params.get('claim');
+    return id && coverages.some((c) => c.id === id) ? { id } : null;
+  });
+  const setSheet = (next: { id: string | null } | null) => {
+    setSheetState(next);
+    if (next === null && params.has('claim')) {
+      const p = new URLSearchParams(params);
+      p.delete('claim');
+      setParams(p, { replace: true });
+    }
+  };
   const plans = store.coverageSources.filter((p) => !p.deletedAt);
   const livePlans = plans.filter((p) => !p.archived);
   const people = store.profiles.filter((p) => !p.deletedAt);
@@ -31,6 +46,26 @@ export function InsuranceCard({ transaction }: { transaction: Transaction }) {
   const health =
     livePlans.some((p) => p.planType === 'health' && planCovers(p, category)) ||
     coverages.some((c) => plans.find((p) => p.id === c.sourceId)?.planType === 'health');
+  // INS-D26 — pets are patients on expenses a pet plan covers.
+  const pet =
+    livePlans.some((p) => p.planType === 'pet' && planCovers(p, category)) ||
+    coverages.some((c) => plans.find((p) => p.id === c.sourceId)?.planType === 'pet');
+  // Patient choices: people and children for health, pets for pet plans.
+  // An archived child or pet stays listed while it's this expense's patient.
+  const liveDependents = store.dependents.filter((d) => !d.deletedAt && (!d.archived || d.id === transaction.patientProfileId));
+  const patientChoices = [
+    // Without household profiles (never signed in), "Me" stands for this
+    // device's person, so a child can still be told apart from you.
+    ...(health
+      ? people.length > 0
+        ? people.map((p) => ({ id: p.id, label: p.displayName }))
+        : [{ id: getLocalUserId(), label: t('dependents.me') }]
+      : []),
+    ...(health ? liveDependents.filter((d) => d.kind === 'child').map((d) => ({ id: d.id, label: d.name })) : []),
+    ...(pet ? liveDependents.filter((d) => d.kind === 'pet').map((d) => ({ id: d.id, label: d.name })) : []),
+  ];
+  const pickedPatient = transaction.patientProfileId ?? (health ? transaction.paidByUserId : null);
+  const showPatient = patientChoices.length > 1 || (pet && patientChoices.length > 0);
   const deductible = coverages.reduce((s, c) => s + (c.status === 'denied' ? 0 : c.deductibleCents ?? 0), 0);
 
   // The three numbers (docs/86): what left the account, what the plans
@@ -45,23 +80,32 @@ export function InsuranceCard({ transaction }: { transaction: Transaction }) {
     <section className="record-card">
       <div className="record-card-title">{t('insurance.section')}</div>
 
-      {/* INS-D18 — who was treated, once there's a household. */}
-      {health && people.length > 1 && (
+      {/* INS-D18/INS-D26 — who was treated: a person, a child or a pet. */}
+      {showPatient && (
         <div className="record-row record-row-stacked">
           <span className="record-row-label">{t('insurance.patient')}</span>
           <div className="chip-row">
-            {people.map((p) => (
+            {patientChoices.map((p) => (
               <button
                 key={p.id}
                 type="button"
-                className={`chip ${(transaction.patientProfileId ?? transaction.paidByUserId) === p.id ? 'picked' : ''}`}
+                className={`chip ${pickedPatient === p.id ? 'picked' : ''}`}
                 onClick={() => store.updateTransaction(transaction.id, { patientProfileId: p.id })}
               >
-                {p.displayName}
+                {p.label}
               </button>
             ))}
           </div>
         </div>
+      )}
+      {/* A pet plan with no pet set up yet: point at where to add one. */}
+      {pet && !store.dependents.some((d) => d.kind === 'pet' && !d.deletedAt && !d.archived) && (
+        <p className="field-hint record-card-hint">
+          {t('dependents.patientHint')}{' '}
+          <button type="button" className="text-link" onClick={() => navigate('/settings/insurance?tab=plans')}>
+            {t('dependents.add')}
+          </button>
+        </p>
       )}
 
       {coverages.map((c) => (
@@ -78,7 +122,7 @@ export function InsuranceCard({ transaction }: { transaction: Transaction }) {
           <span className="record-row-label">+ {t('insurance.addCoverage')}</span>
         </button>
       ) : (
-        <button type="button" className="record-row record-row-action" onClick={() => navigate('/settings/insurance')}>
+        <button type="button" className="record-row record-row-action" onClick={() => navigate('/settings/insurance?tab=plans')}>
           <span className="record-row-label">{t('insurance.addPlanFirst')}</span>
         </button>
       )}
@@ -159,8 +203,17 @@ function CoverageForm({
       deletedAt: null,
       updatedAt: nowUtc(),
     });
-    // INS-D18 — the patient defaults to whoever paid, once coverage exists.
-    if (!transaction.patientProfileId) store.updateTransaction(transaction.id, { patientProfileId: transaction.paidByUserId });
+    // INS-D18 — the patient defaults to whoever paid, once coverage exists;
+    // INS-D26 — on a pet plan, to the only pet if there's just one.
+    if (!transaction.patientProfileId) {
+      const planType = store.coverageSources.find((p) => p.id === sourceId)?.planType;
+      const pets = store.dependents.filter((d) => d.kind === 'pet' && !d.archived && !d.deletedAt);
+      if (planType === 'pet') {
+        if (pets.length === 1) store.updateTransaction(transaction.id, { patientProfileId: pets[0].id });
+      } else {
+        store.updateTransaction(transaction.id, { patientProfileId: transaction.paidByUserId });
+      }
+    }
     onDone();
   }
 

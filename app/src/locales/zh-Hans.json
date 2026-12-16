@@ -925,6 +925,53 @@
     "deductibleLine": "免赔额 {{amount}}",
     "rowFullPrice": "总价 {{amount}} · 已投保",
     "rowBack": "已报销 {{amount}}",
-    "rowPending": "{{amount}} 理赔待到账"
+    "rowPending": "{{amount}} 理赔待到账",
+    "pendingTitle": "待处理的理赔",
+    "pendingTotal": "等待 {{amount}}",
+    "waitingToday": "今天申请",
+    "waitingDays_other": "已等待 {{count}} 天",
+    "pendingCount_other": "{{count}} 笔待处理",
+    "tabPending": "待处理",
+    "noPending": "没有等待中的理赔。在支出的“保险”卡片中添加的理赔会显示在这里，直到收到或被拒。"
+  },
+  "refunds": {
+    "title": "退款",
+    "refund": "退款",
+    "log": "记录退款",
+    "logAnother": "再记录一笔退款",
+    "refundOf": "退款对应的购买",
+    "notLinked": "未关联",
+    "openPurchase": "打开购买记录",
+    "amount": "退款金额",
+    "paidInto": "退回账户",
+    "date": "退款日期",
+    "save": "记录退款",
+    "hint": "作为单独的记录计入这笔购买的分类和月份：会减少该支出，不算作收入。",
+    "summary": "已退 {{amount}}，共 {{total}}",
+    "fullyRefunded": "已全额退款",
+    "note": "退款 · {{title}}",
+    "search": "搜索购买记录",
+    "linkHint": "选择这笔钱对应的购买。记录会用它的分类，并计入它的月份。",
+    "noMatches": "没有匹配的 {{currency}} 购买记录。",
+    "unlink": "取消与购买的关联",
+    "rowRefunded": "已退 {{amount}}",
+    "rowFully": "已退款",
+    "failed": "无法保存退款。请重新加载应用后再试。"
+  },
+  "dependents": {
+    "title": "孩子和宠物",
+    "add": "添加孩子或宠物",
+    "hint": "可以作为支出的就诊者，但不会付款或使用应用。孩子出现在医疗支出中，宠物出现在宠物保险承保的支出中。",
+    "namePlaceholder": "例如：Mia、Rex",
+    "kind": "类型",
+    "kinds": {
+      "child": "孩子",
+      "pet": "宠物"
+    },
+    "childHint": "作为医疗支出的就诊者显示。",
+    "petHint": "作为宠物保险承保支出（兽医）的就诊者显示。",
+    "archive": "归档",
+    "patientHint": "还没有添加宠物。",
+    "me": "我"
   }
 }

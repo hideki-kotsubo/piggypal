@@ -80,7 +80,11 @@ export function TransactionScreen() {
     : transaction.amountCents === 0
       ? t('record.newRecord')
       : transaction.amountCents > 0
-        ? t('record.income')
+        ? // docs/90 — money back linked to a purchase (or a claim) is a refund.
+          transaction.refundOfTransactionId ||
+          store.transactionCoverages.some((c) => !c.deletedAt && c.reimbursementTransactionId === transaction.id)
+          ? t('refunds.refund')
+          : t('record.income')
         : t('record.expense');
 
   return (

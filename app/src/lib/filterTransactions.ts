@@ -45,8 +45,14 @@ export function toggleType(types: RecordType[], type: RecordType): RecordType[] 
   return parseTypes(next.join(','));
 }
 
-export function recordTypeOf(t: Pick<Transaction, 'amountCents'>): 'expense' | 'income' {
-  return t.amountCents > 0 ? 'income' : 'expense';
+// docs/90 R-D3 — money back (a positive amount in an expense category: a
+// refund, an insurance reimbursement) is part of Expense, not Income.
+export function recordTypeOf(
+  t: Pick<Transaction, 'amountCents' | 'categoryId'>,
+  kindOf?: (categoryId: string) => 'expense' | 'income' | undefined,
+): 'expense' | 'income' {
+  if (t.amountCents <= 0) return 'expense';
+  return t.categoryId && kindOf?.(t.categoryId) === 'expense' ? 'expense' : 'income';
 }
 
 export function hasActiveFilters(f: TransactionFilters): boolean {
@@ -64,7 +70,12 @@ export function accountShares(splits: TransactionSplit[], accountId: string): Ma
   return shares;
 }
 
-export function filterTransactions(all: Transaction[], f: TransactionFilters, splits: TransactionSplit[] = []): Transaction[] {
+export function filterTransactions(
+  all: Transaction[],
+  f: TransactionFilters,
+  splits: TransactionSplit[] = [],
+  kindOf?: (categoryId: string) => 'expense' | 'income' | undefined,
+): Transaction[] {
   const q = f.q.trim().toLowerCase();
   const shares = f.accountId ? accountShares(splits, f.accountId) : null;
   return all.filter((t) => {
@@ -72,7 +83,7 @@ export function filterTransactions(all: Transaction[], f: TransactionFilters, sp
       const haystack = `${t.note ?? ''} ${t.merchant ?? ''}`.toLowerCase();
       if (!haystack.includes(q)) return false;
     }
-    if (f.types.length > 0 && !f.types.includes(recordTypeOf(t))) return false;
+    if (f.types.length > 0 && !f.types.includes(recordTypeOf(t, kindOf))) return false;
     if (f.categoryId && t.categoryId !== f.categoryId) return false;
     if (f.accountId && t.accountId !== f.accountId && !shares?.has(t.id)) return false;
     if (f.merchant && t.merchant !== f.merchant) return false;

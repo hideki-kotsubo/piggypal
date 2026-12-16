@@ -12,8 +12,15 @@ languages; then generalised to any insurance (INS-D22–D24, second
 migration). Checked: upload handler 15/15 + private copies 3/3, second
 migration 11/11 (all rolled back on dev), 411 unit tests, browser 29/29
 (phone + desktop, not signed in). Not yet: a signed-in device, a phone,
-phase 2 (summary, pending claims list, premiums). Known gap: the list's
-Type filter counts a reimbursement as Income by its sign.
+phase 2 (summary, premiums). The list's Type filter now counts a
+reimbursement as Expense (docs/90 R-D3). **Pending claims list built
+2026-12-15 on `feat/refunds`** (INS-D7, ahead of the rest of phase 2):
+Settings → Insurance split into Pending and Plans tabs (`?tab=`,
+opens on Pending while something waits), oldest claim
+first (by claimed-on date, else the expense's date), plan and days
+waiting, total per currency; the Settings row shows "N pending".
+`pendingClaims()`/`daysWaiting()` in `lib/insurance.ts`. Browser 25/25,
+including a long title keeping the amount whole.
 
 ## The ask
 
@@ -240,6 +247,24 @@ plans were generalised before anything shipped. Migration
   Home, the transaction list and the account page.
 - **INS-D24. Deductible.** `transaction_coverages.deductible_cents`,
   optional, information only; shown in the card's numbers line.
+- **INS-D26. Children and pets (2026-12-15, user's request).** A new
+  shared `dependents` table (name, kind `child` | `pet`, archived; migration
+  `2026-12-15-dependents.sql`, its own PowerSync stream, in P2P and
+  account deletion). They are patients only: never Paid by, Logged by,
+  sign-in, "Only me" or owners, so they aren't household members.
+  `transactions.patient_profile_id` holds a profile id or a dependent id
+  (no foreign key, like `paid_by_user_id`), so no column change. Patient
+  choices: people and children on expenses a health plan covers, pets on
+  expenses a pet plan covers; with no household profiles (never signed
+  in) "Me" stands for this device's person. On a pet plan's first
+  coverage the patient defaults to the only pet, if there's one.
+  Managed on Settings → Insurance → Plans ("Children and pets"), not
+  Household, so it works without signing in. Archived ones stay on the
+  expenses they're already on. Later: turning a grown child into a
+  household member, keeping their id.
+- **INS-D27. A pending claim opens its panel.** Pending rows link to
+  `/transactions/:id?claim=<coverage id>`; the Insurance card opens that
+  claim's panel, and closing it drops the parameter.
 - Later, only if needed: one claim spanning several expenses (repair +
   rental + towing; today one coverage per expense), and payouts with no
   expense behind them (write-off, theft, settlement; today a normal

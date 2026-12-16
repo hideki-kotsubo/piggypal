@@ -3225,6 +3225,11 @@ button.record-row .record-row-value::after {
   margin: 0;
   padding: 0.2rem 0 0.7rem;
 }
+.record-card-hint .section-link {
+  color: var(--accent);
+  text-decoration: none;
+  font-weight: 600;
+}
 .sheet-sublabel {
   margin-top: 1rem;
 }
@@ -3313,3 +3318,57 @@ button.record-row .record-row-value::after {
   color: var(--ink-muted);
   white-space: nowrap;
 }
+
+/* docs/90 — refunds */
+.refund-log-link {
+  align-self: center;
+}
+.refund-picker-list {
+  display: flex;
+  flex-direction: column;
+}
+.refund-picker-list .record-row.picked .record-row-label {
+  font-weight: 600;
+}
+.refund-picker-date {
+  color: var(--ink-muted);
+  font-size: 0.8rem;
+}
+a.record-row {
+  color: inherit;
+  text-decoration: none;
+}
+.field-error {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--warn);
+}
+/* docs/86 INS-D7 — pending claims list. */
+.pending-claim-row .record-row-label {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.pending-claim-row .record-row-value {
+  flex: 0 0 auto;
+}
+.pending-claim-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.insurance-tabs {
+  margin: 0 0 0.9rem;
+}
+.pending-claim-title {
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pending-claim-meta {
+  font-size: 0.76rem;
+  color: var(--ink-faint);
+}
+

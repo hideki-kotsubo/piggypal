@@ -565,6 +565,7 @@ const ACCOUNT_TABLES = [
   'category_keywords',
   'scheduled_payments',
   'coverage_sources', // docs/86 — after the rows that point at it
+  'dependents', // docs/86 INS-D26
   'accounts',
   'categories',
   'devices',

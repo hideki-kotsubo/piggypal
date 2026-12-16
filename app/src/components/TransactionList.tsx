@@ -94,10 +94,11 @@ export function TransactionList() {
     () => store.transactions.filter((tx) => !tx.deletedAt).sort((a, b) => (a.occurredAt < b.occurredAt ? 1 : -1)),
     [store.transactions],
   );
-  const filtered = useMemo(
-    () => filterTransactions(all, filters, store.transactionSplits),
-    [all, filters, store.transactionSplits],
-  );
+  const filtered = useMemo(() => {
+    // docs/90 R-D3 — the Type filter needs each category's kind.
+    const kinds = new Map(store.categories.map((c) => [c.id, c.kind]));
+    return filterTransactions(all, filters, store.transactionSplits, (id) => kinds.get(id));
+  }, [all, filters, store.transactionSplits, store.categories]);
   // docs/50 — filtered by account, a split purchase counts (and shows)
   // only that account's share, same as the account's balance and page.
   const accountFilter = filters.accountId;

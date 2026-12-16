@@ -3,10 +3,11 @@
 // An expense (a negative amount) is spending on its own date, in its own
 // category, whatever that category's kind (as before). A positive amount
 // in an *expense* category is money back: it reduces that category and is
-// never income. A refund linked to an expense (a received insurance claim)
-// counts on that expense's date, so a December visit reimbursed in January
-// lowers December. Any other money back (a store return) counts on its own
-// date. Balance adjustments are never spending.
+// never income. A refund linked to an expense (a received insurance claim,
+// or a store refund linked to its purchase, docs/90 R-D2) counts on that
+// expense's date, so a December purchase refunded in January lowers
+// December. Unlinked money back counts on its own date. Balance
+// adjustments are never spending.
 
 import { isAdjustment } from './balanceAdjustment';
 import type { Transaction, TransactionCoverage } from './types';
@@ -22,7 +23,7 @@ export interface SpendingRow {
 
 type Tx = Pick<
   Transaction,
-  'id' | 'categoryId' | 'amountCents' | 'currency' | 'occurredAt' | 'deletedAt' | 'privateToProfileId'
+  'id' | 'categoryId' | 'amountCents' | 'currency' | 'occurredAt' | 'deletedAt' | 'privateToProfileId' | 'refundOfTransactionId'
 >;
 
 export function spendingRows(
@@ -37,6 +38,10 @@ export function spendingRows(
     if (c.deletedAt || !c.reimbursementTransactionId) continue;
     const expense = liveById.get(c.transactionId);
     if (expense) refundDate.set(c.reimbursementTransactionId, expense.occurredAt.slice(0, 10));
+  }
+  for (const t of liveById.values()) {
+    const purchase = t.refundOfTransactionId ? liveById.get(t.refundOfTransactionId) : undefined;
+    if (purchase && !refundDate.has(t.id)) refundDate.set(t.id, purchase.occurredAt.slice(0, 10));
   }
   const rows: SpendingRow[] = [];
   for (const t of liveById.values()) {

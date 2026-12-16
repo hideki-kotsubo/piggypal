@@ -990,6 +990,57 @@
     "deductibleLine": "Franchise {{amount}}",
     "rowFullPrice": "sur {{amount}} · assuré",
     "rowBack": "{{amount}} remboursé",
-    "rowPending": "{{amount}} réclamé, en attente"
+    "rowPending": "{{amount}} réclamé, en attente",
+    "pendingTitle": "Réclamations en attente",
+    "pendingTotal": "En attente de {{amount}}",
+    "waitingToday": "réclamé aujourd’hui",
+    "waitingDays_one": "{{count}} jour d’attente",
+    "waitingDays_many": "{{count}} jours d’attente",
+    "waitingDays_other": "{{count}} jours d’attente",
+    "pendingCount_one": "{{count}} en attente",
+    "pendingCount_many": "{{count}} en attente",
+    "pendingCount_other": "{{count}} en attente",
+    "tabPending": "En attente",
+    "noPending": "Aucune réclamation en attente. Les réclamations ajoutées dans la carte Assurance d’une dépense apparaissent ici jusqu’à leur paiement ou leur refus."
+  },
+  "refunds": {
+    "title": "Remboursements",
+    "refund": "Remboursement",
+    "log": "Noter un remboursement",
+    "logAnother": "Noter un autre remboursement",
+    "refundOf": "Remboursement de",
+    "notLinked": "Non lié",
+    "openPurchase": "Ouvrir l’achat",
+    "amount": "Montant remboursé",
+    "paidInto": "Remboursé sur",
+    "date": "Remboursé le",
+    "save": "Noter le remboursement",
+    "hint": "Enregistré comme une entrée distincte dans la catégorie et le mois de cet achat : il réduit cette dépense et ne compte pas comme un revenu.",
+    "summary": "{{amount}} remboursé sur {{total}}",
+    "fullyRefunded": "Entièrement remboursé",
+    "note": "Remboursement · {{title}}",
+    "search": "Chercher un achat",
+    "linkHint": "Choisissez l’achat pour lequel cet argent est revenu. L’entrée prend sa catégorie et compte dans son mois.",
+    "noMatches": "Aucun achat en {{currency}} ne correspond.",
+    "unlink": "Délier de l’achat",
+    "rowRefunded": "{{amount}} remboursé",
+    "rowFully": "remboursé",
+    "failed": "Impossible d’enregistrer le remboursement. Rechargez l’app et réessayez."
+  },
+  "dependents": {
+    "title": "Enfants et animaux",
+    "add": "Ajouter un enfant ou un animal",
+    "hint": "Ils peuvent être le patient d’une dépense, mais ne paient jamais et n’utilisent pas l’appli. Un enfant apparaît sur les dépenses de santé, un animal sur celles couvertes par une assurance pour animaux.",
+    "namePlaceholder": "ex. : Mia, Rex",
+    "kind": "Type",
+    "kinds": {
+      "child": "Enfant",
+      "pet": "Animal"
+    },
+    "childHint": "Apparaît comme patient sur les dépenses de santé.",
+    "petHint": "Apparaît comme patient sur les dépenses couvertes par une assurance pour animaux (vétérinaire).",
+    "archive": "Archiver",
+    "patientHint": "Aucun animal pour l’instant.",
+    "me": "Moi"
   }
 }

@@ -12,6 +12,7 @@ import { accountLabel, formatAmount, formatDateTime, nowUtc, transactionTitle } 
 import { useWidthClass } from '../lib/layout';
 import { BottomSheet } from './BottomSheet';
 import { LocationSheet } from './LocationSheet';
+import { RefundsCard } from './RefundsCard';
 import { InsuranceCard } from './InsuranceCard';
 import { plansCovering } from '../lib/insurance';
 import { locationSuggestions } from '../lib/locationSuggestions';
@@ -94,6 +95,17 @@ export function TransactionEditForm({ transaction, onDone }: { transaction: Tran
   const showInsurance = transaction.amountCents <= 0 && (plansCovering(store.coverageSources, category).length > 0 || hasCoverage);
   const refundClaim = store.transactionCoverages.find((c) => c.reimbursementTransactionId === transaction.id && !c.deletedAt);
   const refundOf = refundClaim ? store.transactions.find((x) => x.id === refundClaim.transactionId && !x.deletedAt) : undefined;
+  // docs/90 R-D8 — money back linked to a purchase (a refund, or an
+  // insurance reimbursement) takes category, currency, location, payer and
+  // "Only me" from it; only amount, account, date and note stay editable.
+  const linkedPurchase =
+    transaction.amountCents > 0
+      ? (refundOf ??
+        (transaction.refundOfTransactionId
+          ? store.transactions.find((x) => x.id === transaction.refundOfTransactionId && !x.deletedAt)
+          : undefined))
+      : undefined;
+  const locked = linkedPurchase !== undefined;
   // docs/15 Location chips: the six most used (lib/locationSuggestions).
   // Narrowing only happens while the user is typing in the field. A
   // location that's already set (stored, or just picked) shows as its
@@ -352,7 +364,7 @@ export function TransactionEditForm({ transaction, onDone }: { transaction: Tran
             {formatAmount(Math.abs(amountCentsLocal), transaction.currency)}
           </button>
         )}
-        <RecordKindSwitch value={direction} onPick={pickKind} transferDisabled={!canTransfer} />
+        {!locked && <RecordKindSwitch value={direction} onPick={pickKind} transferDisabled={!canTransfer} />}
       </div>
 
       {/* ER-D1/ER-D5 — Payment: account, currency, split. */}
@@ -364,10 +376,17 @@ export function TransactionEditForm({ transaction, onDone }: { transaction: Tran
             <span className="record-row-value">{account ? accountLabel(account) : '—'}</span>
           </button>
         )}
-        <button type="button" className="record-row" onClick={() => setSheet('currency')}>
-          <span className="record-row-label">{t('record.currency')}</span>
-          <span className="record-row-value">{transaction.currency}</span>
-        </button>
+        {locked ? (
+          <div className="record-row">
+            <span className="record-row-label">{t('record.currency')}</span>
+            <span className="record-row-value">{transaction.currency}</span>
+          </div>
+        ) : (
+          <button type="button" className="record-row" onClick={() => setSheet('currency')}>
+            <span className="record-row-label">{t('record.currency')}</span>
+            <span className="record-row-value">{transaction.currency}</span>
+          </button>
+        )}
 
         {isSplit && legs.length === 0 ? (
           // Should never happen — startSplit is atomic and always seeds 2
@@ -450,7 +469,7 @@ export function TransactionEditForm({ transaction, onDone }: { transaction: Tran
               <span className="record-row-label">{t('transaction.cancelSplit')}</span>
             </button>
           </>
-        ) : (
+        ) : locked ? null : (
           <button type="button" className="record-row record-row-action" onClick={beginSplit}>
             <span className="record-row-label">{t('transaction.split')}</span>
           </button>
@@ -460,12 +479,21 @@ export function TransactionEditForm({ transaction, onDone }: { transaction: Tran
       {/* ER-D1/ER-D7/ER-D8 — Details. */}
       <section className="record-card">
         <div className="record-card-title">{t('record.details')}</div>
-        <button type="button" className="record-row" onClick={() => setSheet('category')}>
-          <span className="record-row-label">{t('record.category')}</span>
-          <span className={`record-row-value${category ? '' : ' muted'}`}>
-            {category ? categoryLabel(category) : t('category.uncategorized')}
-          </span>
-        </button>
+        {locked ? (
+          <div className="record-row">
+            <span className="record-row-label">{t('record.category')}</span>
+            <span className={`record-row-value${category ? '' : ' muted'}`}>
+              {category ? categoryLabel(category) : t('category.uncategorized')}
+            </span>
+          </div>
+        ) : (
+          <button type="button" className="record-row" onClick={() => setSheet('category')}>
+            <span className="record-row-label">{t('record.category')}</span>
+            <span className={`record-row-value${category ? '' : ' muted'}`}>
+              {category ? categoryLabel(category) : t('category.uncategorized')}
+            </span>
+          </button>
+        )}
         <button type="button" className="record-row" onClick={() => setSheet('when')}>
           <span className="record-row-label">{t('record.when')}</span>
           <span className="record-row-value">{formatDateTime(transaction.occurredAt)}</span>
@@ -483,10 +511,12 @@ export function TransactionEditForm({ transaction, onDone }: { transaction: Tran
             }}
           />
         </label>
-        <button type="button" className="record-row" onClick={() => setSheet('location')}>
-          <span className="record-row-label">{t('transaction.location')}</span>
-          <span className={`record-row-value${merchantStr ? '' : ' muted'}`}>{merchantStr || t('transaction.optional')}</span>
-        </button>
+        {!locked && (
+          <button type="button" className="record-row" onClick={() => setSheet('location')}>
+            <span className="record-row-label">{t('transaction.location')}</span>
+            <span className={`record-row-value${merchantStr ? '' : ' muted'}`}>{merchantStr || t('transaction.optional')}</span>
+          </button>
+        )}
       </section>
 
       {/* docs/86 INS-D8 — Insurance, on health expenses (or any expense
@@ -501,8 +531,11 @@ export function TransactionEditForm({ transaction, onDone }: { transaction: Tran
         </p>
       )}
 
+      {/* docs/90 — a purchase's refunds, or what a refund is for. */}
+      <RefundsCard transaction={transaction} />
+
       {/* ER-D6 — People, only when it has something to show. */}
-      {(showHousehold || showOnlyMe) && (
+      {!locked && (showHousehold || showOnlyMe) && (
         <section className="record-card">
           <div className="record-card-title">{t('record.people')}</div>
           {showHousehold && (
