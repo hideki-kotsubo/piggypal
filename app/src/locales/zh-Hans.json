@@ -925,7 +925,12 @@
     "deductibleLine": "免赔额 {{amount}}",
     "rowFullPrice": "总价 {{amount}} · 已投保",
     "rowBack": "已报销 {{amount}}",
-    "rowPending": "{{amount}} 理赔待到账"
+    "rowPending": "{{amount}} 理赔待到账",
+    "pendingTitle": "待处理的理赔",
+    "pendingTotal": "等待 {{amount}}",
+    "waitingToday": "今天申请",
+    "waitingDays_other": "已等待 {{count}} 天",
+    "pendingCount_other": "{{count}} 笔待处理"
   },
   "refunds": {
     "title": "退款",

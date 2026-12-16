@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '../lib/store';
-import { nowUtc } from '../lib/format';
+import { formatAmount, nowUtc, transactionTitle } from '../lib/format';
+import { todayLocal } from '../lib/schedules';
 import { ADJUSTMENT_CATEGORY_ID } from '../lib/balanceAdjustment';
-import { PLAN_TYPES, defaultCategoryIds } from '../lib/insurance';
+import { PLAN_TYPES, daysWaiting, defaultCategoryIds, pendingClaims } from '../lib/insurance';
 import { categoryLabel } from '../lib/starterLabels';
 import type { CoverageSource, PlanType } from '../lib/types';
 import { BottomSheet } from './BottomSheet';
@@ -24,6 +25,11 @@ export function InsurancePlansScreen() {
   const people = store.profiles.filter((p) => !p.deletedAt);
   const personName = (id: string | null) => people.find((p) => p.id === id)?.displayName ?? null;
   const editing = sheet?.id ? plans.find((p) => p.id === sheet.id) ?? null : null;
+  // docs/86 INS-D7 — claims still waiting, oldest first; totals per currency.
+  const pending = pendingClaims(store.transactionCoverages, store.transactions);
+  const today = todayLocal();
+  const pendingTotals = new Map<string, number>();
+  for (const p of pending) pendingTotals.set(p.expense.currency, (pendingTotals.get(p.expense.currency) ?? 0) + p.coverage.amountCents);
 
   return (
     <main className="home">
@@ -35,6 +41,32 @@ export function InsurancePlansScreen() {
 
       <div className="transaction-screen-content">
         <div className="record-form">
+          {pending.length > 0 && (
+            <section className="record-card">
+              <div className="record-card-title">{t('insurance.pendingTitle')}</div>
+              {pending.map(({ coverage, expense, since }) => {
+                const days = daysWaiting(since, today);
+                return (
+                  <Link key={coverage.id} to={`/transactions/${expense.id}`} className="record-row pending-claim-row">
+                    <span className="record-row-label">
+                      <span className="pending-claim-title">{transactionTitle(expense, store.categories.find((c) => c.id === expense.categoryId))}</span>
+                      <span className="pending-claim-meta">
+                        {[plans.find((p) => p.id === coverage.sourceId)?.name, days === 0 ? t('insurance.waitingToday') : t('insurance.waitingDays', { count: days })]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
+                    </span>
+                    <span className="record-row-value">{formatAmount(coverage.amountCents, expense.currency)} ›</span>
+                  </Link>
+                );
+              })}
+              <p className="field-hint record-card-hint">
+                {t('insurance.pendingTotal', {
+                  amount: [...pendingTotals].map(([cur, cents]) => formatAmount(cents, cur)).join(' + '),
+                })}
+              </p>
+            </section>
+          )}
           <section className="record-card">
             <div className="record-card-title">{t('insurance.plans')}</div>
             {active.length === 0 && <p className="field-hint record-card-hint">{t('insurance.noPlans')}</p>}

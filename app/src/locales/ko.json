@@ -925,7 +925,12 @@
     "deductibleLine": "자기부담금 {{amount}}",
     "rowFullPrice": "총액 {{amount}} · 보험 적용",
     "rowBack": "{{amount}} 환급됨",
-    "rowPending": "{{amount}} 청구 대기"
+    "rowPending": "{{amount}} 청구 대기",
+    "pendingTitle": "대기 중인 청구",
+    "pendingTotal": "{{amount}} 대기 중",
+    "waitingToday": "오늘 청구",
+    "waitingDays_other": "{{count}}일째 대기",
+    "pendingCount_other": "{{count}}건 대기"
   },
   "refunds": {
     "title": "환불",

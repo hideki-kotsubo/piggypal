@@ -989,7 +989,16 @@
     "deductibleLine": "Deducible {{amount}}",
     "rowFullPrice": "de {{amount}} · con seguro",
     "rowBack": "{{amount}} reembolsado",
-    "rowPending": "{{amount}} de reembolso pendiente"
+    "rowPending": "{{amount}} de reembolso pendiente",
+    "pendingTitle": "Reclamos pendientes",
+    "pendingTotal": "Esperando {{amount}}",
+    "waitingToday": "reclamado hoy",
+    "waitingDays_one": "{{count}} día de espera",
+    "waitingDays_many": "{{count}} días de espera",
+    "waitingDays_other": "{{count}} días de espera",
+    "pendingCount_one": "{{count}} pendiente",
+    "pendingCount_many": "{{count}} pendientes",
+    "pendingCount_other": "{{count}} pendientes"
   },
   "refunds": {
     "title": "Reembolsos",

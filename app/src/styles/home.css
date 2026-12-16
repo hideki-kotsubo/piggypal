@@ -3343,3 +3343,20 @@ a.record-row {
   font-size: 0.85rem;
   color: var(--warn);
 }
+/* docs/86 INS-D7 — pending claims list. */
+.pending-claim-row .record-row-label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.pending-claim-title {
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pending-claim-meta {
+  font-size: 0.76rem;
+  color: var(--ink-faint);
+}
+

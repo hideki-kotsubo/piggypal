@@ -989,7 +989,16 @@
     "deductibleLine": "Franquia {{amount}}",
     "rowFullPrice": "de {{amount}} · com seguro",
     "rowBack": "{{amount}} reembolsado",
-    "rowPending": "{{amount}} de reembolso a receber"
+    "rowPending": "{{amount}} de reembolso a receber",
+    "pendingTitle": "Reembolsos pendentes",
+    "pendingTotal": "Aguardando {{amount}}",
+    "waitingToday": "pedido hoje",
+    "waitingDays_one": "{{count}} dia esperando",
+    "waitingDays_many": "{{count}} dias esperando",
+    "waitingDays_other": "{{count}} dias esperando",
+    "pendingCount_one": "{{count}} pendente",
+    "pendingCount_many": "{{count}} pendentes",
+    "pendingCount_other": "{{count}} pendentes"
   },
   "refunds": {
     "title": "Reembolsos",

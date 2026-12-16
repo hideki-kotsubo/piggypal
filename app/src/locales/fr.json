@@ -990,7 +990,16 @@
     "deductibleLine": "Franchise {{amount}}",
     "rowFullPrice": "sur {{amount}} · assuré",
     "rowBack": "{{amount}} remboursé",
-    "rowPending": "{{amount}} réclamé, en attente"
+    "rowPending": "{{amount}} réclamé, en attente",
+    "pendingTitle": "Réclamations en attente",
+    "pendingTotal": "En attente de {{amount}}",
+    "waitingToday": "réclamé aujourd’hui",
+    "waitingDays_one": "{{count}} jour d’attente",
+    "waitingDays_many": "{{count}} jours d’attente",
+    "waitingDays_other": "{{count}} jours d’attente",
+    "pendingCount_one": "{{count}} en attente",
+    "pendingCount_many": "{{count}} en attente",
+    "pendingCount_other": "{{count}} en attente"
   },
   "refunds": {
     "title": "Remboursements",

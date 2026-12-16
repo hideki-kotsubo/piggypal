@@ -960,7 +960,14 @@
     "deductibleLine": "Deductible {{amount}}",
     "rowFullPrice": "of {{amount}} · insured",
     "rowBack": "{{amount}} back",
-    "rowPending": "{{amount}} claim pending"
+    "rowPending": "{{amount}} claim pending",
+    "pendingTitle": "Pending claims",
+    "pendingTotal": "Waiting for {{amount}}",
+    "waitingToday": "claimed today",
+    "waitingDays_one": "{{count}} day waiting",
+    "waitingDays_other": "{{count}} days waiting",
+    "pendingCount_one": "{{count}} pending",
+    "pendingCount_other": "{{count}} pending"
   },
   "refunds": {
     "title": "Refunds",

@@ -925,7 +925,12 @@
     "deductibleLine": "免責 {{amount}}",
     "rowFullPrice": "総額 {{amount}} · 保険適用",
     "rowBack": "{{amount}} 払い戻し済み",
-    "rowPending": "{{amount}} 請求中"
+    "rowPending": "{{amount}} 請求中",
+    "pendingTitle": "未払いの請求",
+    "pendingTotal": "{{amount}}を待っています",
+    "waitingToday": "今日請求",
+    "waitingDays_other": "{{count}}日待ち",
+    "pendingCount_other": "{{count}}件待ち"
   },
   "refunds": {
     "title": "返金",

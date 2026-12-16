@@ -925,7 +925,12 @@
     "deductibleLine": "自負額 {{amount}}",
     "rowFullPrice": "總價 {{amount}} · 已投保",
     "rowBack": "已理賠 {{amount}}",
-    "rowPending": "{{amount}} 理賠待入帳"
+    "rowPending": "{{amount}} 理賠待入帳",
+    "pendingTitle": "待處理的理賠",
+    "pendingTotal": "等待 {{amount}}",
+    "waitingToday": "今天申請",
+    "waitingDays_other": "已等待 {{count}} 天",
+    "pendingCount_other": "{{count}} 筆待處理"
   },
   "refunds": {
     "title": "退款",

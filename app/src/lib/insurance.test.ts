@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { coverageSummary, defaultCategoryIds, parseCategoryIds, parsePlanType, planCovers, plansCovering } from './insurance';
-import type { Category, CoverageSource } from './types';
+import { coverageSummary, daysWaiting, defaultCategoryIds, pendingClaims, parseCategoryIds, parsePlanType, planCovers, plansCovering } from './insurance';
+import type { Category, CoverageSource, Transaction, TransactionCoverage } from './types';
 
 const cat = (id: string, parentId: string | null = null, extra: Partial<Category> = {}): Category => ({
   id,
@@ -82,5 +82,41 @@ describe('coverageSummary (list row line)', () => {
     const s = coverageSummary([cov('claim', 8000, 'claimed'), cov('claim', 500, 'received'), cov('claim', 300, 'denied')], { id: 't1', amountCents: -10000 });
     expect(s).toMatchObject({ pendingCents: 8000, receivedCents: 500, fullPriceCents: 10000 });
     expect(coverageSummary([], { id: 't1', amountCents: -100 })).toBeNull();
+  });
+});
+
+describe('pendingClaims (docs/86 INS-D7)', () => {
+  const tx = (id: string, extra: Partial<Transaction> = {}) =>
+    ({ id, accountId: 'a', categoryId: 'cat-health-medical', amountCents: -10000, currency: 'CAD', occurredAt: '2026-12-01T10:00:00Z', note: null, merchant: null, deletedAt: null, ...extra }) as Transaction;
+  const cov = (id: string, transactionId: string, extra: Partial<TransactionCoverage> = {}): TransactionCoverage => ({
+    id, transactionId, sourceId: 'p1', kind: 'claim', amountCents: 8000, status: 'claimed', claimedOn: null, deductibleCents: null,
+    reimbursementTransactionId: null, note: null, deletedAt: null, updatedAt: '2026-12-01T00:00:00Z', ...extra,
+  });
+
+  it('lists only open claims on live expenses, oldest first', () => {
+    const txs = [tx('e1'), tx('e2', { occurredAt: '2026-11-20T10:00:00Z' }), tx('e3', { deletedAt: '2026-12-02T00:00:00Z' })];
+    const out = pendingClaims(
+      [
+        cov('c1', 'e1', { claimedOn: '2026-12-05' }),
+        cov('c2', 'e2'),
+        cov('c3', 'e1', { status: 'received' }),
+        cov('c4', 'e1', { status: 'denied' }),
+        cov('c5', 'e1', { kind: 'counter', status: null }),
+        cov('c6', 'e3'),
+        cov('c7', 'e1', { deletedAt: '2026-12-03T00:00:00Z' }),
+      ],
+      txs,
+    );
+    expect(out.map((p) => [p.coverage.id, p.since])).toEqual([
+      ['c2', '2026-11-20'],
+      ['c1', '2026-12-05'],
+    ]);
+  });
+
+  it('counts whole days waiting, never negative', () => {
+    expect(daysWaiting('2026-12-01', '2026-12-15')).toBe(14);
+    expect(daysWaiting('2026-12-15', '2026-12-15')).toBe(0);
+    expect(daysWaiting('2026-12-16', '2026-12-15')).toBe(0);
+    expect(daysWaiting('2026-02-28', '2026-03-01')).toBe(1);
   });
 });
