@@ -78,7 +78,7 @@ export function InsuranceCard({ transaction }: { transaction: Transaction }) {
           <span className="record-row-label">+ {t('insurance.addCoverage')}</span>
         </button>
       ) : (
-        <button type="button" className="record-row record-row-action" onClick={() => navigate('/settings/insurance')}>
+        <button type="button" className="record-row record-row-action" onClick={() => navigate('/settings/insurance?tab=plans')}>
           <span className="record-row-label">{t('insurance.addPlanFirst')}</span>
         </button>
       )}

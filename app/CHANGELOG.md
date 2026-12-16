@@ -25,8 +25,8 @@ How to write an entry (docs/59):
 - **Money back shows under Expense.** In the transaction list's Type
   filter, refunds and insurance reimbursements are now part of Expense,
   not Income.
-- **Pending claims.** Settings → Insurance now lists every claim still
-  waiting for the insurer, oldest first, with how many days it has been
+- **Pending claims.** Settings → Insurance now has a Pending tab listing
+  every claim still waiting for the insurer, oldest first, with how many days it has been
   waiting and the total. The Settings row shows how many are pending.
 
 ## 0.24.0 — 2026-12-15

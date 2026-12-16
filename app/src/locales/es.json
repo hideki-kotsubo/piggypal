@@ -998,7 +998,9 @@
     "waitingDays_other": "{{count}} días de espera",
     "pendingCount_one": "{{count}} pendiente",
     "pendingCount_many": "{{count}} pendientes",
-    "pendingCount_other": "{{count}} pendientes"
+    "pendingCount_other": "{{count}} pendientes",
+    "tabPending": "Pendientes",
+    "noPending": "No hay reclamos en espera. Los reclamos que agregas en la tarjeta Seguro de un gasto aparecen aquí hasta que se reciben o se rechazan."
   },
   "refunds": {
     "title": "Reembolsos",

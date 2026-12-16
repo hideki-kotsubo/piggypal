@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '../lib/store';
 import { formatAmount, nowUtc, transactionTitle } from '../lib/format';
@@ -30,6 +30,10 @@ export function InsurancePlansScreen() {
   const today = todayLocal();
   const pendingTotals = new Map<string, number>();
   for (const p of pending) pendingTotals.set(p.expense.currency, (pendingTotals.get(p.expense.currency) ?? 0) + p.coverage.amountCents);
+  // Two tabs, kept in the URL so Back returns to the same one. Without a
+  // choice: Pending while something waits, else Plans.
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') === 'plans' || params.get('tab') === 'pending' ? params.get('tab') : pending.length > 0 ? 'pending' : 'plans';
 
   return (
     <main className="home">
@@ -41,7 +45,26 @@ export function InsurancePlansScreen() {
 
       <div className="transaction-screen-content">
         <div className="record-form">
-          {pending.length > 0 && (
+          <div className="segmented insurance-tabs" role="tablist">
+            {(['pending', 'plans'] as const).map((k) => (
+              <button
+                key={k}
+                type="button"
+                role="tab"
+                aria-selected={tab === k}
+                className={tab === k ? 'on' : ''}
+                onClick={() => setParams({ tab: k }, { replace: true })}
+              >
+                {k === 'pending'
+                  ? pending.length > 0
+                    ? `${t('insurance.tabPending')} (${pending.length})`
+                    : t('insurance.tabPending')
+                  : t('insurance.plans')}
+              </button>
+            ))}
+          </div>
+          {tab === 'pending' && pending.length === 0 && <p className="field-hint">{t('insurance.noPending')}</p>}
+          {tab === 'pending' && pending.length > 0 && (
             <section className="record-card">
               <div className="record-card-title">{t('insurance.pendingTitle')}</div>
               {pending.map(({ coverage, expense, since }) => {
@@ -67,6 +90,8 @@ export function InsurancePlansScreen() {
               </p>
             </section>
           )}
+          {tab === 'plans' && (
+          <>
           <section className="record-card">
             <div className="record-card-title">{t('insurance.plans')}</div>
             {active.length === 0 && <p className="field-hint record-card-hint">{t('insurance.noPlans')}</p>}
@@ -98,6 +123,8 @@ export function InsurancePlansScreen() {
           )}
 
           <p className="field-hint">{t('insurance.plansHint')}</p>
+          </>
+          )}
         </div>
       </div>
 

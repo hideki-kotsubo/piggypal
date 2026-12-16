@@ -15,10 +15,12 @@ migration 11/11 (all rolled back on dev), 411 unit tests, browser 29/29
 phase 2 (summary, premiums). The list's Type filter now counts a
 reimbursement as Expense (docs/90 R-D3). **Pending claims list built
 2026-12-15 on `feat/refunds`** (INS-D7, ahead of the rest of phase 2):
-a Pending claims card at the top of Settings → Insurance, oldest claim
+Settings → Insurance split into Pending and Plans tabs (`?tab=`,
+opens on Pending while something waits), oldest claim
 first (by claimed-on date, else the expense's date), plan and days
 waiting, total per currency; the Settings row shows "N pending".
-`pendingClaims()`/`daysWaiting()` in `lib/insurance.ts`. Browser 18/18.
+`pendingClaims()`/`daysWaiting()` in `lib/insurance.ts`. Browser 25/25,
+including a long title keeping the amount whole.
 
 ## The ask
 

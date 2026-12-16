@@ -930,7 +930,9 @@
     "pendingTotal": "{{amount}} 대기 중",
     "waitingToday": "오늘 청구",
     "waitingDays_other": "{{count}}일째 대기",
-    "pendingCount_other": "{{count}}건 대기"
+    "pendingCount_other": "{{count}}건 대기",
+    "tabPending": "대기 중",
+    "noPending": "대기 중인 청구가 없습니다. 지출의 보험 카드에서 추가한 청구는 받거나 거절될 때까지 여기에 표시됩니다."
   },
   "refunds": {
     "title": "환불",

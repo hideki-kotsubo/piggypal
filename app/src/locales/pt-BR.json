@@ -998,7 +998,9 @@
     "waitingDays_other": "{{count}} dias esperando",
     "pendingCount_one": "{{count}} pendente",
     "pendingCount_many": "{{count}} pendentes",
-    "pendingCount_other": "{{count}} pendentes"
+    "pendingCount_other": "{{count}} pendentes",
+    "tabPending": "Pendentes",
+    "noPending": "Nenhum reembolso aguardando. Os pedidos que você registra no cartão Seguro de uma despesa aparecem aqui até serem recebidos ou negados."
   },
   "refunds": {
     "title": "Reembolsos",

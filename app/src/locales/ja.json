@@ -930,7 +930,9 @@
     "pendingTotal": "{{amount}}を待っています",
     "waitingToday": "今日請求",
     "waitingDays_other": "{{count}}日待ち",
-    "pendingCount_other": "{{count}}件待ち"
+    "pendingCount_other": "{{count}}件待ち",
+    "tabPending": "未払い",
+    "noPending": "待っている請求はありません。支出の「保険」カードで追加した請求は、受け取りか却下までここに表示されます。"
   },
   "refunds": {
     "title": "返金",

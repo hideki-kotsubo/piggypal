@@ -3347,7 +3347,19 @@ a.record-row {
 .pending-claim-row .record-row-label {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
   min-width: 0;
+}
+.pending-claim-row .record-row-value {
+  flex: 0 0 auto;
+}
+.pending-claim-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.insurance-tabs {
+  margin: 0 0 0.9rem;
 }
 .pending-claim-title {
   color: var(--ink);

@@ -967,7 +967,9 @@
     "waitingDays_one": "{{count}} day waiting",
     "waitingDays_other": "{{count}} days waiting",
     "pendingCount_one": "{{count}} pending",
-    "pendingCount_other": "{{count}} pending"
+    "pendingCount_other": "{{count}} pending",
+    "tabPending": "Pending",
+    "noPending": "No claims waiting. Claims you add on an expense’s Insurance card show here until they’re received or denied."
   },
   "refunds": {
     "title": "Refunds",

@@ -930,7 +930,9 @@
     "pendingTotal": "等待 {{amount}}",
     "waitingToday": "今天申请",
     "waitingDays_other": "已等待 {{count}} 天",
-    "pendingCount_other": "{{count}} 笔待处理"
+    "pendingCount_other": "{{count}} 笔待处理",
+    "tabPending": "待处理",
+    "noPending": "没有等待中的理赔。在支出的“保险”卡片中添加的理赔会显示在这里，直到收到或被拒。"
   },
   "refunds": {
     "title": "退款",

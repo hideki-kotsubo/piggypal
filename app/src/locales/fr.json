@@ -999,7 +999,9 @@
     "waitingDays_other": "{{count}} jours d’attente",
     "pendingCount_one": "{{count}} en attente",
     "pendingCount_many": "{{count}} en attente",
-    "pendingCount_other": "{{count}} en attente"
+    "pendingCount_other": "{{count}} en attente",
+    "tabPending": "En attente",
+    "noPending": "Aucune réclamation en attente. Les réclamations ajoutées dans la carte Assurance d’une dépense apparaissent ici jusqu’à leur paiement ou leur refus."
   },
   "refunds": {
     "title": "Remboursements",
