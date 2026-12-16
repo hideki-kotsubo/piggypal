@@ -16,7 +16,7 @@ How to write an entry (docs/59):
   and Play Store release notes.
 -->
 
-## Unreleased
+## 0.26.0 — 2026-12-16
 
 - **Work expenses your employer pays back.** Add your employer under
   Settings → Insurance & reimbursements → Setup → **Employers**, pick
