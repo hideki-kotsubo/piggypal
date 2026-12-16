@@ -19,7 +19,8 @@ How to write an entry (docs/59):
 ## Unreleased
 
 - **Work expenses your employer pays back.** Add your employer under
-  Settings → Insurance & reimbursements, pick the categories it covers,
+  Settings → Insurance & reimbursements → Setup → **Employers**, pick
+  the categories it pays back,
   then add a claim on a work expense. It counts in your budget until the
   money arrives; mark it received and the deposit is logged in the
   expense's category, not as income. Waiting claims show in the Pending

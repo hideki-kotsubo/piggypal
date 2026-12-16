@@ -927,8 +927,8 @@
     "title": "Assurances et remboursements",
     "hubSub": "Régimes, employeurs et demandes",
     "plans": "Régimes",
-    "noPlans": "Aucun régime pour l’instant. Ajoutez vos assurances (santé, auto, habitation…) ou un employeur qui rembourse vos dépenses de travail, et les catégories que chacun couvre.",
-    "plansHint": "Ce qu’un régime a couvert s’inscrit sur chaque dépense, dans sa section Assurance. Elle s’affiche sur les dépenses des catégories couvertes.",
+    "noPlans": "Aucun régime d’assurance pour l’instant. Ajoutez vos assurances (santé, auto, habitation…) et les catégories que chacune couvre.",
+    "plansHint": "Les couvertures et demandes sont notées sur chaque dépense : dans sa section Assurance pour un régime, Remboursement du travail pour un employeur. Elles apparaissent sur les dépenses des catégories couvertes.",
     "addPlan": "Ajouter un régime",
     "plan": "Régime",
     "planNamePlaceholder": "Desjardins, Intact…",
@@ -1008,7 +1008,16 @@
     "sectionEmployer": "Remboursement du travail",
     "sectionBoth": "Assurance et remboursement",
     "employerClaimHint": "Une dépense de travail payée par vous. Elle compte dans votre budget jusqu’au remboursement par votre employeur; marquez-la alors comme reçue.",
-    "addClaim": "Ajouter une demande"
+    "addClaim": "Ajouter une demande",
+    "tabSetup": "Configuration",
+    "insurancePlans": "Régimes d’assurance",
+    "employers": "Employeurs",
+    "addEmployer": "Ajouter un employeur",
+    "saveEmployer": "Enregistrer l’employeur",
+    "archiveEmployer": "Archiver l’employeur",
+    "archiveEmployerHint": "Les employeurs archivés restent sur les anciennes opérations, mais ne sont plus proposés pour les nouvelles.",
+    "noEmployers": "Votre employeur rembourse vos dépenses de travail? Ajoutez-le ici avec les catégories qu’il rembourse.",
+    "coversEmployerHint": "Les dépenses de ces catégories ont une section Remboursement du travail."
   },
   "refunds": {
     "title": "Remboursements",

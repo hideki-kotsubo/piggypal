@@ -926,8 +926,8 @@
     "title": "Seguros e reembolsos",
     "hubSub": "Planos, empregadores e pedidos",
     "plans": "Planos",
-    "noPlans": "Nenhum plano ainda. Adicione os seguros que você tem (saúde, carro, casa…) ou um empregador que reembolsa despesas de trabalho, e as categorias que cada um cobre.",
-    "plansHint": "O que um plano cobriu fica registrado em cada despesa, na seção Seguro. Ela aparece nas despesas das categorias que o plano cobre.",
+    "noPlans": "Nenhum plano de seguro ainda. Adicione os seguros que você tem (saúde, carro, casa…) e as categorias que cada um cobre.",
+    "plansHint": "Coberturas e pedidos ficam em cada despesa: na seção Seguro, para um plano, e na seção Reembolso do trabalho, para um empregador. Elas aparecem nas despesas das categorias que cada um cobre.",
     "addPlan": "Adicionar plano",
     "plan": "Plano",
     "planNamePlaceholder": "Unimed, Porto Seguro…",
@@ -1007,7 +1007,16 @@
     "sectionEmployer": "Reembolso do trabalho",
     "sectionBoth": "Seguro e reembolso",
     "employerClaimHint": "Uma despesa de trabalho que você pagou. Ela conta no seu orçamento até a empresa reembolsar; depois marque como recebida.",
-    "addClaim": "Adicionar pedido"
+    "addClaim": "Adicionar pedido",
+    "tabSetup": "Configuração",
+    "insurancePlans": "Planos de seguro",
+    "employers": "Empregadores",
+    "addEmployer": "Adicionar empregador",
+    "saveEmployer": "Salvar empregador",
+    "archiveEmployer": "Arquivar empregador",
+    "archiveEmployerHint": "Empregadores arquivados continuam nos registros antigos, mas não aparecem nos novos.",
+    "noEmployers": "Sua empresa reembolsa despesas de trabalho? Adicione-a aqui com as categorias que ela reembolsa.",
+    "coversEmployerHint": "Despesas nestas categorias ganham uma seção de Reembolso do trabalho."
   },
   "refunds": {
     "title": "Reembolsos",

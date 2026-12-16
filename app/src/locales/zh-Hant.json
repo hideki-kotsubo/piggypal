@@ -862,8 +862,8 @@
     "title": "保險和報銷",
     "hubSub": "方案、雇主和申請",
     "plans": "保險",
-    "noPlans": "還沒有方案。新增你的保險（健康、汽車、住房…）或報銷工作開支的雇主，以及各自涵蓋的類別。",
-    "plansHint": "保險保障的金額記在每筆支出的「保險」部分。保險涵蓋的分類中的支出會顯示它。",
+    "noPlans": "還沒有保險方案。新增你的保險（健康、汽車、住房…）以及各自涵蓋的類別。",
+    "plansHint": "保障和申請記錄在每筆開支上：方案在「保險」部分，雇主在「工作報銷」部分。它們顯示在各自涵蓋類別的開支上。",
     "addPlan": "新增保險",
     "plan": "保險",
     "planNamePlaceholder": "國泰、富邦…",
@@ -939,7 +939,16 @@
     "sectionEmployer": "工作報銷",
     "sectionBoth": "保險和報銷",
     "employerClaimHint": "你自己墊付的工作開支。在雇主報銷之前它計入你的預算；錢入帳後標記為已收到。",
-    "addClaim": "新增申請"
+    "addClaim": "新增申請",
+    "tabSetup": "設定",
+    "insurancePlans": "保險方案",
+    "employers": "雇主",
+    "addEmployer": "新增雇主",
+    "saveEmployer": "儲存雇主",
+    "archiveEmployer": "封存雇主",
+    "archiveEmployerHint": "已封存的雇主保留在過去的紀錄中，但不會出現在新紀錄裡。",
+    "noEmployers": "你的雇主報銷工作開支嗎？在這裡新增它以及它報銷的類別。",
+    "coversEmployerHint": "這些類別的開支會顯示「工作報銷」部分。"
   },
   "refunds": {
     "title": "退款",

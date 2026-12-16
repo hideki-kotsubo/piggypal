@@ -39,6 +39,13 @@ claim: paid → claimed → received (or denied).
   renamed from "Insurance".
 - **E-D5. Starting categories: Travel and Office & Stationery**, when
   they exist. Work expenses vary, so the person adjusts them.
+- **E-D6. Employers aren't listed as plans** (the user, 2026-12-16: "it
+  seems a bit confusing to consider the company I work for as an
+  insurance plan"). The second tab is "Setup" (still `?tab=plans` in the
+  URL) with three cards: Insurance plans, Employers, Children and pets.
+  "+ Add an employer" opens its own form (Save/Archive employer, "Who
+  works there", no Type row); the plan form no longer offers Employer.
+  Same `coverage_sources` row underneath.
 
 ## Not done
 
@@ -55,7 +62,8 @@ claim: paid → claimed → received (or denied).
 - Migration on the dev database inside a rolled-back transaction: 3/3
   (employer plan accepted, unknown type refused, health still default).
 - App: `tsc -b`, 421 unit tests (2 new), lint (only the old warnings).
-- Browser check on a temporary dev server, phone size: 19/19 — plan
+- Browser check on a temporary dev server, phone size: 26/26 after
+  E-D6 (19/19 before) — plan
   form, card title, no switch/deductible/patient, full amount, Pending
   tab, opening the claim, receiving it (out of pocket $0), the
   reimbursement record in the list, no page errors. The earlier

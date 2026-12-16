@@ -18,7 +18,9 @@ import { BottomSheet } from './BottomSheet';
 export function InsurancePlansScreen() {
   const store = useStore();
   const { t } = useTranslation();
-  const [sheet, setSheet] = useState<{ id: string | null } | null>(null);
+  // A plan's sheet, by id (null = new); `employer` picks which kind a new
+  // one is (docs/91 E-D6: employers have their own card and form).
+  const [sheet, setSheet] = useState<{ id: string | null; employer?: boolean } | null>(null);
   // INS-D26 — children and pets: the add/edit sheet, by id (null = new).
   const [depSheet, setDepSheet] = useState<{ id: string | null } | null>(null);
   const dependents = store.dependents.filter((d) => !d.deletedAt);
@@ -27,6 +29,8 @@ export function InsurancePlansScreen() {
   const editingDep = depSheet?.id ? dependents.find((d) => d.id === depSheet.id) ?? null : null;
   const plans = store.coverageSources.filter((p) => !p.deletedAt);
   const active = plans.filter((p) => !p.archived);
+  const activeInsurance = active.filter((p) => p.planType !== 'employer');
+  const activeEmployers = active.filter((p) => p.planType === 'employer');
   const archived = plans.filter((p) => p.archived);
   const people = store.profiles.filter((p) => !p.deletedAt);
   const personName = (id: string | null) => people.find((p) => p.id === id)?.displayName ?? null;
@@ -65,7 +69,7 @@ export function InsurancePlansScreen() {
                   ? pending.length > 0
                     ? `${t('insurance.tabPending')} (${pending.length})`
                     : t('insurance.tabPending')
-                  : t('insurance.plans')}
+                  : t('insurance.tabSetup')}
               </button>
             ))}
           </div>
@@ -99,9 +103,9 @@ export function InsurancePlansScreen() {
           {tab === 'plans' && (
           <>
           <section className="record-card">
-            <div className="record-card-title">{t('insurance.plans')}</div>
-            {active.length === 0 && <p className="field-hint record-card-hint">{t('insurance.noPlans')}</p>}
-            {active.map((p) => (
+            <div className="record-card-title">{t('insurance.insurancePlans')}</div>
+            {activeInsurance.length === 0 && <p className="field-hint record-card-hint">{t('insurance.noPlans')}</p>}
+            {activeInsurance.map((p) => (
               <button key={p.id} type="button" className="record-row" onClick={() => setSheet({ id: p.id })}>
                 <span className="record-row-label insurance-plan-name">{p.name}</span>
                 <span className="record-row-value muted">
@@ -111,6 +115,21 @@ export function InsurancePlansScreen() {
             ))}
             <button type="button" className="record-row record-row-action" onClick={() => setSheet({ id: null })}>
               <span className="record-row-label">+ {t('insurance.addPlan')}</span>
+            </button>
+          </section>
+
+          {/* docs/91 E-D6 — employers aren't insurance: their own card. */}
+          <section className="record-card">
+            <div className="record-card-title">{t('insurance.employers')}</div>
+            {activeEmployers.length === 0 && <p className="field-hint record-card-hint">{t('insurance.noEmployers')}</p>}
+            {activeEmployers.map((p) => (
+              <button key={p.id} type="button" className="record-row" onClick={() => setSheet({ id: p.id })}>
+                <span className="record-row-label insurance-plan-name">{p.name}</span>
+                <span className="record-row-value muted">{personName(p.holderProfileId) ?? ''}</span>
+              </button>
+            ))}
+            <button type="button" className="record-row record-row-action" onClick={() => setSheet({ id: null, employer: true })}>
+              <span className="record-row-label">+ {t('insurance.addEmployer')}</span>
             </button>
           </section>
 
@@ -163,8 +182,11 @@ export function InsurancePlansScreen() {
         </BottomSheet>
       )}
       {sheet && (
-        <BottomSheet title={editing ? editing.name || t('insurance.plan') : t('insurance.addPlan')} onClose={() => setSheet(null)}>
-          <PlanForm key={sheet.id ?? 'new'} plan={editing} onDone={() => setSheet(null)} />
+        <BottomSheet
+          title={editing ? editing.name || t('insurance.plan') : sheet.employer ? t('insurance.addEmployer') : t('insurance.addPlan')}
+          onClose={() => setSheet(null)}
+        >
+          <PlanForm key={sheet.id ?? 'new'} plan={editing} newEmployer={!!sheet.employer} onDone={() => setSheet(null)} />
         </BottomSheet>
       )}
     </main>
@@ -244,14 +266,19 @@ function DependentForm({ dependent, onDone }: { dependent: Dependent | null; onD
   );
 }
 
-function PlanForm({ plan, onDone }: { plan: CoverageSource | null; onDone: () => void }) {
+function PlanForm({ plan, newEmployer, onDone }: { plan: CoverageSource | null; newEmployer: boolean; onDone: () => void }) {
   const store = useStore();
   const { t } = useTranslation();
   const isNew = plan === null;
   const [name, setName] = useState(plan?.name ?? '');
   const [holder, setHolder] = useState<string | null>(plan?.holderProfileId ?? null);
-  const [planType, setPlanType] = useState<PlanType>(plan?.planType ?? 'health');
-  const [categoryIds, setCategoryIds] = useState<string[]>(plan?.categoryIds ?? defaultCategoryIds('health', store.categories));
+  const [planType, setPlanType] = useState<PlanType>(plan?.planType ?? (newEmployer ? 'employer' : 'health'));
+  const [categoryIds, setCategoryIds] = useState<string[]>(
+    plan?.categoryIds ?? defaultCategoryIds(newEmployer ? 'employer' : 'health', store.categories),
+  );
+  // docs/91 E-D6 — an employer's form has no Type row, and an insurance
+  // plan can't become an employer.
+  const employer = planType === 'employer';
   // A new plan's categories follow its type until the person picks some.
   const [touched, setTouched] = useState(!isNew);
   const people = store.profiles.filter((p) => !p.deletedAt);
@@ -291,7 +318,7 @@ function PlanForm({ plan, onDone }: { plan: CoverageSource | null; onDone: () =>
         {t('common.name')}
         <input
           className="text-input"
-          placeholder={planType === 'employer' ? t('insurance.employerNamePlaceholder') : t('insurance.planNamePlaceholder')}
+          placeholder={employer ? t('insurance.employerNamePlaceholder') : t('insurance.planNamePlaceholder')}
           value={name}
           onChange={(e) => {
             setName(e.target.value);
@@ -300,25 +327,27 @@ function PlanForm({ plan, onDone }: { plan: CoverageSource | null; onDone: () =>
         />
       </label>
 
-      <div>
-        <div className="field-label">{t('insurance.planType')}</div>
-        <div className="chip-row">
-          {PLAN_TYPES.map((k) => (
-            <button key={k} type="button" className={`chip ${planType === k ? 'picked' : ''}`} onClick={() => pickType(k)}>
-              {t(`insurance.types.${k}`)}
-            </button>
-          ))}
+      {!employer && (
+        <div>
+          <div className="field-label">{t('insurance.planType')}</div>
+          <div className="chip-row">
+            {PLAN_TYPES.filter((k) => k !== 'employer').map((k) => (
+              <button key={k} type="button" className={`chip ${planType === k ? 'picked' : ''}`} onClick={() => pickType(k)}>
+                {t(`insurance.types.${k}`)}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Remounted while a new plan's categories still follow its type, so
           the open groups follow too. */}
-      <CoveredCategories key={isNew && !touched ? planType : 'picked'} selected={categoryIds} onChange={setCovered} />
+      <CoveredCategories key={isNew && !touched ? planType : 'picked'} selected={categoryIds} employer={employer} onChange={setCovered} />
 
       {/* Whose plan — only once there's a household to choose from. */}
       {people.length > 1 && (
         <div>
-          <div className="field-label">{planType === 'employer' ? t('insurance.whoseEmployer') : t('insurance.whosePlan')}</div>
+          <div className="field-label">{employer ? t('insurance.whoseEmployer') : t('insurance.whosePlan')}</div>
           <div className="chip-row">
             {people.map((p) => (
               <button
@@ -341,12 +370,12 @@ function PlanForm({ plan, onDone }: { plan: CoverageSource | null; onDone: () =>
       {isNew ? (
         <div className="form-actions">
           <button type="button" className="save-btn" onClick={save} disabled={!name.trim()}>
-            {t('insurance.savePlan')}
+            {employer ? t('insurance.saveEmployer') : t('insurance.savePlan')}
           </button>
         </div>
       ) : (
         <>
-          <p className="field-hint">{t('insurance.archiveHint')}</p>
+          <p className="field-hint">{employer ? t('insurance.archiveEmployerHint') : t('insurance.archiveHint')}</p>
           <div className="form-actions">
             <button
               type="button"
@@ -356,7 +385,7 @@ function PlanForm({ plan, onDone }: { plan: CoverageSource | null; onDone: () =>
                 onDone();
               }}
             >
-              {t('insurance.archive')}
+              {employer ? t('insurance.archiveEmployer') : t('insurance.archive')}
             </button>
           </div>
         </>
@@ -367,7 +396,15 @@ function PlanForm({ plan, onDone }: { plan: CoverageSource | null; onDone: () =>
 
 // INS-D23 — the expense categories a plan covers. A group's chip opens it:
 // "All of <group>" covers every subcategory, now and later; or pick some.
-function CoveredCategories({ selected, onChange }: { selected: string[]; onChange: (next: string[]) => void }) {
+function CoveredCategories({
+  selected,
+  employer,
+  onChange,
+}: {
+  selected: string[];
+  employer: boolean;
+  onChange: (next: string[]) => void;
+}) {
   const store = useStore();
   const { t } = useTranslation();
   const live = store.categories.filter((c) => c.kind === 'expense' && !c.archived && c.id !== ADJUSTMENT_CATEGORY_ID);
@@ -382,7 +419,7 @@ function CoveredCategories({ selected, onChange }: { selected: string[]; onChang
   return (
     <div className="insurance-covers">
       <div className="field-label">{t('insurance.covers')}</div>
-      <p className="field-hint">{t('insurance.coversHint')}</p>
+      <p className="field-hint">{employer ? t('insurance.coversEmployerHint') : t('insurance.coversHint')}</p>
       <div className="chip-row">
         {groups.map((g) => {
           const kids = childrenOf(g.id);

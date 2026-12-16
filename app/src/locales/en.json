@@ -897,8 +897,8 @@
     "title": "Insurance & reimbursements",
     "hubSub": "Plans, employers and claims",
     "plans": "Plans",
-    "noPlans": "No plans yet. Add the insurance you have (health, car, home…) or an employer that pays back work expenses, and the categories each one covers.",
-    "plansHint": "What a plan covered is recorded on each expense, in its Insurance section. It shows on expenses in the categories a plan covers.",
+    "noPlans": "No insurance plans yet. Add the insurance you have (health, car, home…) and the categories each one covers.",
+    "plansHint": "Coverage and claims are recorded on each expense: in its Insurance section for a plan, its Work reimbursement section for an employer. They show on expenses in the categories each one covers.",
     "addPlan": "Add a plan",
     "plan": "Plan",
     "planNamePlaceholder": "Sun Life, ICBC…",
@@ -976,7 +976,16 @@
     "sectionEmployer": "Work reimbursement",
     "sectionBoth": "Insurance and reimbursement",
     "employerClaimHint": "A work expense you paid yourself. It counts in your budget until your employer pays it back; then mark it received.",
-    "addClaim": "Add a claim"
+    "addClaim": "Add a claim",
+    "tabSetup": "Setup",
+    "insurancePlans": "Insurance plans",
+    "employers": "Employers",
+    "addEmployer": "Add an employer",
+    "saveEmployer": "Save employer",
+    "archiveEmployer": "Archive employer",
+    "archiveEmployerHint": "Archived employers stay on past records but aren’t offered for new ones.",
+    "noEmployers": "Does your employer pay back work expenses? Add it here with the categories it pays back.",
+    "coversEmployerHint": "Expenses in these categories get a Work reimbursement section."
   },
   "refunds": {
     "title": "Refunds",

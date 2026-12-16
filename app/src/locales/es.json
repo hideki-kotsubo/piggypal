@@ -926,8 +926,8 @@
     "title": "Seguros y reembolsos",
     "hubSub": "Planes, empleadores y reclamos",
     "plans": "Planes",
-    "noPlans": "Todavía no hay planes. Agrega los seguros que tienes (salud, auto, hogar…) o un empleador que te reembolsa gastos de trabajo, y las categorías que cubre cada uno.",
-    "plansHint": "Lo que cubrió un plan se registra en cada gasto, en su sección Seguro. Aparece en los gastos de las categorías que cubre el plan.",
+    "noPlans": "Todavía no hay planes de seguro. Agrega los seguros que tienes (salud, auto, hogar…) y las categorías que cubre cada uno.",
+    "plansHint": "Las coberturas y los reclamos se registran en cada gasto: en su sección Seguro para un plan y en Reembolso del trabajo para un empleador. Aparecen en los gastos de las categorías que cubre cada uno.",
     "addPlan": "Agregar plan",
     "plan": "Plan",
     "planNamePlaceholder": "Sura, Mapfre…",
@@ -1007,7 +1007,16 @@
     "sectionEmployer": "Reembolso del trabajo",
     "sectionBoth": "Seguro y reembolso",
     "employerClaimHint": "Un gasto de trabajo que pagaste tú. Cuenta en tu presupuesto hasta que tu empleador te lo devuelva; luego márcalo como recibido.",
-    "addClaim": "Agregar reclamo"
+    "addClaim": "Agregar reclamo",
+    "tabSetup": "Configuración",
+    "insurancePlans": "Planes de seguro",
+    "employers": "Empleadores",
+    "addEmployer": "Agregar empleador",
+    "saveEmployer": "Guardar empleador",
+    "archiveEmployer": "Archivar empleador",
+    "archiveEmployerHint": "Los empleadores archivados siguen en los registros anteriores, pero no se ofrecen para nuevos.",
+    "noEmployers": "¿Tu empleador te reembolsa gastos de trabajo? Agrégalo aquí con las categorías que reembolsa.",
+    "coversEmployerHint": "Los gastos en estas categorías tienen una sección de Reembolso del trabajo."
   },
   "refunds": {
     "title": "Reembolsos",

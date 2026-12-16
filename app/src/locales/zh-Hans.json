@@ -862,8 +862,8 @@
     "title": "保险和报销",
     "hubSub": "计划、雇主和申请",
     "plans": "保险",
-    "noPlans": "还没有计划。添加你的保险（健康、汽车、住房…）或报销工作开支的雇主，以及各自覆盖的类别。",
-    "plansHint": "保险保障的金额记在每笔支出的“保险”部分。保险覆盖的分类中的支出会显示它。",
+    "noPlans": "还没有保险计划。添加你的保险（健康、汽车、住房…）以及各自覆盖的类别。",
+    "plansHint": "保障和申请记录在每笔开支上：计划在“保险”部分，雇主在“工作报销”部分。它们显示在各自覆盖类别的开支上。",
     "addPlan": "添加保险",
     "plan": "保险",
     "planNamePlaceholder": "平安、人保…",
@@ -939,7 +939,16 @@
     "sectionEmployer": "工作报销",
     "sectionBoth": "保险和报销",
     "employerClaimHint": "你自己垫付的工作开支。在雇主报销之前它计入你的预算；钱到账后标记为已收到。",
-    "addClaim": "添加申请"
+    "addClaim": "添加申请",
+    "tabSetup": "设置",
+    "insurancePlans": "保险计划",
+    "employers": "雇主",
+    "addEmployer": "添加雇主",
+    "saveEmployer": "保存雇主",
+    "archiveEmployer": "归档雇主",
+    "archiveEmployerHint": "已归档的雇主保留在过去的记录中，但不会出现在新记录里。",
+    "noEmployers": "你的雇主报销工作开支吗？在这里添加它以及它报销的类别。",
+    "coversEmployerHint": "这些类别的开支会显示“工作报销”部分。"
   },
   "refunds": {
     "title": "退款",
