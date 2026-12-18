@@ -2,7 +2,7 @@
 date: 2027-01-07
 template: carousel
 platforms: facebook, linkedin, x, bluesky, instagram, threads
-approved:
+approved: en
 ---
 
 <!-- POST ONLY once the iPhone app 0.25 (or later) is live: transfers came

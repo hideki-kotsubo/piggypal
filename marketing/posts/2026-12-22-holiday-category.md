@@ -2,7 +2,7 @@
 date: 2026-12-22
 template: carousel
 platforms: facebook, linkedin, x, bluesky, instagram, threads
-approved:
+approved: en
 ---
 
 <!-- Money habits (docs/74 D324). A habit, no amounts recommended.

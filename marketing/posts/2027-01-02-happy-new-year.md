@@ -2,7 +2,7 @@
 date: 2027-01-02
 template: tip
 platforms: facebook, linkedin, x, bluesky, instagram, threads
-approved:
+approved: en
 ---
 
 <!-- Community: the seven app languages (docs/73, docs/76). Greetings in

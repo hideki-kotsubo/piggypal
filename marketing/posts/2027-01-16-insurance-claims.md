@@ -2,7 +2,7 @@
 date: 2027-01-16
 template: tip
 platforms: facebook, linkedin, x, bluesky, instagram, threads
-approved:
+approved: en
 ---
 
 <!-- POST ONLY once the iPhone app 0.25 (or later) is live: insurance came

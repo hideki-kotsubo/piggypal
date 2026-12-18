@@ -2,7 +2,7 @@
 date: 2027-01-05
 template: carousel
 platforms: facebook, linkedin, x, bluesky, instagram, threads
-approved:
+approved: en
 ---
 
 <!-- How to use Flowtab (docs/74 D324). Re-checked 2026-12-18 on app 0.26

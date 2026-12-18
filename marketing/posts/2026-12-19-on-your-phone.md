@@ -2,7 +2,7 @@
 date: 2026-12-19
 template: tip
 platforms: facebook, linkedin, x, bluesky, instagram, threads
-approved:
+approved: en
 ---
 
 <!-- Update: the store apps. Checked 2026-12-18: Android on Google Play

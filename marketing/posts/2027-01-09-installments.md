@@ -2,7 +2,7 @@
 date: 2027-01-09
 template: tip
 platforms: facebook, linkedin, x, bluesky, instagram, threads
-approved:
+approved: en
 ---
 
 <!-- Community (Brazilian "parcelado", Mexican "meses sin intereses").
