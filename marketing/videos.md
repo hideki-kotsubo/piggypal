@@ -87,3 +87,16 @@ order, with a sound, and the Instagram caption.
 | Sun Dec 6 | `in-versus-out` slides | TikTok (photo post) |
 | Sun Dec 6 | `type-it` | Reels, Shorts, if not posted on Nov 15 |
 | Sun Dec 13 | `find-your-leak` slides | TikTok (photo post) |
+
+## Dec 15 – Jan 2 (drafted 2026-12-08)
+
+| Date | What | Where |
+| --- | --- | --- |
+| Sun Dec 20 | `type-it` | TikTok again, now ending on "in the App Store and Google Play" in the caption |
+| Wed Dec 23 | `holiday-category` slides | TikTok (photo post) |
+| Wed Dec 30 | `split-a-purchase` slides | TikTok (photo post) |
+| Sun Jan 3 | `one-habit-for-2027` slides | TikTok (photo post) |
+| Sun Jan 10 | `card-payment-isnt-spending` slides | TikTok (photo post), once the iPhone app 0.25 is live |
+| Sun Jan 17 | `match-your-balance` slides | TikTok (photo post), same condition |
+
+Revised 2026-12-18 with the posts (docs/74).

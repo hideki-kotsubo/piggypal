@@ -103,6 +103,7 @@ try {
       ['07-settings', '/settings'],
       ['08-language', '/settings/language'],
       ['09-categories', '/categories'],
+      ['11-new-schedule', '/schedules/new'],
     ] as const) {
       await page.goto(new URL(route, baseUrl).href);
       await settle(page);
@@ -115,6 +116,16 @@ try {
         await shot('04b-transaction-detail');
       }
     }
+    // A purchase's record screen (Payment, Split across accounts, Log a
+    // refund), opened from the list like a person would.
+    if (!wide) {
+      await page.goto(new URL('/transactions', baseUrl).href);
+      await settle(page);
+      await page.locator('a[href^="/transactions/"]:not([href$="/duplicates"])').first().click();
+      await page.waitForTimeout(800);
+      await shot('12-record');
+    }
+
     // An account's own page, with a salary added so "This month" shows
     // money in as well as out. Last, so no other shot includes it.
     await page.goto(baseUrl);
