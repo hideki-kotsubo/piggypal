@@ -246,7 +246,26 @@ Dec 15 – Jan 2, drafted 2026-12-08 in a worktree (all `approved:` empty):
 `11-new-schedule` (the empty New schedule form). Checked against the app:
 a category the user creates is matched by its name in an entry ("holidays
 gift 40"), accents included; number words parse wrong ("coffee four fifty"
-→ 4.00, also in pt and fr), so voice examples use digits. The 0.7.0 update post was dropped (stale
+→ 4.00, also in pt and fr), so voice examples use digits.
+
+**Revised 2026-12-18, before any of it was approved.** The phone apps
+were never announced: Android has been on Google Play since 2026-11-19,
+and the iPhone app is on the App Store (0.14.1 live, 0.25 in review). New
+`2026-12-19-on-your-phone` takes the next Saturday; `holiday-category`
+moves to Dec 22, `split-a-purchase` to Dec 29 (now with the `12-record`
+screenshot), `add-your-rent-once` to Jan 5 (steps rewritten for the 0.23
+form), `installments` to Jan 9, `say-it` to Jan 19; the year-in-review
+drops "apps are coming" and adds transfers, refunds and insurance. New for
+January: `2027-01-07-card-payment-isnt-spending` (habit: transfers),
+`2027-01-12-log-a-refund` (how-to), `2027-01-14-match-your-balance`
+(habit: Update balance), `2027-01-16-insurance-claims` (update). Posts
+about features newer than the live iPhone app say **POST ONLY once the
+iPhone app 0.25 (or later) is live** in their comment: the card-payment,
+refund, balance, insurance and voice posts (voice also because of the
+iOS 27 WebKit bug, docs/16). Image text now uses curly quotes: the display
+font draws a straight `"` as a closing quote. Parser gap found: "paid visa
+500 from checking" is saved as an expense, not a transfer ("moved 500 from
+checking to visa" works). The 0.7.0 update post was dropped (stale
 by then); `no-bank-login` replaces it. Japanese, Korean and Chinese
 (docs/76) were first held out of posts until native reviewers checked
 them; dropped the same day after the user's tests with real users found

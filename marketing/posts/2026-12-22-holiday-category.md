@@ -1,5 +1,5 @@
 ---
-date: 2026-12-17
+date: 2026-12-22
 template: carousel
 platforms: facebook, linkedin, x, bluesky, instagram, threads
 approved:
@@ -18,12 +18,12 @@ slides:
 - Holiday spending hides
   Gifts land in Shopping, the party in Dining, the trip in Travel. In January, nobody can say what the holidays cost.
 - Make one category for it
-  In Categories, tap + and name it "Holidays".
+  In Categories, tap + and name it “Holidays”.
   screen: 09-categories
 - Give it a ceiling
-  Open it and tap "+ Add a budget". Flowtab shows how much of it you've used.
+  Open it and tap “+ Add a budget”. Flowtab shows how much of it you've used.
 - Say the name when you log
-  "holidays gift 40" goes straight into it. In January, you'll know the real number.
+  “holidays gift 40” goes straight into it. In January, you'll know the real number.
 alt: Flowtab carousel: Give the holidays their own category. Holiday spending hides across categories; create a "Holidays" category, give it a budget, and say its name when you log, like "holidays gift 40".
 short:
 Give the holidays their own category 🎄
@@ -52,12 +52,12 @@ slides:
 - Os gastos das festas se escondem
   Presentes caem em Compras, a ceia em Restaurantes, a viagem em Viagens. Em janeiro, ninguém sabe quanto as festas custaram.
 - Crie uma categoria para elas
-  Em Categorias, toque em + e dê o nome de "Festas".
+  Em Categorias, toque em + e dê o nome de “Festas”.
   screen: 09-categories
 - Dê um teto
-  Abra a categoria e toque em "+ Adicionar orçamento". O Flowtab mostra quanto você já usou.
+  Abra a categoria e toque em “+ Adicionar orçamento”. O Flowtab mostra quanto você já usou.
 - Fale o nome ao lançar
-  "festas presente 40" vai direto para ela. Em janeiro, você sabe o número real.
+  “festas presente 40” vai direto para ela. Em janeiro, você sabe o número real.
 caption:
 Pergunta rápida: quanto custaram as suas festas no ano passado? Se não sabe, você não está sozinho. 🎄
 
@@ -78,12 +78,12 @@ slides:
 - Los gastos de las fiestas se esconden
   Los regalos caen en Compras, la cena en Restaurantes, el viaje en Viajes. En enero, nadie sabe cuánto costaron las fiestas.
 - Crea una categoría para ellas
-  En Categorías, toca + y llámala "Fiestas".
+  En Categorías, toca + y llámala “Fiestas”.
   screen: 09-categories
 - Ponle un tope
-  Ábrela y toca "+ Agregar presupuesto". Flowtab te muestra cuánto llevas usado.
+  Ábrela y toca “+ Agregar presupuesto”. Flowtab te muestra cuánto llevas usado.
 - Di el nombre al anotar
-  "fiestas regalo 40" va directo ahí. En enero, sabrás el número real.
+  “fiestas regalo 40” va directo ahí. En enero, sabrás el número real.
 caption:
 Pregunta rápida: ¿cuánto te costaron las fiestas el año pasado? Si no lo sabes, no eres el único. 🎄
 

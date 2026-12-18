@@ -1,11 +1,13 @@
 ---
-date: 2026-12-22
+date: 2026-12-29
 template: carousel
 platforms: facebook, linkedin, x, bluesky, instagram, threads
 approved:
 ---
 
-<!-- How to use Flowtab (docs/74 D324). Checked 2026-12-08 in
+<!-- How to use Flowtab (docs/74 D324). Re-checked 2026-12-18 on 0.26:
+"Split across accounts" is a row in the record's Payment card (screen
+12-record). Checked 2026-12-08 in
 TransactionEditForm.tsx: "Split across accounts" starts two parts, the
 current account with the full amount and another account at 0 (docs/50);
 "+ add another account"; account filters and pages count only that
@@ -18,10 +20,11 @@ slides:
 - Open the purchase
   Tap it in your list to open it.
   screen: 04-transactions
-- Tap "Split across accounts"
+- Tap “Split across accounts”
   It starts with the card you used holding the full amount, and a second account at zero.
+  screen: 12-record
 - Type each account's share
-  Need a third? Tap "+ add another account".
+  Need a third? Tap “+ add another account”.
 - Each account counts only its share
   Its page and the account filter show its part, so every balance stays right.
 alt: Flowtab how-to carousel: split one purchase across two cards. Open the purchase, tap Split across accounts, type each account's share or add another account, and each account counts only its share.
@@ -49,10 +52,11 @@ slides:
 - Abra a compra
   Toque nela na sua lista para abrir.
   screen: 04-transactions
-- Toque em "Dividir entre contas"
+- Toque em “Dividir entre contas”
   Começa com o cartão que você usou com o valor todo, e uma segunda conta com zero.
+  screen: 12-record
 - Digite a parte de cada conta
-  Precisa de uma terceira? Toque em "+ adicionar outra conta".
+  Precisa de uma terceira? Toque em “+ adicionar outra conta”.
 - Cada conta conta só a sua parte
   A página dela e o filtro de conta mostram a parte dela, então todo saldo fica certo.
 caption:
@@ -74,10 +78,11 @@ slides:
 - Abre la compra
   Tócala en tu lista para abrirla.
   screen: 04-transactions
-- Toca "Dividir entre cuentas"
+- Toca “Dividir entre cuentas”
   Empieza con la tarjeta que usaste con el monto completo, y una segunda cuenta en cero.
+  screen: 12-record
 - Escribe la parte de cada cuenta
-  ¿Necesitas una tercera? Toca "+ agregar otra cuenta".
+  ¿Necesitas una tercera? Toca “+ agregar otra cuenta”.
 - Cada cuenta cuenta solo su parte
   Su página y el filtro de cuenta muestran su parte, así cada saldo queda bien.
 caption:
@@ -101,6 +106,7 @@ slides:
   screen: 04-transactions
 - Touchez « Répartir entre comptes »
   Ça commence avec la carte utilisée pour le montant complet, et un deuxième compte à zéro.
+  screen: 12-record
 - Entrez la part de chaque compte
   Besoin d'un troisième? Touchez « + ajouter un autre compte ».
 - Chaque compte ne compte que sa part

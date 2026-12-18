@@ -1,12 +1,15 @@
 ---
-date: 2026-12-15
+date: 2027-01-05
 template: carousel
 platforms: facebook, linkedin, x, bluesky, instagram, threads
 approved:
 ---
 
-<!-- How to use Flowtab (docs/74 D324). Checked 2026-12-08 against the
-New schedule form (screen 11-new-schedule) and locales: Settings → Your
+<!-- How to use Flowtab (docs/74 D324). Re-checked 2026-12-18 on app 0.26
+(the 0.23 layout: amount on top, Expense/Income/Transfer, Payment with the
+account, Details with the name, Repeats with Recurring/Installments) and
+locales, screen 11-new-schedule. The live iPhone app (0.14.1) has the older
+form; the steps still hold there. Also: Settings → Your
 money → Scheduled payments (Scheduled in the computer menu), + ;
 Recurring/Installments; Repeats Weekly/Monthly/Yearly; Ends Never / On a
 date / After N payments; Mark paid / Skip; "Log it automatically when
@@ -18,13 +21,13 @@ sub: Scheduled payments, in four steps.
 slides:
 - Open Scheduled payments
   Settings → Your money → Scheduled payments, then tap +. On a computer, it's Scheduled in the menu.
-- Name it and set the amount
-  "Rent", the account it comes out of, and the amount each time.
+- Set the amount, then name it
+  The amount each time on top, the account it comes out of, and a name like “Rent”.
   screen: 11-new-schedule
 - Pick how often
   Weekly, monthly or yearly, and the first payment date. It can end never, on a date, or after a number of payments.
 - When it's due, one tap
-  Mark paid or Skip. Or tick "Log it automatically when due" and it logs itself.
+  Mark paid or Skip. Or tick “Log it automatically when due” and it logs itself.
 alt: Flowtab how-to carousel: add your rent once as a scheduled payment. Open Scheduled payments and tap +, name it and set the amount, pick how often and when it ends, then mark it paid when due or let it log itself.
 short:
 Add your rent once. Never type it again 🗓️
@@ -38,7 +41,7 @@ Rent, phone, gym, the car lease: you pay them every month, so why type them ever
 
 Add each one once as a scheduled payment:
 1. Settings → Your money → Scheduled payments, then tap + (on a computer, Scheduled is in the menu).
-2. Name it ("Rent"), pick the account it comes out of, and set the amount each time.
+2. Type the amount each time, pick the account it comes out of, and name it ("Rent").
 3. Choose how often (weekly, monthly or yearly) and the first payment date. It can end never, on a date, or after a number of payments.
 4. When it's due, tap Paid or Skip. Or tick "Log it automatically when due" and it logs itself.
 
@@ -54,19 +57,19 @@ sub: Pagamentos agendados, em quatro passos.
 slides:
 - Abra Pagamentos agendados
   Configurações → Seu dinheiro → Pagamentos agendados, e toque em +. No computador, é Agendados no menu.
-- Dê um nome e o valor
-  "Aluguel", a conta de onde sai, e o valor de cada vez.
+- Digite o valor e dê um nome
+  O valor de cada vez no topo, a conta de onde sai, e um nome como “Aluguel”.
   screen: 11-new-schedule
 - Escolha a frequência
   Semanal, mensal ou anual, e a data do primeiro pagamento. Pode não ter fim, acabar numa data ou depois de um número de pagamentos.
 - No vencimento, um toque
-  Pago ou Pular. Ou marque "Registrar automaticamente no vencimento" e ele se lança sozinho.
+  Pago ou Pular. Ou marque “Registrar automaticamente no vencimento” e ele se lança sozinho.
 caption:
 Aluguel, celular, academia, o financiamento do carro: você paga todo mês, então por que digitar todo mês? 🗓️
 
 Cadastre cada um uma vez como pagamento agendado:
 1. Configurações → Seu dinheiro → Pagamentos agendados, e toque em + (no computador, Agendados fica no menu).
-2. Dê um nome ("Aluguel"), escolha a conta de onde sai e o valor de cada vez.
+2. Digite o valor de cada vez, escolha a conta de onde sai e dê um nome ("Aluguel").
 3. Escolha a frequência (semanal, mensal ou anual) e a data do primeiro pagamento. Pode não ter fim, acabar numa data ou depois de um número de pagamentos.
 4. No vencimento, toque em Pago ou Pular. Ou marque "Registrar automaticamente no vencimento" e ele se lança sozinho.
 
@@ -82,19 +85,19 @@ sub: Pagos programados, en cuatro pasos.
 slides:
 - Abre Pagos programados
   Configuración → Tu dinero → Pagos programados, y toca +. En la computadora, es Programados en el menú.
-- Ponle nombre y monto
-  "Renta", la cuenta de donde sale y el monto de cada vez.
+- Escribe el monto y ponle nombre
+  El monto de cada vez arriba, la cuenta de donde sale y un nombre como “Renta”.
   screen: 11-new-schedule
 - Elige cada cuánto
   Semanal, mensual o anual, y la fecha del primer pago. Puede no terminar nunca, terminar en una fecha o después de cierto número de pagos.
 - Cuando vence, un toque
-  Pagado u Omitir. O marca "Registrarlo automáticamente al vencer" y se anota solo.
+  Pagado u Omitir. O marca “Registrarlo automáticamente al vencer” y se anota solo.
 caption:
 Renta, teléfono, gimnasio, el auto: los pagas cada mes, ¿por qué escribirlos cada mes? 🗓️
 
 Agrega cada uno una vez como pago programado:
 1. Configuración → Tu dinero → Pagos programados, y toca + (en la computadora, Programados está en el menú).
-2. Ponle nombre ("Renta"), elige la cuenta de donde sale y el monto de cada vez.
+2. Escribe el monto de cada vez, elige la cuenta de donde sale y ponle nombre ("Renta").
 3. Elige cada cuánto (semanal, mensual o anual) y la fecha del primer pago. Puede no terminar nunca, terminar en una fecha o después de cierto número de pagos.
 4. Cuando vence, toca Pagado u Omitir. O marca "Registrarlo automáticamente al vencer" y se anota solo.
 
@@ -110,8 +113,8 @@ sub: Les paiements programmés, en quatre étapes.
 slides:
 - Ouvrez Paiements programmés
   Paramètres → Votre argent → Paiements programmés, puis touchez +. Sur ordinateur, c'est Programmés dans le menu.
-- Nommez-le et indiquez le montant
-  « Loyer », le compte d'où il sort et le montant chaque fois.
+- Entrez le montant, puis nommez-le
+  Le montant chaque fois en haut, le compte d'où il sort et un nom comme « Loyer ».
   screen: 11-new-schedule
 - Choisissez la fréquence
   Hebdomadaire, mensuel ou annuel, et la date du premier paiement. Il peut ne jamais finir, finir à une date ou après un nombre de paiements.
@@ -122,7 +125,7 @@ Loyer, cellulaire, gym, la location de l'auto : vous les payez chaque mois, alor
 
 Ajoutez chacun une fois comme paiement programmé :
 1. Paramètres → Votre argent → Paiements programmés, puis touchez + (sur ordinateur, Programmés est dans le menu).
-2. Nommez-le (« Loyer »), choisissez le compte d'où il sort et le montant chaque fois.
+2. Entrez le montant chaque fois, choisissez le compte d'où il sort et nommez-le (« Loyer »).
 3. Choisissez la fréquence (hebdomadaire, mensuelle ou annuelle) et la date du premier paiement. Il peut ne jamais finir, finir à une date ou après un nombre de paiements.
 4. À l'échéance, touchez Payé ou Passer. Ou cochez « L'enregistrer automatiquement à l'échéance » et il s'enregistre tout seul.
 
