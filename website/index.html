@@ -200,9 +200,14 @@
   .install { display: grid; gap: 10px; font-size: 0.9rem; color: var(--ink-soft); }
   .install b { color: var(--ink); }
   .install a { color: var(--flow-ink); }
-  /* Official badge; its image has ~11px of transparent padding built in. */
+  /* Official store badges, kept together and the same visible height: the
+     Google Play image has ~11px of transparent padding built in, Apple's
+     SVG has none. */
+  .store-badges { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 12px; }
   .play-badge { display: inline-flex; margin: -12px -11px; }
   .play-badge img { height: 72px; width: auto; }
+  .app-store-badge { display: inline-flex; }
+  .app-store-badge img { height: 48px; width: auto; }
 </style>
 <script type="application/ld+json">
 {
@@ -249,8 +254,10 @@
       sign up for.</p>
       <div class="cta-row">
         <a class="btn btn-primary" href="https://app.myflowtab.com/">Open Flowtab</a>
-        <a class="btn btn-ghost" href="https://apps.apple.com/app/id6810531390" rel="noopener">iPhone app on the App Store</a>
-        <a class="play-badge" href="https://play.google.com/store/apps/details?id=com.myflowtab.app" rel="noopener"><img src="google-play-badge.png" alt="Get it on Google Play" width="186" height="72"></a>
+        <span class="store-badges">
+          <a class="app-store-badge" href="https://apps.apple.com/app/id6810531390" rel="noopener"><img src="app-store-badge.svg" alt="Download on the App Store" width="144" height="48"></a>
+          <a class="play-badge" href="https://play.google.com/store/apps/details?id=com.myflowtab.app" rel="noopener"><img src="google-play-badge.png" alt="Get it on Google Play" width="186" height="72"></a>
+        </span>
       </div>
       <p class="cta-note">Free · iPhone and Android apps · or runs in any browser</p>
     </div>
@@ -516,8 +523,10 @@
         <h2>Get Flowtab</h2>
         <p>No sign-up. Get the iPhone or Android app, or open Flowtab in your browser and type your first expense.</p>
         <div class="cta-row" style="margin-top:20px;">
-          <a class="btn btn-ghost" href="https://apps.apple.com/app/id6810531390" rel="noopener">iPhone app on the App Store</a>
-          <a class="play-badge" href="https://play.google.com/store/apps/details?id=com.myflowtab.app" rel="noopener"><img src="google-play-badge.png" alt="Get it on Google Play" width="186" height="72"></a>
+          <span class="store-badges">
+            <a class="app-store-badge" href="https://apps.apple.com/app/id6810531390" rel="noopener"><img src="app-store-badge.svg" alt="Download on the App Store" width="144" height="48"></a>
+            <a class="play-badge" href="https://play.google.com/store/apps/details?id=com.myflowtab.app" rel="noopener"><img src="google-play-badge.png" alt="Get it on Google Play" width="186" height="72"></a>
+          </span>
           <a class="btn btn-primary" href="https://app.myflowtab.com/">Open Flowtab</a>
         </div>
       </div>
